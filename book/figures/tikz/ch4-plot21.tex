@@ -1,0 +1,5 @@
+\begin{tikzpicture}[scale=0.8]
+		\begin{axis}[colormap={justred}{rgb255=(255,127,127);rgb255=(127,31,31)},grid=major,width=5cm,height=6cm,view={-15}{10},xlabel={$x$},ylabel={$y$},zlabel={Output},title={$w_1=5,b=-5$},zmin=0,zmax=1,xtick={0,1},ytick={0,1},zmajorticks=false]
+			\addplot3[surf, domain=0:1,samples=26,shader=faceted]{1/(1+exp(-(5*x-5)))};
+		\end{axis}
+	\end{tikzpicture}

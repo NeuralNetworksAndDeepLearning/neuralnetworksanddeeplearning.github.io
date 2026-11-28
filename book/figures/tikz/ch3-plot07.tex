@@ -1,0 +1,5 @@
+\begin{tikzpicture}
+\begin{axis}[title={tanh function},axis lines=middle,width=0.85\linewidth,height=0.5\linewidth,ymin=-1.1,ymax=1.1,scaled y ticks = false,y tick label style={/pgf/number format/fixed},xmin=-5.5,xmax=5.5]
+\addplot[thick,blue,domain=-5:5,samples=101]{(exp(x)-exp(-x))/(exp(x)+exp(-x))};
+\end{axis}
+\end{tikzpicture}
