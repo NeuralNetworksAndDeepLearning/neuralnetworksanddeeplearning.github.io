@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://neuralnetworksanddeeplearning.github.io/sitemap.xml
