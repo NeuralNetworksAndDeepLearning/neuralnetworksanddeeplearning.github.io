@@ -1,0 +1,480 @@
+\hypertarget{chapter-2-how-the-backpropagation-algorithm-works}{%
+\chapter{誤差逆伝播法の仕組み}\label{chapter-2-how-the-backpropagation-algorithm-works}}
+
+前の章では、ニューラルネットワークが勾配降下法のアルゴリズムを使って重みとバイアスを学習する方法を見ました。しかし、説明には穴がありました。コスト関数の勾配をどう計算するかを議論しなかったのです。これはかなり大きな穴です！この章では、そのような勾配を計算する高速なアルゴリズム、\emph{誤差逆伝播法}（backpropagation）として知られるアルゴリズムを説明します。
+
+誤差逆伝播法のアルゴリズムはもともと 1970 年代に導入されましたが、その重要性が十分に認識されたのは、David Rumelhart、Geoffrey Hinton、Ronald Williams による 1986 年の有名な\href{http://www.nature.com/nature/journal/v323/n6088/pdf/323533a0.pdf}{論文}以降のことです。その論文は、誤差逆伝播法がそれまでの学習方法よりはるかに高速に動作するいくつかのニューラルネットワークを示し、それまで解けなかった問題をニューラルネットワークで解くことを可能にしました。今日、誤差逆伝播法のアルゴリズムはニューラルネットワークにおける学習の主力です。
+
+この章は本書の他の部分よりも数学的な内容が多くなっています。数学があまり好きでなければ、この章を飛ばして、誤差逆伝播法を詳細には立ち入らないブラックボックスとして扱いたくなるかもしれません。なぜ時間をかけてその詳細を学ぶのでしょうか？
+
+その理由はもちろん理解です。誤差逆伝播法の核心には、ネットワーク内の任意の重み \(w\)（またはバイアス \(b\)）に関するコスト関数 \(C\) の偏微分 \(\partial{}C/\partial{}w\) の式があります。この式は、重みとバイアスを変えたときにコストがどれだけ速く変化するかを教えてくれます。この式はやや複雑ですが、美しさも備えており、各要素には自然で直観的な解釈があります。したがって誤差逆伝播法は、単に学習のための高速なアルゴリズムであるだけではありません。重みとバイアスを変えることでネットワーク全体の振る舞いがどう変わるかについての、詳細な洞察を実際に与えてくれるのです。これは詳しく学ぶ価値が十分にあります。
+
+とはいえ、この章をざっと読むだけにしたり、次の章へ直接進んだりしてもかまいません。本書の残りの部分は、誤差逆伝播法をブラックボックスとして扱っても理解できるように書いてあります。もちろん、本書の後半にはこの章の結果を参照する箇所もあります。しかしそうした箇所でも、すべての推論を追えなくても主な結論は理解できるはずです。
+
+\hypertarget{warm-up-a-fast-matrix-based-approach-to-computing-the-output-from-a-neural-network}{%
+\section{ウォーミングアップ：ニューラルネットワークの出力を行列で高速に計算する}\label{warm-up-a-fast-matrix-based-approach-to-computing-the-output-from-a-neural-network}}
+
+誤差逆伝播法を論じる前に、ニューラルネットワークの出力を計算する、行列に基づく高速なアルゴリズムでウォーミングアップしましょう。実はこのアルゴリズムは前の章の終わり近く（\protect\hyperlink{implementing-our-network-to-classify-digits}{数字を分類するネットワークの実装}の節）で簡単に見ましたが、手短に説明しただけなので、詳しく見直す価値があります。特に、なじみのある文脈で誤差逆伝播法に使う記法に慣れる良い方法です。
+
+まず、ネットワークの重みを曖昧さなく指し示せる記法から始めましょう。\(w^l_{jk}\) で、第 \((l-1)\) 層の \(k\) 番目のニューロンから第 \(l\) 層の \(j\) 番目のニューロンへの結合の重みを表します。たとえば、下の図は、ネットワークの第 2 層の 4 番目のニューロンから第 3 層の 2 番目のニューロンへの結合の重みを示しています。
+\nndlimg{figures/pdf/p061-x425.png}{382.5pt}
+この記法は最初は扱いにくく、身につけるには多少の努力が必要です。しかし少し努力すれば、この記法が簡単で自然に感じられるようになるでしょう。この記法の風変わりな点の一つは、添字 \(j\) と \(k\) の順序です。入力側のニューロンを \(j\)、出力側のニューロンを \(k\) で表すほうが理にかなっていると思うかもしれませんが、実際には逆になっています。この風変わりな点の理由は後で説明します。
+
+ネットワークのバイアスと活性にも同様の記法を使います。具体的には、\(b^l_j\) で第 \(l\) 層の \(j\) 番目のニューロンのバイアスを、\(a^l_j\) で第 \(l\) 層の \(j\) 番目のニューロンの活性を表します。次の図は、これらの記法の使用例を示しています。
+\nndlimg{figures/pdf/p061-x427.png}{184.8pt}
+これらの記法を使うと、第 \(l\) 層の \(j\) 番目のニューロンの活性 \(a^l_j\) は、第 \((l-1)\) 層の活性と次の式で関係づけられます（前の章の式 \eqref{eq:4} とその周辺の議論と比べてください）。
+\begin{equation}
+a^{l}_j = \sigma\left( \sum_k w^{l}_{jk} a^{l-1}_k + b^l_j \right),\tag{23}\label{eq:23}
+\end{equation}
+ここで和は第 \((l-1)\) 層のすべてのニューロン \(k\) についてとります。この式を行列の形に書き直すために、各層 \(l\) について\emph{重み行列} \(w^l\) を定義します。重み行列 \(w^l\) の成分は、ニューロンの第 \(l\) 層に接続する重みそのもので、\(j\) 行 \(k\) 列の成分が \(w^l_{jk}\) です。同様に、各層 \(l\) について\emph{バイアスベクトル} \(b^l\) を定義します。どうなるかはおそらく想像がつくでしょう——バイアスベクトルの成分は値 \(b^l_j\) そのもので、第 \(l\) 層の各ニューロンに 1 つずつ成分があります。最後に、成分が活性 \(a^l_j\) である活性ベクトル \(a^l\) を定義します。
+
+(23) を行列の形に書き直すのに必要な最後の要素は、\(\sigma\) のような関数をベクトル化するという考え方です。ベクトル化には前の章で簡単に触れましたが、おさらいすると、\(\sigma\) のような関数をベクトル \(v\) のすべての要素に適用したいという考え方です。このような関数の要素ごとの適用を表すのに、わかりやすい記法 \(\sigma(v)\) を使います。つまり、\(\sigma(v)\) の成分は単に \(\sigma(v)_j = \sigma(v_j)\) です。例として、関数 \(f(x)=x^2\) があるとき、\(f\) のベクトル化された形は次のように作用します。
+\begin{equation}
+f\left(\left[ \begin{array}{c} 2 \\ 3 \end{array} \right] \right)
+= \left[ \begin{array}{c} f(2) \\ f(3) \end{array} \right]
+= \left[ \begin{array}{c} 4 \\ 9 \end{array} \right],
+\tag{24}\label{eq:24}
+\end{equation}
+つまり、ベクトル化された \(f\) はベクトルの各要素を 2 乗するだけです。
+
+これらの記法を念頭に置くと、式 \eqref{eq:23} は美しくコンパクトなベクトル化された形に書き直せます。
+\begin{equation}
+a^{l} = \sigma(w^l a^{l-1}+b^l).
+\tag{25}\label{eq:25}
+\end{equation}
+この式は、ある層の活性が前の層の活性とどう関係するかを、ずっと大局的に考える方法を与えてくれます。活性に重み行列を作用させ、バイアスベクトルを加え、最後に \(\sigma\) 関数を適用するだけです\footnote{ちなみに、先に述べた \(w^l_{jk}\) という記法の風変わりな点の動機はこの式にあります。入力側のニューロンの添字に \(j\) を、出力側のニューロンの添字に \(k\) を使っていたら、式 \eqref{eq:25} の重み行列を重み行列の転置に置き換える必要がありました。小さな変更ですが厄介で、「活性に重み行列を作用させる」と言える（そして考えられる）手軽な単純さが失われてしまいます。}。この大局的な見方は、これまでとってきたニューロンごとの見方よりも、たいていは簡単で簡潔です（しかも添字が少なくて済みます！）。何が起きているかについて正確さを保ちながら、添字地獄から抜け出す方法だと考えてください。この式は実用上も役立ちます。ほとんどの行列ライブラリが、行列の乗算、ベクトルの加算、ベクトル化を高速に実装する方法を提供しているからです。実際、前の章のコード（\protect\hyperlink{implementing-our-network-to-classify-digits}{数字を分類するネットワークの実装}を参照）は、ネットワークの振る舞いを計算するのに暗黙のうちにこの式を使っていました。
+
+式 \eqref{eq:25} を使って \(a^l\) を計算するとき、途中で中間量 \(z^l \equiv w^l a^{l-1}+b^l\) を計算します。この量は名前を付ける価値があるほど役に立つことがわかっています。\(z^l\) を第 \(l\) 層のニューロンへの重み付き入力（weighted input）と呼びます。この章の後半で重み付き入力 \(z^l\) を大いに活用します。式 \eqref{eq:25} は、重み付き入力を使って \(a^l=\sigma(z^l)\) と書かれることもあります。また、\(z^l\) の成分が \(z^l_j= \sum_k w^l_{jk} a^{l-1}_k+b^l_j\) であること、つまり \(z^l_j\) は第 \(l\) 層のニューロン \(j\) の活性化関数への重み付き入力そのものであることにも注意しておきましょう。
+
+\hypertarget{the-two-assumptions-we-need-about-the-cost-function}{%
+\section{コスト関数に必要な 2 つの仮定}\label{the-two-assumptions-we-need-about-the-cost-function}}
+
+誤差逆伝播法の目的は、ネットワーク内の任意の重み \(w\) またはバイアス \(b\) に関するコスト関数 \(C\) の偏微分 \(\partial{}C/\partial{}w\) と \(\partial{}C/\partial{}b\) を計算することです。誤差逆伝播法が機能するためには、コスト関数の形について 2 つの主な仮定を置く必要があります。ただし、それらの仮定を述べる前に、コスト関数の例を念頭に置いておくと役に立ちます。前の章の二次コスト関数（式 \eqref{eq:6} を参照）を使います。前の節の記法では、二次コストは次の形をしています。
+\begin{equation}
+C = \frac{1}{2n} \sum_x \left\|y(x)-a^L(x)\right\|^2,
+\tag{26}\label{eq:26}
+\end{equation}
+ここで、\(n\) は訓練例の総数、和は個々の訓練例 \(x\) についてとり、\(y=y(x)\) は対応する望ましい出力、\(L\) はネットワークの層の数、\(a^L=a^L(x)\) は \(x\) を入力したときにネットワークから出力される活性のベクトルです。
+
+では、誤差逆伝播法を適用できるようにするには、コスト関数 \(C\) についてどんな仮定が必要でしょうか？必要な最初の仮定は、コスト関数が、個々の訓練例 \(x\) に対するコスト関数 \(C_x\) の平均 \(C=\frac1n\sum_xC_x\) として書けることです。二次コスト関数ではこれが成り立ち、1 つの訓練例に対するコストは \(C_x=\frac12\|y-a^L\|^2\) です。この仮定は、本書で出会う他のすべてのコスト関数でも成り立ちます。
+
+この仮定が必要なのは、誤差逆伝播法が実際に計算させてくれるのは、1 つの訓練例に対する偏微分 \(\partial{}C_x/\partial{}w\) と \(\partial{}C_x/\partial{}b\) だからです。そして、訓練例について平均をとることで \(\partial{}C/\partial{}w\) と \(\partial{}C/\partial{}b\) を得ます。実際、この仮定を念頭に、訓練例 \(x\) は固定されていると考え、添字 \(x\) を省いてコスト \(C_x\) を \(C\) と書くことにします。最終的には \(x\) を戻しますが、今のところは記法上の邪魔ものなので、暗黙のままにしておくほうがよいでしょう。
+
+コストについて置く 2 つ目の仮定は、それがニューラルネットワークの出力の関数として書けることです。
+\nndlimg{figures/pdf/p064-x453.png}{305.0pt}
+たとえば、二次コスト関数はこの要件を満たします。1 つの訓練例 \(x\) に対する二次コストは次のように書けるからです。
+\begin{equation}
+C = \frac{1}{2} \left\|y-a^L\right\|^2 = \frac{1}{2} \sum_j \left(y_j-a^L_j\right)^2,
+\tag{27}\label{eq:27}
+\end{equation}
+したがって、これは出力の活性の関数です。もちろん、このコスト関数は望ましい出力 \(y\) にも依存しており、なぜコストを \(y\) の関数とも見なさないのか疑問に思うかもしれません。しかし、入力の訓練例 \(x\) は固定されているので、出力 \(y\) も固定されたパラメータであることを思い出してください。特に、それは重みとバイアスをどう変えても変更できるものではなく、つまりニューラルネットワークが学習するものではありません。したがって、\(C\) を出力の活性 \(a^L\) だけの関数と見なし、\(y\) はその関数を定義する助けとなる単なるパラメータとするのが理にかなっています。
+
+\hypertarget{the-hadamard-product-zzimath00675zz}{%
+\section{アダマール積 \(s\odot{}t\)}\label{the-hadamard-product-zzimath00675zz}}
+
+誤差逆伝播法のアルゴリズムは、ベクトルの加算やベクトルと行列の乗算など、一般的な線形代数の演算に基づいています。しかし、その中の演算の一つは少しなじみが薄いものです。具体的には、\(s\) と \(t\) を同じ次元の 2 つのベクトルとします。このとき \(s\odot{}t\) で 2 つのベクトルの要素ごとの積を表します。したがって \(s\odot{}t\) の成分は単に \((s \odot t)_j = s_j t_j\) です。例を挙げると、
+\begin{equation}
+\left[\begin{array}{c} 1 \\ 2 \end{array}\right]
+\odot \left[\begin{array}{c} 3 \\ 4\end{array} \right]
+= \left[ \begin{array}{c} 1 * 3 \\ 2 * 4 \end{array} \right]
+= \left[ \begin{array}{c} 3 \\ 8 \end{array} \right].
+\tag{28}\label{eq:28}
+\end{equation}
+この種の要素ごとの乗算は、\emph{アダマール積}（Hadamard product）または\emph{シューア積}（Schur product）と呼ばれることがあります。ここではアダマール積と呼ぶことにします。良い行列ライブラリは通常アダマール積の高速な実装を提供しており、誤差逆伝播法を実装するときに重宝します。
+
+\hypertarget{the-four-fundamental-equations-behind-backpropagation}{%
+\section{誤差逆伝播法の背後にある 4 つの基本方程式}\label{the-four-fundamental-equations-behind-backpropagation}}
+
+誤差逆伝播法とは、ネットワークの重みとバイアスを変えることでコスト関数がどう変わるかを理解することです。結局のところ、これは偏微分 \(\partial{}C/\partial{}w^l_{jk}\) と \(\partial{}C/\partial{}b^l_j\) を計算することを意味します。しかしそれらを計算するために、まず中間量 \(\delta^l_j\) を導入します。これを第 \(l\) 層の \(j\) 番目のニューロンにおける\emph{誤差}（error）と呼びます。誤差逆伝播法は、誤差 \(\delta^l_j\) を計算する手順を与え、そして \(\delta^l_j\) を \(\partial{}C/\partial{}w^l_{jk}\) と \(\partial{}C/\partial{}b^l_j\) に関係づけます。
+
+誤差がどう定義されるかを理解するために、ニューラルネットワークの中に悪魔がいると想像してください。
+\nndlimg{figures/pdf/p065-x459.png}{361.5pt}
+悪魔は第 \(l\) 層の \(j\) 番目のニューロンに座っています。ニューロンに入力が入ってくると、悪魔はニューロンの動作をかき乱します。ニューロンの重み付き入力に小さな変化 \(\Delta{}z^l_j\) を加え、ニューロンが \(\sigma(z^l_j)\) を出力する代わりに \(\sigma(z^l_j+\Delta{}z^l_j)\) を出力するようにするのです。この変化はネットワークの後の層を伝播し、最終的に全体のコストを \(\frac{\partial{}C}{\partial{}z^l_j}\Delta{}z^l_j\) だけ変化させます。
+
+さて、この悪魔は善い悪魔で、あなたがコストを改善するのを手伝おうとしています。つまり、コストを小さくする \(\Delta{}z^l_j\) を見つけようとしているのです。\(\partial{}C/\partial{}z^l_j\) が（正でも負でも）大きな値を持つとしましょう。すると悪魔は、\(\Delta{}z^l_j\) を \(\partial{}C/\partial{}z^l_j\) と逆の符号に選ぶことで、コストをかなり下げることができます。逆に、\(\partial{}C/\partial{}z^l_j\) がゼロに近ければ、悪魔は重み付き入力 \(z^l_j\) をかき乱してもコストをほとんど改善できません。悪魔にわかる限りでは、ニューロンはすでにかなり最適に近いのです\footnote{もちろん、これは小さな変化 \(\Delta{}z^l_j\) についてだけ成り立ちます。悪魔はそのような小さな変化しか加えられないものと仮定します。}。したがって、ヒューリスティックな意味で、\(\partial{}C/\partial{}z^l_j\) はニューロンにおける誤差の尺度なのです。
+
+この話に動機づけられて、第 \(l\) 層のニューロン \(j\) の誤差 \(\delta^l_j\) を次のように定義します。
+\begin{equation}
+\delta^l_j\equiv\frac{\partial{}C}{\partial{}z^l_j}.\tag{29}\label{eq:29}
+\end{equation}
+いつもの慣例どおり、\(\delta{}^l\) で第 \(l\) 層に関する誤差のベクトルを表します。誤差逆伝播法は、すべての層について \(\delta{}^l\) を計算し、それらの誤差を本当に関心のある量 \(\partial{}C/\partial{}w^l_{jk}\) と \(\partial{}C/\partial{}b^l_j\) に関係づける方法を与えてくれます。
+
+なぜ悪魔が重み付き入力 \(z^l_j\) を変えるのか疑問に思うかもしれません。悪魔が出力の活性 \(a^l_j\) を変えると想像するほうがきっと自然で、その場合は \(\frac{\partial{}C}{\partial{}a^l_j}\) を誤差の尺度として使うことになるでしょう。実際、そうしても以下の議論とかなり似た結果になります。しかし、誤差逆伝播法の説明が代数的に少し複雑になってしまうのです。そこで、誤差の尺度としては \(\delta^l_j=\frac{\partial{}C}{\partial{}z^l_j}\) を使い続けることにします\footnote{MNIST のような分類問題では、「誤差」という用語が分類の失敗率の意味で使われることがあります。たとえば、ニューラルネットワークが数字の 96.0\% を正しく分類したなら、誤差は 4.0\% です。明らかにこれは私たちの \(\delta\) ベクトルとはかなり違う意味です。実際には、どちらの意味で使われているかを見分けるのに苦労することはないはずです。}。
+
+\textbf{攻略計画}：誤差逆伝播法は 4 つの基本方程式に基づいています。これらの方程式を合わせると、誤差 \(\delta{}^l\) とコスト関数の勾配の両方を計算する方法が得られます。以下にこの 4 つの方程式を示します。ただし注意してください。方程式をすぐに理解できると期待すべきではありません。そう期待するとがっかりすることになります。実際、誤差逆伝播法の方程式は非常に内容が豊かなので、よく理解するには、方程式に少しずつ深く分け入りながら、かなりの時間と忍耐が必要です。良い知らせは、その忍耐が何倍にもなって報われることです。したがって、この節の議論はほんの始まりにすぎず、方程式を徹底的に理解するための道のりの手助けとなるものです。
+
+この章の後半で方程式により深く分け入る方法を予告しておきます。方程式がなぜ正しいのかを説明する助けとなる\protect\hyperlink{proof-of-the-four-fundamental-equations-optional}{方程式の短い証明}を示します。方程式を\protect\hyperlink{the-backpropagation-algorithm}{疑似コード}としてアルゴリズムの形で述べ直し、その疑似コードを実際に\protect\hyperlink{the-code-for-backpropagation}{動く Python コード}として実装する方法を見ます。そして章の最後の節では、誤差逆伝播法の方程式が何を意味するのか、そして誰かがそれを\protect\hyperlink{backpropagation-the-big-picture}{ゼロから発見する}にはどうすればよいかについて、直観的な描像を築きます。その過程で 4 つの基本方程式に繰り返し立ち返り、理解が深まるにつれて、これらの方程式はなじみ深く、ひょっとすると美しく自然なものにさえ思えてくるでしょう。
+
+\textbf{出力層の誤差 \(\delta^L\) についての方程式：}\(\delta^L\) の成分は次で与えられます。
+\begin{equation}
+\delta^L_j = \frac{\partial C}{\partial a^L_j} \sigma'(z^L_j).
+\tag{BP1}\label{eq:BP1}
+\end{equation}
+これはとても自然な式です。右辺の最初の項 \(\partial{}C/\partial{}a^L_j\) は、\(j\) 番目の出力の活性の関数としてコストがどれだけ速く変化しているかを測っているだけです。たとえば、\(C\) が特定の出力ニューロン \(j\) にあまり依存しなければ、\(\delta^L_j\) は小さくなり、これは予想どおりです。右辺の 2 番目の項 \(\sigma'(z^L_j)\) は、\(z^L_j\) において活性化関数 \(\sigma\) がどれだけ速く変化しているかを測っています。
+
+式 \eqref{eq:BP1} のすべてが簡単に計算できることに注意してください。特に、\(z^L_j\) はネットワークの振る舞いを計算する途中で計算しますし、\(\sigma'(z^L_j)\) の計算に必要な追加の手間はわずかです。もちろん、\(\partial{}C/\partial{}a^L_j\) の正確な形はコスト関数の形に依存します。しかし、コスト関数がわかっていれば、\(\partial{}C/\partial{}a^L_j\) を計算するのにほとんど苦労はないはずです。たとえば二次コスト関数を使っているなら \(C=\frac12\sum_j(y_j-a^L_j)^2\) なので、\(\partial{}C/\partial{}a^L_j=(a^L_j-y_j)\) となり、明らかに簡単に計算できます。
+
+式 \eqref{eq:BP1} は \(\delta^L\) の成分ごとの式です。まったく問題のない式ですが、誤差逆伝播法で欲しい行列に基づく形ではありません。しかし、この式を行列に基づく形に書き直すのは簡単で、次のようになります。
+\begin{equation}
+\delta^L = \nabla_a C \odot \sigma'(z^L).
+\tag{BP1a}\label{eq:BP1a}
+\end{equation}
+ここで \(\nabla_a C\) は、偏微分 \(\partial{}C/\partial{}a^L_j\) を成分とするベクトルとして定義されます。\(\nabla_a C\) は、出力の活性に関する \(C\) の変化率を表すものと考えることができます。式 \eqref{eq:BP1a} と \eqref{eq:BP1} が等価であることは簡単にわかるので、以降は \eqref{eq:BP1} で両方の式を区別なく指すことにします。例として、二次コストの場合は \(\nabla_a C =(a^L-y)\) となるので、\eqref{eq:BP1} の完全に行列に基づく形は次のようになります。
+\begin{equation}
+\delta^L = (a^L-y) \odot \sigma'(z^L).
+\tag{30}\label{eq:30}
+\end{equation}
+ご覧のとおり、この式のすべてが素直なベクトルの形をしており、Numpy のようなライブラリを使えば簡単に計算できます。
+
+\textbf{誤差 \(\delta^l\) を次の層の誤差 \(\delta^{l+1}\) で表す方程式：}具体的には次のとおりです。
+\begin{equation}
+\delta^l = \left((w^{l+1})^T \delta^{l+1}\right) \odot \sigma'(z^l),
+\tag{BP2}\label{eq:BP2}
+\end{equation}
+ここで \((w^{l+1})^T\) は第 \((l+1)\) 層の重み行列 \(w^{l+1}\) の転置です。この式は複雑に見えますが、各要素には素直な解釈があります。第 \((l+1)\) 層の誤差 \(\delta^{l+1}\) がわかっているとしましょう。転置した重み行列 \((w^{l+1})^T\) を作用させるのは、直観的には誤差をネットワークを通して\emph{逆向き}に動かし、第 \(l\) 層の出力における誤差のある種の尺度を得ることだと考えられます。次にアダマール積 \(\odot \sigma'(z^l)\) をとります。これは誤差を第 \(l\) 層の活性化関数を通して逆向きに動かし、第 \(l\) 層への重み付き入力における誤差 \(\delta^l\) を与えます。
+
+\eqref{eq:BP2} と \eqref{eq:BP1} を組み合わせれば、ネットワークの任意の層の誤差 \(\delta^l\) を計算できます。まず \eqref{eq:BP1} を使って \(\delta^L\) を計算し、次に式 \eqref{eq:BP2} を適用して \(\delta^{L-1}\) を計算し、さらに式 \eqref{eq:BP2} を再び使って \(\delta^{L-2}\) を計算し、というように、ネットワークをずっと逆にたどっていきます。
+
+\textbf{ネットワークの任意のバイアスに関するコストの変化率の方程式：}具体的には次のとおりです。
+\begin{equation}
+\frac{\partial C}{\partial b^l_j} = \delta^l_j.
+\tag{BP3}\label{eq:BP3}
+\end{equation}
+つまり、誤差 \(\delta^l_j\) は変化率 \(\partial{}C/\partial{}b^l_j\) に\emph{正確に等しい}のです。\eqref{eq:BP1} と \eqref{eq:BP2} によって \(\delta^l_j\) の計算方法はすでにわかっているので、これは素晴らしい知らせです。\eqref{eq:BP3} を略記すると次のように書けます。
+\begin{equation}
+\frac{\partial C}{\partial b} = \delta,\tag{31}\label{eq:31}
+\end{equation}
+ここで \(\delta\) は、バイアス \(b\) と同じニューロンで評価されるものと理解します。
+
+\textbf{ネットワークの任意の重みに関するコストの変化率の方程式：}具体的には次のとおりです。
+\begin{equation}
+\frac{\partial C}{\partial w^l_{jk}} = a^{l-1}_k \delta^l_j.
+\tag{BP4}\label{eq:BP4}
+\end{equation}
+これは、すでに計算方法がわかっている量 \(\delta^l\) と \(a^{l-1}\) を使って、偏微分 \(\partial{}C/\partial{}w^l_{jk}\) をどう計算するかを教えてくれます。この式は添字の少ない記法で次のように書き直せます。
+\begin{equation}
+\frac{\partial C}{\partial w} = a_{\rm in} \delta_{\rm out},
+\tag{32}\label{eq:32}
+\end{equation}
+ここで \(a_\mathrm{in}\) は重み \(w\) へ入力するニューロンの活性、\(\delta_\mathrm{out}\) は重み \(w\) から出力されるニューロンの誤差であると理解します。重み \(w\) と、その重みでつながれた 2 つのニューロンだけに注目すると、次のように描けます。
+\nndlimg{figures/pdf/p068-x473.png}{112.8pt}
+式 \eqref{eq:32} の素晴らしい帰結は、活性 \(a_\mathrm{in}\) が小さいとき、つまり \(a_\mathrm{in}\approx0\) のとき、勾配の項 \(\partial{}C/\partial{}w\) も小さくなる傾向があることです。この場合、重みは\emph{学習が遅い}と言います。勾配降下法の間にあまり変化しないという意味です。言い換えれば、\eqref{eq:BP4} の帰結の一つは、活性の低いニューロンから出る重みは学習が遅いということです。
+
+\eqref{eq:BP1}--\eqref{eq:BP4} からは、この種の洞察がほかにも得られます。まず出力層を見てみましょう。\eqref{eq:BP1} の \(\sigma'(z^L_j)\) の項を考えます。前の章のシグモイド関数のグラフを思い出すと、\(\sigma(z^L_j)\) がほぼ 0 か 1 のとき、\(\sigma\) 関数は非常に平坦になります。そのとき \(\sigma'(z^L_j)\approx0\) となります。したがって教訓は、出力ニューロンの活性が低い（\(\approx0\)）か高い（\(\approx1\)）場合、最終層の重みは学習が遅くなるということです。この場合、出力ニューロンが\emph{飽和}（saturated）したと言うのが一般的で、その結果、重みは学習を止めた（あるいは学習が遅くなった）ことになります。出力ニューロンのバイアスについても同様のことが言えます。
+
+前の層についても同様の洞察が得られます。特に、\eqref{eq:BP2} の \(\sigma'(z^l)\) の項に注目してください。これは、ニューロンが飽和に近いと \(\delta^l_j\) が小さくなりやすいことを意味します。そしてそれは、飽和したニューロンへ入力する重みはどれも学習が遅くなることを意味します\footnote{\((w^{l+1})^T\delta^{l+1}\) の成分が \(\sigma'(z^l_j)\) の小ささを補えるほど大きければ、この推論は成り立ちません。しかしここで述べているのは一般的な傾向です。}。
+
+まとめると、入力ニューロンの活性が低い場合、あるいは出力ニューロンが飽和している場合、つまり活性が高いか低い場合に、重みは学習が遅くなることがわかりました。
+
+これらの観察はどれもそれほど驚くべきものではありません。それでも、ニューラルネットワークが学習するときに何が起きているかについての心的モデルを改善する助けになります。さらに、この種の推論は逆向きにも使えます。4 つの基本方程式は、標準的なシグモイド関数だけでなく、どんな活性化関数についても成り立つことがわかります（これは、すぐ後で見るように、証明に \(\sigma\) の特別な性質を何も使わないからです）。そのため、これらの方程式を使って、特定の望ましい学習特性を持つ活性化関数を設計できます。考え方を示す例として、\(\sigma'\) が常に正で、決してゼロに近づかないような（シグモイドでない）活性化関数 \(\sigma\) を選んだとしましょう。そうすれば、通常のシグモイドニューロンが飽和したときに起こる学習の減速を防げます。本書の後半で、活性化関数にこの種の修正を加える例を見ます。4 つの方程式 \eqref{eq:BP1}--\eqref{eq:BP4} を念頭に置いておけば、なぜそのような修正が試されるのか、そしてそれがどんな影響を持ちうるのかを説明する助けになります。
+\nndlimg{figures/pdf/p069-x478.png}{316.8pt}\nndlhead{問題}
+\begin{itemize}
+\item
+  \textbf{誤差逆伝播法の方程式の別の表し方：}誤差逆伝播法の方程式（特に \eqref{eq:BP1} と \eqref{eq:BP2}）をアダマール積を使って述べました。アダマール積に慣れていなければ、この表し方は戸惑うかもしれません。通常の行列の乗算に基づく別のアプローチもあり、そちらのほうがわかりやすいと感じる読者もいるでしょう。
+
+  \begin{enumerate}
+  \def\labelenumi{\arabic{enumi}.}
+  \item
+    \eqref{eq:BP1} が次のように書き直せることを示してください。
+\begin{equation}
+\delta^L = \Sigma'(z^L) \nabla_a C,
+      \tag{33}\label{eq:33}
+\end{equation}
+    ここで \(\Sigma'(z^L)\) は、対角成分が値 \(\sigma'(z^L_j)\) で、非対角成分がゼロの正方行列です。この行列は通常の行列の乗算によって \(\nabla_a C\) に作用することに注意してください。
+  \item
+    \eqref{eq:BP2} が次のように書き直せることを示してください。
+\begin{equation}
+\delta^l = \Sigma'(z^l) (w^{l+1})^T \delta^{l+1}.
+      \tag{34}\label{eq:34}
+\end{equation}
+  \item
+    観察 (1) と (2) を組み合わせて、次を示してください。
+\begin{equation}
+\delta^l = \Sigma'(z^l) (w^{l+1})^T \ldots \Sigma'(z^{L-1}) (w^L)^T \Sigma'(z^L) \nabla_a C
+      \tag{35}\label{eq:35}
+\end{equation}
+    行列の乗算に慣れている読者にとっては、この式のほうが \eqref{eq:BP1} と \eqref{eq:BP2} よりも理解しやすいかもしれません。私が \eqref{eq:BP1} と \eqref{eq:BP2} に重点を置いたのは、そのアプローチのほうが数値的に実装すると高速になるからです。
+  \end{enumerate}
+\end{itemize}
+
+\hypertarget{proof-of-the-four-fundamental-equations-optional}{%
+\section{4 つの基本方程式の証明（任意）}\label{proof-of-the-four-fundamental-equations-optional}}
+
+では、4 つの基本方程式 \eqref{eq:BP1}--\eqref{eq:BP4} を証明しましょう。4 つとも多変数微積分の連鎖律の帰結です。連鎖律に慣れているなら、先を読む前に自分で導出を試みることを強くお勧めします。
+
+出力の誤差 \(\delta^l\) の式を与える式 \eqref{eq:BP1} から始めましょう。この式を証明するために、定義により次が成り立つことを思い出してください。
+\begin{equation}
+\delta^L_j = \frac{\partial C}{\partial z^L_j}.
+\tag{36}\label{eq:36}
+\end{equation}
+連鎖律を適用すると、上の偏微分を出力の活性に関する偏微分で表し直すことができます。
+\begin{equation}
+\delta^L_j = \sum_k \frac{\partial C}{\partial a^L_k} \frac{\partial a^L_k}{\partial z^L_j},
+\tag{37}\label{eq:37}
+\end{equation}
+ここで和は出力層のすべてのニューロン \(k\) についてとります。もちろん、\(k\) 番目のニューロンの出力の活性 \(a^L_k\) が \(j\) 番目のニューロンの重み付き入力 \(z^L_j\) に依存するのは \(k=j\) のときだけです。したがって \(k\ne{}j\) のとき \(\partial{}a^L_k/\partial{}z^L_j\) は消えます。その結果、前の式は次のように簡略化できます。
+\begin{equation}
+\delta^L_j = \frac{\partial C}{\partial a^L_j} \frac{\partial a^L_j}{\partial z^L_j}.
+\tag{38}\label{eq:38}
+\end{equation}
+\(a^L_j=\sigma(z^L_j)\) を思い出すと、右辺の 2 番目の項は \(\sigma'(z^L_j)\) と書けるので、式は次のようになります。
+\begin{equation}
+\delta^L_j = \frac{\partial C}{\partial a^L_j} \sigma'(z^L_j),
+\tag{39}\label{eq:39}
+\end{equation}
+これは成分の形で書いた \eqref{eq:BP1} そのものです。次に、誤差 \(\delta^l\) を次の層の誤差 \(\delta^{l+1}\) で表す式 \eqref{eq:BP2} を証明します。そのためには、\(\delta^l_j=\partial{}C/\partial{}z^l_j\) を \(\delta^{l+1}_k=\partial{}C/\partial{}z^{l+1}_k\) で書き直したいのです。これは連鎖律を使って行えます。
+\begin{align}
+\delta^l_j & = \frac{\partial C}{\partial z^l_j} \tag{40}\label{eq:40}\\
+& = \sum_k \frac{\partial C}{\partial z^{l+1}_k} \frac{\partial z^{l+1}_k}{\partial z^l_j} \tag{41}\label{eq:41}\\
+& = \sum_k \frac{\partial z^{l+1}_k}{\partial z^l_j} \delta^{l+1}_k, \tag{42}\label{eq:42}
+\end{align}
+ここで最後の行では、右辺の 2 つの項を入れ替え、\(\delta^{l+1}_k\) の定義を代入しました。最後の行の最初の項を評価するために、次に注意します。
+\begin{equation}
+z^{l+1}_k = \sum_j w^{l+1}_{kj} a^l_j +b^{l+1}_k = \sum_j w^{l+1}_{kj} \sigma(z^l_j) +b^{l+1}_k.
+\tag{43}\label{eq:43}
+\end{equation}
+微分すると、次を得ます。
+\begin{equation}
+\frac{\partial z^{l+1}_k}{\partial z^l_j} = w^{l+1}_{kj} \sigma'(z^l_j).
+\tag{44}\label{eq:44}
+\end{equation}
+(42) に代入し直すと、次を得ます。
+\begin{equation}
+\delta^l_j = \sum_k w^{l+1}_{kj}  \delta^{l+1}_k \sigma'(z^l_j).
+\tag{45}\label{eq:45}
+\end{equation}
+これは成分の形で書いた \eqref{eq:BP2} そのものです。
+
+証明したい最後の 2 つの式は \eqref{eq:BP3} と \eqref{eq:BP4} です。これらも、上の 2 つの式の証明と同様の方法で連鎖律から導かれます。演習として残しておきます。
+\nndlhead{演習}
+\begin{itemize}
+\tightlist
+\item
+  式 \eqref{eq:BP3} と \eqref{eq:BP4} を証明してください。
+\end{itemize}
+
+これで誤差逆伝播法の 4 つの基本方程式の証明が完了しました。証明は複雑に見えるかもしれません。しかし実際には、連鎖律を注意深く適用した結果にすぎません。少し簡潔さを欠く言い方をすれば、誤差逆伝播法は、多変数微積分の連鎖律を体系的に適用してコスト関数の勾配を計算する方法だと考えることができます。誤差逆伝播法の本質はそれだけです——残りは細部です。
+
+\hypertarget{the-backpropagation-algorithm}{%
+\section{誤差逆伝播法のアルゴリズム}\label{the-backpropagation-algorithm}}
+
+誤差逆伝播法の方程式は、コスト関数の勾配を計算する方法を与えてくれます。これをアルゴリズムの形で明示的に書き出しましょう。
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\item
+  \textbf{入力} \(x\)：入力層に対応する活性 \(a^1\) を設定します。
+\item
+  \textbf{順伝播：}各 \(l=2,3,\ldots{},L\) について \(z^l=w^la^{l-1}+b^l\) と \(a^l=\sigma(z_l)\) を計算します。
+\item
+  \textbf{出力の誤差} \(\delta^L\)：ベクトル \(\delta^{L} = \nabla_a C \odot \sigma'(z^L)\) を計算します。
+\item
+  \textbf{誤差の逆伝播}：各 \(l = L-1, L-2,\ldots, 2\) について \(\delta^{l} = ((w^{l+1})^T \delta^{l+1}) \odot \sigma'(z^{l})\) を計算します。
+\item
+  \textbf{出力}：コスト関数の勾配は \(\frac{\partial{}C}{\partial{}w^l_{jk}}=a^{l-1}_k\delta^l_j\) と \(\frac{\partial{}C}{\partial{}b^l_j}=\delta^l_j\) で与えられます。
+\end{enumerate}
+
+このアルゴリズムを見れば、なぜ\emph{逆}伝播と呼ばれるのかがわかります。誤差ベクトル \(\delta^l\) を最終層から始めて逆向きに計算するのです。ネットワークを逆向きにたどるのは奇妙に思えるかもしれません。しかし誤差逆伝播法の証明を考えれば、逆向きの移動は、コストがネットワークの出力の関数であることの帰結です。前のほうの重みとバイアスによってコストがどう変化するかを理解するには、層を逆向きにたどりながら連鎖律を繰り返し適用して、使える式を得る必要があるのです。
+\nndlhead{演習}
+\begin{itemize}
+\item
+  \textbf{1 つのニューロンを修正した場合の誤差逆伝播法} 順伝播型ネットワークの 1 つのニューロンを修正して、そのニューロンの出力が \(f(\sum_j w_j x_j + b)\) で与えられるようにしたとします。ここで \(f\) はシグモイド以外の何らかの関数です。この場合、誤差逆伝播法のアルゴリズムをどう修正すべきでしょうか？
+\item
+  \textbf{線形ニューロンでの誤差逆伝播法} ネットワーク全体で、通常の非線形な \(\sigma\) 関数を \(\sigma(z)=z\) に置き換えたとします。この場合の誤差逆伝播法のアルゴリズムを書き直してください。
+\end{itemize}
+
+上で説明したように、誤差逆伝播法のアルゴリズムは 1 つの訓練例に対するコスト関数 \(C=C_x\) の勾配を計算します。実際には、誤差逆伝播法を確率的勾配降下法のような学習アルゴリズムと組み合わせ、多数の訓練例について勾配を計算するのが一般的です。具体的には、\(m\) 個の訓練例から成るミニバッチが与えられたとき、次のアルゴリズムはそのミニバッチに基づいて勾配降下法の学習ステップを 1 回適用します。
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\item
+  訓練例の集合を入力します。
+\item
+  各訓練例 \(x\) について：対応する入力の活性 \(a^{x,1}\) を設定し、次の手順を実行します。
+
+  \begin{itemize}
+  \item
+    順伝播：各 \(l=2,3,\ldots,L\) について \(z^{x,l}=w^la^{x,l-1}+b^l\) と \(a^{x,l}=\sigma(z^{x,l})\) を計算します。
+  \item
+    出力の誤差 \(\delta^{x,L}\)：ベクトル \(\delta^{x,L} = \nabla_a C_x \odot \sigma'(z^{x,L})\) を計算します。
+  \item
+    誤差の逆伝播：各 \(l=L-1,L-2,\ldots,2\) について \(\delta^{x,l} = ((w^{l+1})^T \delta^{x,l+1}) \odot \sigma'(z^{x,l})\) を計算します。
+  \end{itemize}
+\item
+  勾配降下：各 \(l=L,L-1,\ldots,2\) について、重みを規則 \(w^l \to w^l-\frac{\eta}{m} \sum_x \delta^{x,l} (a^{x,l-1})^T\) に従って、バイアスを規則 \(b^l \to b^l-\frac{\eta}{m}\sum_x \delta^{x,l}\) に従って更新します。
+\end{enumerate}
+
+もちろん、確率的勾配降下法を実際に実装するには、訓練例のミニバッチを生成する外側のループと、訓練の複数のエポックを繰り返す外側のループも必要です。簡単のためにそれらは省略しました。
+
+\hypertarget{the-code-for-backpropagation}{%
+\section{誤差逆伝播法のコード}\label{the-code-for-backpropagation}}
+
+誤差逆伝播法を抽象的に理解したので、前の章で誤差逆伝播法を実装するのに使ったコードを理解できるようになりました。前の章で見たように、コードは \texttt{Network} クラスの \texttt{update\_\allowbreak{}mini\_\allowbreak{}batch} メソッドと \texttt{backprop} メソッドに含まれていました。これらのメソッドのコードは、上で説明したアルゴリズムをそのまま翻訳したものです。具体的には、\texttt{update\_\allowbreak{}mini\_\allowbreak{}batch} メソッドは、訓練例の現在の \texttt{mini\_\allowbreak{}batch} について勾配を計算することで、\texttt{Network} の重みとバイアスを更新します。
+\begin{lstlisting}
+class Network(object):
+...
+    def update_mini_batch(self, mini_batch, eta):
+        """Update the network's weights and biases by applying
+        gradient descent using backpropagation to a single mini batch.
+        The "mini_batch" is a list of tuples "(x, y)", and "eta"
+        is the learning rate."""
+        nabla_b = [np.zeros(b.shape) for b in self.biases]
+        nabla_w = [np.zeros(w.shape) for w in self.weights]
+        for x, y in mini_batch:
+            delta_nabla_b, delta_nabla_w = self.backprop(x, y)
+            nabla_b = [nb+dnb for nb, dnb in zip(nabla_b, delta_nabla_b)]
+            nabla_w = [nw+dnw for nw, dnw in zip(nabla_w, delta_nabla_w)]
+        self.weights = [w-(eta/len(mini_batch))*nw
+                        for w, nw in zip(self.weights, nabla_w)]
+        self.biases = [b-(eta/len(mini_batch))*nb
+                       for b, nb in zip(self.biases, nabla_b)]
+\end{lstlisting}
+作業のほとんどは \texttt{delta\_\allowbreak{}nabla\_\allowbreak{}b}, \texttt{delta\_\allowbreak{}nabla\_\allowbreak{}w\ =\ self.\allowbreak{}backprop(x,\ y)} という行で行われます。この行は \texttt{backprop} メソッドを使って偏微分 \(\partial{}C_x/\partial{}b^l_j\) と \(\partial{}C_x/\partial{}w^l_{jk}\) を求めます。\texttt{backprop} メソッドは前の節のアルゴリズムにほぼ忠実に従っています。小さな変更が 1 つあり、層のインデックスの付け方が少し異なります。この変更は Python の機能、つまりリストの末尾から逆に数える負のインデックスを活用するためのものです。たとえば \texttt{l{[}-3{]}} はリスト \texttt{l} の後ろから 3 番目の要素です。\texttt{backprop} のコードを以下に示します。あわせて、\(\sigma\) 関数、導関数 \(\sigma'\)、コスト関数の導関数を計算するのに使ういくつかの補助関数も示します。これらを含めれば、コードをそれだけで理解できるはずです。もし何かでつまずいたら、コードの最初の説明（と完全なコード）を参照すると役に立つかもしれません。
+\begin{lstlisting}
+class Network(object):
+...
+    def backprop(self, x, y):
+        """Return a tuple "(nabla_b, nabla_w)" representing the
+        gradient for the cost function C_x.  "nabla_b" and
+        "nabla_w" are layer-by-layer lists of numpy arrays, similar
+        to "self.biases" and "self.weights"."""
+        nabla_b = [np.zeros(b.shape) for b in self.biases]
+        nabla_w = [np.zeros(w.shape) for w in self.weights]
+        # feedforward
+        activation = x
+        activations = [x] # list to store all the activations, layer by layer
+        zs = [] # list to store all the z vectors, layer by layer
+        for b, w in zip(self.biases, self.weights):
+            z = np.dot(w, activation)+b
+            zs.append(z)
+            activation = sigmoid(z)
+            activations.append(activation)
+        # backward pass
+        delta = self.cost_derivative(activations[-1], y) * \
+            sigmoid_prime(zs[-1])
+        nabla_b[-1] = delta
+        nabla_w[-1] = np.dot(delta, activations[-2].transpose())
+        # Note that the variable l in the loop below is used a little
+        # differently to the notation in Chapter 2 of the book.  Here,
+        # l = 1 means the last layer of neurons, l = 2 is the
+        # second-last layer, and so on.  It's a renumbering of the
+        # scheme in the book, used here to take advantage of the fact
+        # that Python can use negative indices in lists.
+        for l in xrange(2, self.num_layers):
+            z = zs[-l]
+            sp = sigmoid_prime(z)
+            delta = np.dot(self.weights[-l+1].transpose(), delta) * sp
+            nabla_b[-l] = delta
+            nabla_w[-l] = np.dot(delta, activations[-l-1].transpose())
+        return (nabla_b, nabla_w)
+
+...
+
+    def cost_derivative(self, output_activations, y):
+        """Return the vector of partial derivatives \partial C_x /
+        \partial a for the output activations."""
+        return (output_activations-y)
+
+def sigmoid(z):
+    """The sigmoid function."""
+    return 1.0/(1.0+np.exp(-z))
+
+def sigmoid_prime(z):
+    """Derivative of the sigmoid function."""
+    return sigmoid(z)*(1-sigmoid(z))
+\end{lstlisting}\nndlhead{Problem}
+\begin{itemize}
+\tightlist
+\item
+  \textbf{ミニバッチに対する完全に行列に基づく誤差逆伝播法} 私たちの確率的勾配降下法の実装は、ミニバッチ内の訓練例についてループします。誤差逆伝播法のアルゴリズムを修正して、ミニバッチ内のすべての訓練例の勾配を同時に計算するようにできます。その考え方は、1 つの入力ベクトル \(x\) から始める代わりに、ミニバッチ内のベクトルを列とする行列 \(X=[x_1x_2\ldots{}x_m]\) から始めるというものです。重み行列を掛け、バイアス項に適した行列を加え、すべての箇所でシグモイド関数を適用することで順伝播させます。逆伝播も同様の方針で行います。このアプローチによる誤差逆伝播法のアルゴリズムの疑似コードを明示的に書き出してください。\texttt{network.\allowbreak{}py} を修正して、この完全に行列に基づくアプローチを使うようにしてください。このアプローチの利点は、現代の線形代数ライブラリを最大限に活用できることです。その結果、ミニバッチについてループするよりもかなり高速になります。（たとえば私のノートパソコンでは、前の章で考えたような MNIST の分類問題で実行すると、約 2 倍高速になります。）実際、本格的な誤差逆伝播法のライブラリはすべて、この完全に行列に基づくアプローチかその変形を使っています。
+\end{itemize}
+
+\hypertarget{in-what-sense-is-backpropagation-a-fast-algorithm}{%
+\section{誤差逆伝播法はどんな意味で高速なアルゴリズムなのか}\label{in-what-sense-is-backpropagation-a-fast-algorithm}}
+
+誤差逆伝播法はどんな意味で高速なアルゴリズムなのでしょうか？この問いに答えるために、勾配を計算する別のアプローチを考えてみましょう。ニューラルネットワーク研究の初期だと想像してください。1950 年代か 1960 年代で、あなたは勾配降下法を使って学習することを思いついた世界で最初の人物です！しかし、このアイデアを機能させるには、コスト関数の勾配を計算する方法が必要です。微積分の知識を思い返し、連鎖律を使って勾配を計算できるか試してみることにします。しかし少しいじってみると、代数計算が複雑に見えてきて、やる気をなくしてしまいます。そこで別のアプローチを探します。コストを重みだけの関数 \(C=C(w)\) と見なすことにします（バイアスにはすぐ後で戻ります）。重みに \(w_1,w_2,\ldots\) と番号を付け、ある特定の重み \(w_j\) について \(\partial{}C/\partial{}w_j\) を計算したいとします。そのための明らかな方法は、次の近似を使うことです。
+\begin{equation}
+\frac{\partial C}{\partial w_{j}} \approx \frac{C(w+\epsilon e_j)-C(w)}{\epsilon},
+\tag{46}\label{eq:46}
+\end{equation}
+ここで \(\epsilon>0\) は小さな正の数、\(e_j\) は \(j\) 番目の方向の単位ベクトルです。言い換えれば、\(w_j\) のわずかに異なる 2 つの値についてコスト \(C\) を計算し、式 \eqref{eq:46} を適用することで、\(\partial{}C/\partial{}w_j\) を推定できます。同じ考え方で、バイアスに関する偏微分 \(\partial{}C/\partial{}b\) も計算できます。
+
+このアプローチはとても有望に見えます。概念的に単純で、ほんの数行のコードで実装できるきわめて簡単なものです。少なくとも、連鎖律を使って勾配を計算するというアイデアよりはずっと有望に見えます！
+
+残念ながら、このアプローチは有望に見えるものの、実装してみるときわめて遅いことがわかります。その理由を理解するために、ネットワークに 100 万個の重みがあると想像してください。すると、それぞれの重み \(w_j\) について、\(\partial{}C/\partial{}w_j\) を計算するために \(C(w+\epsilon{}e_j)\) を計算する必要があります。つまり、勾配を計算するにはコスト関数を 100 万回計算する必要があり、（訓練例ごとに）ネットワークの順伝播が 100 万回必要になります。\(C(w)\) も計算する必要があるので、ネットワークを通るのは合計 100 万 1 回です。
+
+誤差逆伝播法の巧妙な点は、ネットワークの順伝播を 1 回、続いて逆伝播を 1 回行うだけで、すべての偏微分 \(\partial{}C/\partial{}w_j\) を同時に計算できることです。大まかに言えば、逆伝播の計算コストは順伝播とほぼ同じです\footnote{これはもっともらしいはずですが、注意深く述べるにはいくらか分析が必要です。もっともらしいのは、順伝播における主な計算コストは重み行列を掛けることであり、逆伝播では重み行列の転置を掛けることだからです。これらの演算の計算コストが同程度であることは明らかです。}。したがって、誤差逆伝播法の総コストは、ネットワークの順伝播をわずか 2 回行うのとほぼ同じです。これを、(46) に基づくアプローチで必要だった 100 万 1 回の順伝播と比べてみてください！つまり、誤差逆伝播法は表面上は (46) に基づくアプローチより複雑に見えますが、実際にははるかに、はるかに高速なのです。
+
+この高速化は 1986 年に初めて十分に認識され、ニューラルネットワークで解ける問題の範囲を大きく広げました。それがさらに、ニューラルネットワークを使う人々の殺到を引き起こしました。もちろん、誤差逆伝播法は万能薬ではありません。1980 年代後半にはすでに、特に誤差逆伝播法を使ってディープニューラルネットワーク、つまり多くの隠れ層を持つネットワークを訓練しようとしたときに、人々は限界に突き当たりました。本書の後半で、現代のコンピュータといくつかの巧妙な新しいアイデアによって、誤差逆伝播法を使ってそのようなディープニューラルネットワークを訓練できるようになった経緯を見ます。
+
+\hypertarget{backpropagation-the-big-picture}{%
+\section{誤差逆伝播法：全体像}\label{backpropagation-the-big-picture}}
+
+これまで説明してきたように、誤差逆伝播法には 2 つの謎があります。第一に、このアルゴリズムは実際には何をしているのでしょうか？出力から誤差が逆伝播されるという描像は築いてきました。しかし、もっと深く掘り下げて、これらの行列とベクトルの乗算をすべて行うときに何が起きているのかについて、さらに直観を養えないでしょうか？第二の謎は、そもそも誰かがどうやって誤差逆伝播法を発見できたのかということです。アルゴリズムの手順をたどること、あるいはアルゴリズムが機能することの証明をたどることさえ、一つのことです。しかしそれは、そもそもそのアルゴリズムを発見できたほど問題をよく理解していることを意味するわけではありません。誤差逆伝播法のアルゴリズムの発見につながりえた、もっともらしい推論の筋道はあるのでしょうか？この節では、これら 2 つの謎の両方に取り組みます。
+
+このアルゴリズムが何をしているかについての直観を深めるために、ネットワークのある重み \(w^l_{jk}\) に小さな変化 \(\Delta{}w^l_{jk}\) を加えたと想像しましょう。
+\nndlimg{figures/pdf/p077-x509.png}{361.5pt}
+重みのその変化は、対応するニューロンの出力の活性に変化を引き起こします。
+\nndlimg{figures/pdf/p078-x513.png}{361.5pt}
+それがさらに、次の層のすべての活性に変化を引き起こします。
+\nndlimg{figures/pdf/p078-x515.png}{361.5pt}
+それらの変化がさらに次の層、その次の層と変化を引き起こし、最終層に変化を引き起こし、そしてコスト関数に変化を引き起こすまで続きます。
+\nndlimg{figures/pdf/p078-x517.png}{366.4pt}
+コストの変化 \(\Delta{}C\) と重みの変化 \(\Delta{}w^l_{jk}\) は、次の式で関係づけられます。
+\begin{equation}
+\Delta C \approx \frac{\partial C}{\partial w^l_{jk}} \Delta w^l_{jk}.
+\tag{47}\label{eq:47}
+\end{equation}
+これは、\(\partial{}C/\partial{}w^l_{jk}\) を計算する一つの方法として、\(w^l_{jk}\) の小さな変化がどう伝播して \(C\) の小さな変化を引き起こすかを注意深く追跡することを示唆しています。それができれば、途中のすべてを計算しやすい量で表すように気をつけることで、\(\partial{}C/\partial{}w^l_{jk}\) を計算できるはずです。
+
+これを実行してみましょう。変化 \(\Delta{}w^l_{jk}\) は、第 \(l\) 層の \(j\) 番目のニューロンの活性に小さな変化 \(\Delta{}a^l_j\) を引き起こします。この変化は次で与えられます。
+\begin{equation}
+\Delta a^l_j \approx \frac{\partial a^l_j}{\partial w^l_{jk}} \Delta w^l_{jk}.
+\tag{48}\label{eq:48}
+\end{equation}
+活性の変化 \(\Delta{}a^l_j\) は、次の層、つまり第 \((l+1)\) 層のすべての活性に変化を引き起こします。そのうちの 1 つの活性、たとえば \(a^{l+1}_q\) が影響を受ける様子だけに注目しましょう。
+\nndlimg{figures/pdf/p079-x521.png}{361.5pt}
+実際、それは次の変化を引き起こします。
+\begin{equation}
+\Delta a^{l+1}_q \approx \frac{\partial a^{l+1}_q}{\partial a^l_j} \Delta a^l_j.
+\tag{49}\label{eq:49}
+\end{equation}
+式 \eqref{eq:48} の式を代入すると、次を得ます。
+\begin{equation}
+\Delta a^{l+1}_q \approx \frac{\partial a^{l+1}_q}{\partial a^l_j} \frac{\partial a^l_j}{\partial w^l_{jk}} \Delta w^l_{jk}.
+\tag{50}\label{eq:50}
+\end{equation}
+もちろん、変化 \(\Delta{}a^{l+1}_q\) はさらに次の層の活性に変化を引き起こします。実際、\(w^l_{jk}\) から \(C\) までネットワークを通り抜ける経路を想像でき、活性の各変化が次の活性の変化を引き起こし、最終的に出力におけるコストの変化を引き起こします。経路が活性 \(a^l_j,a^{l+1}_q,\cdots,a^{L-1}_n,a^L_m\) を通るなら、得られる式は次のとおりです。
+\begin{equation}
+\Delta C \approx \frac{\partial C}{\partial a^L_m}
+\frac{\partial a^L_m}{\partial a^{L-1}_n}
+\frac{\partial a^{L-1}_n}{\partial a^{L-2}_p} \ldots
+\frac{\partial a^{l+1}_q}{\partial a^l_j}
+\frac{\partial a^l_j}{\partial w^l_{jk}} \Delta w^l_{jk},
+\tag{51}\label{eq:51}
+\end{equation}
+つまり、通過する追加のニューロンごとに \(\partial{}a/\partial{}a\) 型の項が 1 つずつ加わり、最後に \(\partial{}C/\partial{}a^L_m\) の項が加わります。これは、ネットワークを通るこの特定の経路に沿った活性の変化による \(C\) の変化を表しています。もちろん、\(w^l_{jk}\) の変化が伝播してコストに影響する経路はたくさんあり、私たちは 1 つの経路だけを考えてきました。\(C\) の総変化を計算するには、重みと最終的なコストの間のすべての可能な経路について和をとるべきだと考えるのがもっともらしいでしょう。すなわち、
+\begin{equation}
+\Delta C \approx \sum_{mnp\ldots q} \frac{\partial C}{\partial a^L_m}
+\frac{\partial a^L_m}{\partial a^{L-1}_n}
+\frac{\partial a^{L-1}_n}{\partial a^{L-2}_p} \ldots
+\frac{\partial a^{l+1}_q}{\partial a^l_j}
+\frac{\partial a^l_j}{\partial w^l_{jk}} \Delta w^l_{jk},
+\tag{52}\label{eq:52}
+\end{equation}
+ここで、経路に沿った中間ニューロンのすべての可能な選び方について和をとりました。(47) と比べると、次がわかります。
+\begin{equation}
+\frac{\partial C}{\partial w^l_{jk}} = \sum_{mnp\ldots q} \frac{\partial C}{\partial a^L_m}
+\frac{\partial a^L_m}{\partial a^{L-1}_n}
+\frac{\partial a^{L-1}_n}{\partial a^{L-2}_p} \ldots
+\frac{\partial a^{l+1}_q}{\partial a^l_j}
+\frac{\partial a^l_j}{\partial w^l_{jk}}.
+\tag{53}\label{eq:53}
+\end{equation}
+さて、式 \eqref{eq:53} は複雑に見えます。しかし、素直で直観的な解釈があります。私たちは、ネットワークのある重みに関する \(C\) の変化率を計算しています。この式が教えてくれるのは、ネットワーク内の 2 つのニューロンの間の各辺には速度因子が関連づけられており、それは一方のニューロンの活性のもう一方のニューロンの活性に関する偏微分にすぎないということです。最初の重みから最初のニューロンへの辺の速度因子は \(\partial{}a^l_j/\partial{}w^l_{jk}\) です。経路の速度因子は、その経路に沿った速度因子の積にすぎません。そして総変化率 \(\partial{}C/\partial{}w^l_{jk}\) は、最初の重みから最終的なコストまでのすべての経路の速度因子の和にすぎません。この手順を 1 つの経路について図示します。
+\nndlimg{figures/pdf/p080-x525.png}{361.5pt}
+ここまで示してきたのはヒューリスティックな議論、つまりネットワークの重みをかき乱したときに何が起きているかについての一つの考え方です。この議論をさらに発展させるのに使える考え方の筋道を簡単に示しましょう。まず、式 \eqref{eq:53} の個々の偏微分すべてについて明示的な式を導くことができます。これは少し微積分を使えば簡単にできます。それができたら、添字についてのすべての和を行列の乗算として書く方法を考えてみることができます。これは退屈で根気が要りますが、並外れた洞察は必要ありません。これらをすべて行ってからできるだけ簡略化すると、ちょうど誤差逆伝播法のアルゴリズムが得られることに気づくでしょう！したがって、誤差逆伝播法のアルゴリズムは、これらすべての経路の速度因子の和を計算する方法を与えるものだと考えることができます。あるいは少し言い方を変えれば、誤差逆伝播法のアルゴリズムは、重み（とバイアス）への小さな摂動がネットワークを伝播し、出力に到達し、そしてコストに影響する様子を追跡する巧妙な方法なのです。
+
+さて、ここではこのすべてを実行するつもりはありません。煩雑で、細部をすべて詰めるにはかなりの注意が必要です。挑戦する気があれば、試してみると楽しいかもしれません。そうでなくても、この考え方の筋道が、誤差逆伝播法が何を成し遂げているかについて何らかの洞察を与えてくれることを願います。
+
+もう一つの謎——そもそも誤差逆伝播法がどうやって発見されえたのか——はどうでしょうか？実は、私がいま示したアプローチをたどれば、誤差逆伝播法の証明を発見することになります。残念ながら、その証明はこの章の前半で説明した証明よりもかなり長く複雑です。では、あの短い（しかしより謎めいた）証明はどうやって発見されたのでしょうか？長い証明の細部をすべて書き出してみると、後から振り返れば、明らかな簡略化がいくつも目の前にあることに気づきます。それらの簡略化を行い、より短い証明を得て、それを書き出します。するとさらにいくつか明らかな簡略化が目に飛び込んできます。そこでまた繰り返します。何回か繰り返した結果が、先ほど見た証明なのです\footnote{1 つ巧妙なステップが必要です。式 \eqref{eq:53} では、中間変数は \(a^{l+1}_q\) のような活性です。巧妙なアイデアは、中間変数として \(z^{l+1}_q\) のような重み付き入力を使うように切り替えることです。このアイデアがなく、代わりに活性 \(a^{l+1}_q\) を使い続けると、得られる証明は章の前半で示した証明よりも少し複雑になります。}——短いけれどもいくぶんわかりにくいのは、その構築への道しるべがすべて取り除かれてしまったからです！もちろん、これについては私を信じてくださいとお願いしているわけですが、先の証明の起源には本当に大きな謎はありません。この節で示した証明を簡略化するための、たくさんの地道な作業にすぎないのです。

@@ -1,0 +1,5 @@
+\begin{tikzpicture}
+	\begin{axis}[title={$\max(0,z)$},width=0.85\linewidth,height=0.5\linewidth,ymin=-5,ymax=5,scaled y ticks = false,y tick label style={/pgf/number format/fixed},xmin=-5.5,xmax=5.5,axis x line=middle,	axis y line=left, xlabel={$z$}]
+	\addplot[thick,blue,domain=-5:5,samples=101]{max(0,x)};
+	\end{axis}
+	\end{tikzpicture}

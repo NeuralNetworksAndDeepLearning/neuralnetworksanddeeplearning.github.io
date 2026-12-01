@@ -1,0 +1,5 @@
+\begin{tikzpicture}
+\begin{axis}[title={シグモイド関数の導関数},axis x line=bottom,axis y line=left,width=0.75\linewidth,height=0.35\linewidth,ymin=0,ymax=0.27,scaled y ticks = false,y tick label style={/pgf/number format/fixed},xmin=-5.5,xmax=5.5]
+\addplot[blue,domain=-5:5,samples=101]{exp(-x)/(1+exp(-x))/(1+exp(-x))};
+\end{axis}
+\end{tikzpicture}
