@@ -1,0 +1,42 @@
+@@@ 0
+\hypertarget{what-this-book-is-about}{%
+\chapter{Cuốn sách này nói về điều gì}\label{what-this-book-is-about}}
+@@@ 2
+Mạng nơ-ron là một trong những mô hình lập trình đẹp đẽ nhất từng được phát minh. Trong cách lập trình truyền thống, chúng ta chỉ cho máy tính phải làm gì, chia những bài toán lớn thành nhiều tác vụ nhỏ, được định nghĩa chính xác, mà máy tính có thể dễ dàng thực hiện. Ngược lại, với một mạng nơ-ron, chúng ta không chỉ cho máy tính cách giải bài toán. Thay vào đó, nó học từ dữ liệu quan sát được và tự tìm ra lời giải cho bài toán đang xét.
+@@@ 4
+Tự động học từ dữ liệu nghe có vẻ đầy hứa hẹn. Tuy nhiên, cho đến năm 2006, chúng ta vẫn chưa biết cách huấn luyện mạng nơ-ron để vượt qua các phương pháp truyền thống hơn, ngoại trừ một vài bài toán chuyên biệt. Điều thay đổi vào năm 2006 là việc khám phá ra các kỹ thuật học trong cái gọi là mạng nơ-ron sâu. Những kỹ thuật này ngày nay được gọi là học sâu. Chúng đã được phát triển thêm, và hiện nay mạng nơ-ron sâu cùng học sâu đạt hiệu năng vượt trội trên nhiều bài toán quan trọng trong thị giác máy tính, nhận dạng giọng nói và xử lý ngôn ngữ tự nhiên. Chúng đang được các công ty như Google, Microsoft và Facebook triển khai trên quy mô lớn.
+@@@ 6
+Mục đích của cuốn sách này là giúp bạn nắm vững các khái niệm cốt lõi của mạng nơ-ron, bao gồm cả các kỹ thuật hiện đại của học sâu. Sau khi đọc hết cuốn sách, bạn sẽ đã tự viết được mã nguồn sử dụng mạng nơ-ron và học sâu để giải các bài toán nhận dạng mẫu phức tạp. Và bạn sẽ có nền tảng để dùng mạng nơ-ron và học sâu giải quyết những bài toán do chính bạn đặt ra.
+@@@ 8
+\hypertarget{a-principle-oriented-approach}{%
+\section{Một cách tiếp cận hướng về nguyên lý}\label{a-principle-oriented-approach}}
+@@@ 10
+Một niềm tin nền tảng của cuốn sách là: thà hiểu vững chắc các nguyên lý cốt lõi của mạng nơ-ron và học sâu, còn hơn hiểu lờ mờ một danh sách dài dằng dặc các ý tưởng. Nếu bạn đã hiểu rõ các ý tưởng cốt lõi, bạn có thể nhanh chóng hiểu được những kiến thức mới khác. Nói theo ngôn ngữ lập trình, hãy coi điều này giống như việc nắm vững cú pháp cốt lõi, các thư viện và cấu trúc dữ liệu chính của một ngôn ngữ mới. Có thể bạn vẫn chỉ ``biết'' một phần rất nhỏ của toàn bộ ngôn ngữ -- nhiều ngôn ngữ có những thư viện chuẩn khổng lồ -- nhưng các thư viện và cấu trúc dữ liệu mới có thể được hiểu một cách nhanh chóng và dễ dàng.
+@@@ 12
+Điều đó có nghĩa là cuốn sách này dứt khoát không phải là một hướng dẫn sử dụng một thư viện mạng nơ-ron cụ thể nào. Nếu bạn chủ yếu muốn học cách sử dụng một thư viện, đừng đọc cuốn sách này! Hãy tìm thư viện bạn muốn học và làm theo các hướng dẫn cùng tài liệu của nó. Nhưng hãy lưu ý. Dù cách đó mang lại lợi ích tức thì cho việc giải quyết vấn đề, nếu bạn muốn hiểu điều gì thực sự đang diễn ra bên trong mạng nơ-ron, nếu bạn muốn có những hiểu biết vẫn còn giá trị nhiều năm nữa, thì chỉ học một thư viện đang thịnh hành là không đủ. Bạn cần hiểu những nhận thức bền vững, lâu dài làm nền tảng cho cách mạng nơ-ron hoạt động. Công nghệ đến rồi đi, nhưng sự thấu hiểu thì còn mãi.
+@@@ 14
+\hypertarget{a-hands-on-approach}{%
+\section{Một cách tiếp cận thực hành}\label{a-hands-on-approach}}
+@@@ 16
+Chúng ta sẽ học các nguyên lý cốt lõi đằng sau mạng nơ-ron và học sâu bằng cách giải quyết một bài toán cụ thể: bài toán dạy máy tính nhận dạng chữ số viết tay. Bài toán này cực kỳ khó giải bằng cách lập trình truyền thống. Thế nhưng, như chúng ta sẽ thấy, nó có thể được giải khá tốt bằng một mạng nơ-ron đơn giản, chỉ với vài chục dòng mã và không cần thư viện đặc biệt nào. Hơn nữa, chúng ta sẽ cải thiện chương trình qua nhiều lần lặp, dần dần đưa vào ngày càng nhiều ý tưởng cốt lõi về mạng nơ-ron và học sâu.
+@@@ 18
+Cách tiếp cận thực hành này có nghĩa là bạn sẽ cần một chút kinh nghiệm lập trình để đọc cuốn sách. Nhưng bạn không cần phải là lập trình viên chuyên nghiệp. Tôi viết mã bằng Python (phiên bản 2.7), và ngay cả khi bạn không lập trình bằng Python, mã nguồn vẫn sẽ dễ hiểu chỉ với một chút cố gắng. Xuyên suốt cuốn sách, chúng ta sẽ phát triển một thư viện mạng nơ-ron nhỏ, mà bạn có thể dùng để thử nghiệm và xây dựng sự hiểu biết của mình. Toàn bộ mã nguồn có thể tải về \href{https://github.com/mnielsen/neural-networks-and-deep-learning}{tại đây}. Khi đã đọc xong cuốn sách, hoặc ngay trong lúc đọc, bạn có thể dễ dàng làm quen với một trong những thư viện mạng nơ-ron đầy đủ tính năng hơn, được thiết kế để dùng trong môi trường sản phẩm thực tế.
+@@@ 20
+Cũng liên quan đến điều này, yêu cầu về toán học để đọc cuốn sách là khá khiêm tốn. Hầu hết các chương đều có một chút toán, nhưng thường chỉ là đại số sơ cấp và đồ thị hàm số, mà tôi nghĩ phần lớn độc giả đều có thể theo được. Thỉnh thoảng tôi dùng đến toán học nâng cao hơn, nhưng đã sắp xếp nội dung để bạn vẫn có thể theo dõi ngay cả khi một vài chi tiết toán học khiến bạn khó hiểu. Chương duy nhất sử dụng nhiều toán học nặng hơn là Chương 2, đòi hỏi một chút giải tích nhiều biến và đại số tuyến tính. Nếu bạn chưa quen với những thứ đó, tôi mở đầu Chương 2 bằng một phần thảo luận về cách tiếp cận phần toán học. Nếu thấy quá nặng nề, bạn có thể đơn giản bỏ qua và đến thẳng phần tóm tắt các kết quả chính của chương. Dù sao đi nữa, bạn không cần phải lo lắng về điều này ngay từ đầu.
+@@@ 22
+Hiếm có cuốn sách nào nhắm đến việc vừa hướng về nguyên lý vừa thiên về thực hành. Nhưng tôi tin rằng bạn sẽ học tốt nhất nếu chúng ta cùng xây dựng các ý tưởng nền tảng của mạng nơ-ron. Chúng ta sẽ phát triển mã nguồn sống động, chứ không chỉ lý thuyết trừu tượng -- mã nguồn mà bạn có thể khám phá và mở rộng. Bằng cách này, bạn sẽ hiểu được những điều căn bản, cả về lý thuyết lẫn thực hành, và có sẵn nền tảng vững chắc để tiếp tục mở mang kiến thức.
+@@@ 24
+\hypertarget{on-the-exercises-and-problems}{%
+\chapter{Về các bài tập và bài toán}\label{on-the-exercises-and-problems}}
+@@@ 26
+Không hiếm sách kỹ thuật có lời khuyên răn từ tác giả rằng độc giả nhất định phải làm các bài tập và bài toán. Tôi luôn cảm thấy hơi lạ khi đọc những lời cảnh báo như vậy. Liệu có điều gì tồi tệ xảy ra với tôi nếu tôi không làm các bài tập và bài toán? Tất nhiên là không. Tôi sẽ tiết kiệm được chút thời gian, nhưng phải đánh đổi bằng chiều sâu của sự hiểu biết. Đôi khi điều đó là đáng. Đôi khi thì không.
+@@@ 28
+Vậy điều gì đáng làm trong cuốn sách này? Lời khuyên của tôi là bạn thực sự nên thử làm hầu hết các bài tập, và bạn nên đặt mục tiêu \emph{không} làm hầu hết các bài toán.
+@@@ 30
+Bạn nên làm hầu hết các bài tập vì chúng là những phép kiểm tra cơ bản xem bạn đã hiểu nội dung hay chưa. Nếu bạn không thể giải một bài tập tương đối dễ dàng, có lẽ bạn đã bỏ sót điều gì đó căn bản. Tất nhiên, nếu thỉnh thoảng bạn bị mắc kẹt ở một bài tập nào đó, cứ bỏ qua và đi tiếp -- nhiều khả năng đó chỉ là một hiểu lầm nhỏ của bạn, hoặc có thể do tôi diễn đạt chưa tốt. Nhưng nếu hầu hết các bài tập đều khiến bạn vất vả, thì có lẽ bạn cần đọc lại một phần nội dung trước đó.
+@@@ 32
+Các bài toán lại là chuyện khác. Chúng khó hơn các bài tập, và rất có thể bạn sẽ chật vật khi giải một số bài. Điều đó thật khó chịu, nhưng tất nhiên, sự kiên nhẫn trước những thất vọng như vậy là cách duy nhất để thực sự hiểu và thấm nhuần một chủ đề.
+@@@ 34
+Dù vậy, tôi không khuyên bạn làm hết tất cả các bài toán. Còn tốt hơn nữa là hãy tìm một dự án của riêng bạn. Có thể bạn muốn dùng mạng nơ-ron để phân loại bộ sưu tập nhạc của mình. Hoặc để dự đoán giá cổ phiếu. Hoặc bất cứ điều gì. Nhưng hãy \emph{tìm một dự án mà bạn thực sự quan tâm}. Khi đó, bạn có thể bỏ qua các bài toán trong sách, hoặc chỉ dùng chúng làm nguồn cảm hứng cho dự án của mình. Vật lộn với một dự án bạn quan tâm sẽ dạy bạn nhiều hơn rất nhiều so với việc giải bao nhiêu bài toán cho sẵn đi nữa. Sự gắn bó về mặt cảm xúc là chìa khóa để đạt đến sự thành thạo.
+@@@ 36
+Tất nhiên, có thể bạn chưa có sẵn một dự án như vậy, ít nhất là lúc đầu. Không sao cả. Hãy làm những bài toán mà bạn cảm thấy có động lực để giải. Và hãy dùng nội dung trong sách để giúp bạn tìm kiếm ý tưởng cho những dự án cá nhân sáng tạo.

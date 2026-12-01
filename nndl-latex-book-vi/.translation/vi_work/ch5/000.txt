@@ -1,0 +1,92 @@
+@@@ 0
+\hypertarget{chapter-5-why-are-deep-neural-networks-hard-to-train}{%
+\chapter{Tại sao mạng nơ-ron sâu khó huấn luyện?}\label{chapter-5-why-are-deep-neural-networks-hard-to-train}}
+@@@ 2
+Hãy tưởng tượng bạn là một kỹ sư được giao thiết kế một chiếc máy tính từ đầu. Một ngày nọ, bạn đang miệt mài làm việc trong văn phòng, thiết kế các mạch logic, bố trí các cổng \texttt{AND}, cổng \texttt{OR}, v.v., thì sếp bước vào với một tin xấu. Khách hàng vừa thêm một yêu cầu thiết kế đáng ngạc nhiên: mạch của toàn bộ máy tính chỉ được sâu hai tầng:
+\nndlimg{figures/pdf/p193-x1033.png}{335.4pt}
+Bạn sững sờ, và nói với sếp: ``Khách hàng điên rồi!''
+@@@ 4
+Sếp đáp: ``Tôi cũng nghĩ họ điên. Nhưng khách hàng muốn gì thì được nấy.''
+@@@ 6
+Thực ra, theo một nghĩa hạn chế nào đó, khách hàng không hề điên. Giả sử bạn được phép dùng một cổng logic đặc biệt cho phép \texttt{AND} bao nhiêu đầu vào tùy thích. Và bạn cũng được phép dùng một cổng \texttt{NAND} nhiều đầu vào, tức là một cổng có thể \texttt{AND} nhiều đầu vào rồi phủ định đầu ra. Với những cổng đặc biệt này, hóa ra có thể tính bất kỳ hàm nào chỉ bằng một mạch sâu hai tầng.
+@@@ 8
+Nhưng chỉ vì một điều khả thi không có nghĩa đó là ý hay. Trong thực tế, khi giải các bài toán thiết kế mạch (hay hầu hết mọi loại bài toán thuật toán), ta thường bắt đầu bằng việc tìm cách giải các bài toán con, rồi dần dần tích hợp các lời giải. Nói cách khác, ta xây dựng lời giải qua nhiều tầng trừu tượng.
+@@@ 10
+Chẳng hạn, giả sử ta đang thiết kế một mạch logic để nhân hai số. Nhiều khả năng ta muốn xây dựng nó từ các mạch con thực hiện những phép toán như cộng hai số. Đến lượt mình, các mạch con cộng hai số sẽ được xây dựng từ các mạch con nhỏ hơn nữa để cộng hai bit. Nói rất đại khái, mạch của chúng ta sẽ trông như sau:
+\nndlimg{figures/pdf/p194-x1039.png}{335.4pt}
+Tức là mạch cuối cùng chứa ít nhất ba tầng phần tử mạch. Thực ra, có lẽ nó sẽ chứa nhiều hơn ba tầng, khi ta chia các tác vụ con thành những đơn vị nhỏ hơn những gì tôi đã mô tả. Nhưng bạn đã nắm được ý chung.
+@@@ 12
+Vậy là các mạch sâu giúp quá trình thiết kế dễ dàng hơn. Nhưng chúng không chỉ hữu ích cho thiết kế. Thực ra, có những chứng minh toán học cho thấy với một số hàm, các mạch rất nông đòi hỏi số phần tử mạch nhiều hơn theo cấp số mũ so với các mạch sâu. Chẳng hạn, một loạt bài báo nổi tiếng vào đầu những năm 1980\footnote{Lịch sử khá phức tạp, nên tôi sẽ không đưa ra các tài liệu tham khảo chi tiết. Xem bài báo năm 2012 của Johan Håstad, \href{http://eccc.hpi-web.de/report/2012/137/}{On the correlation of parity and small-depth circuits}, để biết về lịch sử ban đầu và các tài liệu tham khảo.} đã chỉ ra rằng tính tính chẵn lẻ (parity) của một tập bit đòi hỏi số cổng theo cấp số mũ, nếu làm bằng một mạch nông. Mặt khác, nếu dùng các mạch sâu hơn, rất dễ tính tính chẵn lẻ bằng một mạch nhỏ: bạn chỉ cần tính tính chẵn lẻ của từng cặp bit, rồi dùng các kết quả đó để tính tính chẵn lẻ của từng cặp của các cặp bit, và cứ thế, nhanh chóng đi đến tính chẵn lẻ tổng thể. Vì vậy các mạch sâu về bản chất có thể mạnh hơn nhiều so với các mạch nông.
+@@@ 14
+Cho đến giờ, cuốn sách này đã tiếp cận mạng nơ-ron giống như vị khách hàng điên rồ kia. Gần như tất cả các mạng ta đã làm việc chỉ có một tầng nơ-ron ẩn duy nhất (cộng với các tầng đầu vào và đầu ra):
+\nndlimg{figures/pdf/p195-x1046.png}{206.5pt}
+Những mạng đơn giản này đã hữu ích một cách đáng kể: ở các chương trước, ta đã dùng những mạng như vậy để phân loại chữ số viết tay với độ chính xác trên 98 phần trăm! Dù vậy, theo trực giác, ta kỳ vọng các mạng có nhiều tầng ẩn hơn sẽ mạnh hơn:
+\nndlimg{figures/pdf/p195-x1048.png}{347.2pt}
+Những mạng như vậy có thể dùng các tầng trung gian để xây dựng nhiều tầng trừu tượng, giống như ta làm trong các mạch Boole. Chẳng hạn, nếu đang làm nhận dạng mẫu hình ảnh, thì các nơ-ron ở tầng thứ nhất có thể học nhận ra các cạnh, các nơ-ron ở tầng thứ hai có thể học nhận ra các hình phức tạp hơn, chẳng hạn hình tam giác hay hình chữ nhật, được xây dựng từ các cạnh. Rồi tầng thứ ba sẽ nhận ra các hình phức tạp hơn nữa. Và cứ thế. Nhiều tầng trừu tượng này có vẻ sẽ mang lại cho các mạng sâu một lợi thế đáng kể trong việc học giải các bài toán nhận dạng mẫu phức tạp. Hơn nữa, cũng như trường hợp các mạch, có những kết quả lý thuyết cho thấy các mạng sâu về bản chất mạnh hơn các mạng nông\footnote{Với một số bài toán và kiến trúc mạng, điều này được chứng minh trong \href{http://arxiv.org/pdf/1312.6098.pdf}{On the number of response regions of deep feed forward networks with piece-wise linear activations}, của Razvan Pascanu, Guido Montúfar và Yoshua Bengio (2014). Xem thêm phần thảo luận ít chính thức hơn ở mục 2 của \href{http://www.iro.umontreal.ca/~bengioy/papers/ftml_book.pdf}{Learning deep architectures for AI}, của Yoshua Bengio (2009).}.
+@@@ 16
+Làm thế nào để huấn luyện những mạng sâu như vậy? Trong chương này, ta sẽ thử huấn luyện các mạng sâu bằng thuật toán học ``con ngựa thồ'' của chúng ta -- hạ gradient ngẫu nhiên bằng lan truyền ngược. Nhưng ta sẽ gặp rắc rối, với các mạng sâu hoạt động không tốt hơn bao nhiêu (nếu có) so với các mạng nông.
+@@@ 18
+Thất bại đó có vẻ đáng ngạc nhiên dưới góc nhìn của phần thảo luận ở trên. Thay vì từ bỏ các mạng sâu, ta sẽ đào sâu và cố hiểu điều gì khiến các mạng sâu khó huấn luyện. Khi xem xét kỹ, ta sẽ phát hiện rằng các tầng khác nhau trong mạng sâu đang học với tốc độ khác nhau rất nhiều. Cụ thể, khi các tầng phía sau trong mạng đang học tốt, các tầng phía trước thường bị mắc kẹt trong quá trình huấn luyện, gần như không học được gì. Sự mắc kẹt này không chỉ đơn giản do xui xẻo. Đúng hơn, ta sẽ phát hiện ra có những lý do nền tảng khiến sự chậm học xảy ra, gắn liền với việc ta dùng các kỹ thuật học dựa trên gradient.
+@@@ 20
+Khi đi sâu hơn vào vấn đề, ta sẽ biết rằng hiện tượng ngược lại cũng có thể xảy ra: các tầng phía trước có thể đang học tốt, nhưng các tầng phía sau lại bị mắc kẹt. Thực ra, ta sẽ thấy có một sự bất ổn định nội tại gắn liền với việc học bằng hạ gradient trong các mạng nơ-ron sâu nhiều tầng. Sự bất ổn định này có xu hướng khiến hoặc các tầng phía trước, hoặc các tầng phía sau bị mắc kẹt trong quá trình huấn luyện.
+@@@ 22
+Tất cả những điều này nghe như tin xấu. Nhưng bằng cách đi sâu vào những khó khăn này, ta có thể bắt đầu hiểu được điều gì là cần thiết để huấn luyện các mạng sâu một cách hiệu quả. Và vì vậy những khảo sát này là sự chuẩn bị tốt cho chương tiếp theo, nơi ta sẽ dùng học sâu để giải các bài toán nhận dạng hình ảnh.
+@@@ 24
+\hypertarget{the-vanishing-gradient-problem}{%
+\section{Vấn đề gradient biến mất}\label{the-vanishing-gradient-problem}}
+@@@ 26
+Vậy điều gì trục trặc khi ta cố huấn luyện một mạng sâu?
+@@@ 28
+Để trả lời câu hỏi đó, trước hết hãy xem lại trường hợp một mạng chỉ có một tầng ẩn. Như thường lệ, ta sẽ dùng bài toán phân loại chữ số MNIST làm sân chơi để học và thử nghiệm\footnote{Tôi đã giới thiệu bài toán và dữ liệu MNIST ở đây, \protect\hyperlink{learning-with-gradient-descent}{Học bằng phương pháp hạ gradient}, và ở đây, \protect\hyperlink{implementing-our-network-to-classify-digits}{Cài đặt mạng để phân loại chữ số}.}.
+@@@ 30
+Nếu muốn, bạn có thể làm theo bằng cách huấn luyện các mạng trên máy tính của mình. Tất nhiên, chỉ đọc theo cũng không sao. Nếu bạn muốn làm theo trực tiếp, bạn sẽ cần Python 2.7, Numpy, và một bản sao mã nguồn, có thể lấy bằng cách clone kho mã liên quan từ dòng lệnh:
+@@@ 32
+Nếu không dùng git, bạn có thể tải dữ liệu và mã nguồn \href{https://github.com/mnielsen/neural-networks-and-deep-learning/archive/master.zip}{tại đây}. Bạn sẽ cần chuyển vào thư mục con \texttt{src}.
+@@@ 34
+Sau đó, từ một Python shell, ta nạp dữ liệu MNIST:
+@@@ 36
+Ta thiết lập mạng:
+@@@ 38
+Mạng này có 784 nơ-ron ở tầng đầu vào, tương ứng với \(28\times28=784\) điểm ảnh trong ảnh đầu vào. Ta dùng 30 nơ-ron ẩn, cùng 10 nơ-ron đầu ra, tương ứng với 10 lớp phân loại khả dĩ cho các chữ số MNIST (`0', `1', `2',\ldots, `9').
+@@@ 40
+Hãy thử huấn luyện mạng trong 30 epoch đầy đủ, dùng các mini-batch gồm 10 mẫu huấn luyện mỗi lần, tốc độ học \(\eta=0.1\), và tham số chính quy hóa \(\lambda=5.0\). Trong khi huấn luyện, ta sẽ theo dõi độ chính xác phân loại trên \texttt{validation\_\allowbreak{}data}\footnote{Lưu ý rằng các mạng có thể mất vài phút để huấn luyện, tùy vào tốc độ máy của bạn. Vì vậy nếu đang chạy mã, có thể bạn muốn tiếp tục đọc và quay lại sau, thay vì chờ mã chạy xong.}:
+@@@ 42
+Ta đạt độ chính xác phân loại 96.48 phần trăm (hoặc xấp xỉ như vậy -- nó sẽ dao động một chút giữa các lần chạy), tương đương với các kết quả trước đó với cấu hình tương tự.
+@@@ 44
+Giờ hãy thêm một tầng ẩn nữa, cũng có 30 nơ-ron, và thử huấn luyện với cùng các siêu tham số:
+@@@ 46
+Điều này cho độ chính xác phân loại được cải thiện, 96.90 phần trăm. Thật đáng khích lệ: thêm một chút chiều sâu đang có ích. Hãy thêm một tầng ẩn 30 nơ-ron nữa:
+@@@ 48
+Điều đó hoàn toàn không giúp ích gì. Thực ra, kết quả giảm trở lại 96.57 phần trăm, gần với mạng nông ban đầu. Và giả sử ta chèn thêm một tầng ẩn nữa:
+@@@ 50
+Độ chính xác phân loại lại giảm, xuống 96.53 phần trăm. Đó có lẽ không phải là một sự sụt giảm có ý nghĩa thống kê, nhưng cũng chẳng đáng khích lệ.
+@@@ 52
+Hành vi này có vẻ kỳ lạ. Theo trực giác, các tầng ẩn bổ sung lẽ ra phải giúp mạng học được các hàm phân loại phức tạp hơn, và nhờ đó phân loại tốt hơn. Chắc chắn mọi thứ không nên tệ đi, vì trong trường hợp xấu nhất, các tầng bổ sung có thể đơn giản là không làm gì cả\footnote{Xem bài toán ở phần sau, \protect\hyperlink{whats-causing-the-vanishing-gradient-problem-unstable-gradients-in-deep-neural-nets}{Điều gì gây ra vấn đề gradient biến mất? Gradient không ổn định trong mạng nơ-ron sâu}, để hiểu cách xây dựng một tầng ẩn không làm gì cả.}. Nhưng đó không phải là điều đang diễn ra.
+@@@ 54
+Vậy điều gì đang diễn ra? Hãy giả định rằng về nguyên tắc các tầng ẩn bổ sung thực sự có thể giúp ích, và vấn đề là thuật toán học của chúng ta không tìm được các trọng số và độ lệch đúng. Ta muốn tìm ra điều gì đang trục trặc trong thuật toán học, và làm sao để làm tốt hơn.
+@@@ 56
+Để hiểu điều gì đang trục trặc, hãy trực quan hóa cách mạng học. Dưới đây, tôi vẽ một phần của mạng {[}784,30,30,10{]}, tức là một mạng có hai tầng ẩn, mỗi tầng chứa 30 nơ-ron ẩn. Mỗi nơ-ron trong sơ đồ có một thanh nhỏ, biểu diễn tốc độ nơ-ron đó thay đổi khi mạng học. Thanh lớn có nghĩa là các trọng số và độ lệch của nơ-ron đang thay đổi nhanh, còn thanh nhỏ có nghĩa là các trọng số và độ lệch đang thay đổi chậm. Chính xác hơn, các thanh biểu thị gradient \(\partial C/\partial b\) cho mỗi nơ-ron, tức là tốc độ thay đổi của chi phí theo độ lệch của nơ-ron. Ở Chương 2, ta đã thấy đại lượng gradient này không chỉ điều khiển tốc độ thay đổi của độ lệch trong quá trình học, mà còn cả tốc độ thay đổi của các trọng số đi vào nơ-ron. Đừng lo nếu bạn không nhớ chi tiết: điều cần ghi nhớ đơn giản là các thanh này cho thấy các trọng số và độ lệch của mỗi nơ-ron đang thay đổi nhanh đến mức nào khi mạng học.
+@@@ 58
+Để giữ sơ đồ đơn giản, tôi chỉ hiển thị sáu nơ-ron trên cùng trong hai tầng ẩn. Tôi đã lược bỏ các nơ-ron đầu vào, vì chúng không có trọng số hay độ lệch nào để học. Tôi cũng lược bỏ các nơ-ron đầu ra, vì ta đang so sánh theo từng tầng, và hợp lý nhất là so sánh các tầng có cùng số nơ-ron. Các kết quả được vẽ ngay ở đầu quá trình huấn luyện, tức là ngay sau khi mạng được khởi tạo. Đây là kết quả\footnote{Dữ liệu được vẽ được tạo bằng chương trình \texttt{generate\_\allowbreak{}gradient.\allowbreak{}py}. Cùng chương trình này cũng được dùng để tạo các kết quả được trích dẫn ở phần sau của mục này.}:
+\nndlfig{figures/latex-edition/ch5/tikz500.png}{0.45}
+Mạng được khởi tạo ngẫu nhiên, nên không có gì ngạc nhiên khi tốc độ học của các nơ-ron biến thiên nhiều. Dù vậy, một điều nổi bật là các thanh ở tầng ẩn thứ hai phần lớn lớn hơn nhiều so với các thanh ở tầng ẩn thứ nhất. Kết quả là các nơ-ron ở tầng ẩn thứ hai sẽ học nhanh hơn khá nhiều so với các nơ-ron ở tầng ẩn thứ nhất. Đây chỉ là sự trùng hợp, hay nói chung các nơ-ron ở tầng ẩn thứ hai có khả năng học nhanh hơn các nơ-ron ở tầng ẩn thứ nhất?
+@@@ 60
+Để xác định điều này, sẽ hữu ích nếu có một cách tổng thể để so sánh tốc độ học ở tầng ẩn thứ nhất và thứ hai. Để làm vậy, hãy ký hiệu gradient là \(\delta^l_j=\partial C/\partial b^l_j\), tức là gradient cho nơ-ron thứ \(j\) ở tầng thứ \(l\)\footnote{Ở Chương 2, ta gọi đại lượng này là sai số, nhưng ở đây ta sẽ dùng thuật ngữ không chính thức ``gradient''. Tôi nói ``không chính thức'' vì tất nhiên nó không bao gồm tường minh các đạo hàm riêng của chi phí theo các trọng số, \(\partial C/\partial w\).}. Ta có thể coi gradient \(\delta^1\) là một vectơ có các phần tử xác định tầng ẩn thứ nhất học nhanh đến mức nào, và \(\delta^2\) là một vectơ có các phần tử xác định tầng ẩn thứ hai học nhanh đến mức nào. Sau đó ta sẽ dùng độ dài của các vectơ này làm thước đo tổng thể (thô sơ!) cho tốc độ học của các tầng. Vì vậy, chẳng hạn, độ dài \(\|\delta^1\|\) đo tốc độ học của tầng ẩn thứ nhất, còn độ dài \(\|\delta^2\|\) đo tốc độ học của tầng ẩn thứ hai.
+@@@ 62
+Với các định nghĩa này, và trong cùng cấu hình như đã vẽ ở trên, ta có \(\|\delta^1\| = 0.07...\) và \(\|\delta^2\|=0.31...\). Vậy điều này xác nhận nghi ngờ trước đó: các nơ-ron ở tầng ẩn thứ hai thực sự đang học nhanh hơn nhiều so với các nơ-ron ở tầng ẩn thứ nhất.
+@@@ 64
+Điều gì xảy ra nếu ta thêm nhiều tầng ẩn hơn? Nếu có ba tầng ẩn, trong một mạng {[}784,30,30,30,10{]}, thì tốc độ học tương ứng hóa ra là 0.012, 0.060 và 0.283. Một lần nữa, các tầng ẩn phía trước học chậm hơn nhiều so với các tầng ẩn phía sau. Giả sử ta thêm một tầng nữa với 30 nơ-ron ẩn. Trong trường hợp đó, tốc độ học tương ứng là 0.003, 0.017, 0.070 và 0.285. Khuôn mẫu vẫn giữ nguyên: các tầng phía trước học chậm hơn các tầng phía sau.
+@@@ 66
+Ta đã xem xét tốc độ học ở đầu quá trình huấn luyện, tức là ngay sau khi các mạng được khởi tạo. Tốc độ học thay đổi thế nào khi ta huấn luyện mạng? Hãy quay lại xem mạng chỉ có hai tầng ẩn. Tốc độ học thay đổi như sau:
+\nndlimg{figures/pdf/p200-x1071.png}{496.0pt}
+Để tạo ra các kết quả này, tôi đã dùng hạ gradient theo toàn bộ lô (batch) chỉ với 1,000 ảnh huấn luyện, huấn luyện trong 500 epoch. Cách này hơi khác so với cách ta thường huấn luyện -- tôi không dùng mini-batch, và chỉ dùng 1,000 ảnh huấn luyện, thay vì toàn bộ tập huấn luyện 50,000 ảnh. Tôi không cố làm điều gì mờ ám hay đánh lừa bạn, mà là vì hóa ra dùng hạ gradient ngẫu nhiên theo mini-batch cho kết quả nhiễu hơn nhiều (dù rất tương tự khi lấy trung bình để khử nhiễu). Dùng các tham số tôi đã chọn là một cách dễ dàng để làm mượt kết quả, giúp ta thấy được những gì đang diễn ra.
+@@@ 68
+Dù sao đi nữa, như bạn thấy, hai tầng bắt đầu học với tốc độ rất khác nhau (như ta đã biết). Sau đó tốc độ ở cả hai tầng giảm rất nhanh, trước khi tăng trở lại. Nhưng trong suốt quá trình, tầng ẩn thứ nhất học chậm hơn nhiều so với tầng ẩn thứ hai.
+@@@ 70
+Còn các mạng phức tạp hơn thì sao? Đây là kết quả của một thí nghiệm tương tự, nhưng lần này với ba tầng ẩn (một mạng {[}784,30,30,30,10{]}):
+\nndlimg{figures/pdf/p201-x1074.png}{496.0pt}
+Một lần nữa, các tầng ẩn phía trước học chậm hơn nhiều so với các tầng ẩn phía sau. Cuối cùng, hãy thêm tầng ẩn thứ tư (một mạng {[}784,30,30,30,30,10{]}), và xem điều gì xảy ra khi huấn luyện:
+\nndlimg{figures/pdf/p202-x1081.png}{496.0pt}
+Một lần nữa, các tầng ẩn phía trước học chậm hơn nhiều so với các tầng ẩn phía sau. Trong trường hợp này, tầng ẩn thứ nhất học chậm hơn khoảng 100 lần so với tầng ẩn cuối cùng. Thảo nào trước đó ta gặp rắc rối khi huấn luyện các mạng này!
+@@@ 72
+Ở đây ta có một nhận xét quan trọng: trong ít nhất một số mạng nơ-ron sâu, gradient có xu hướng nhỏ dần khi ta đi ngược qua các tầng ẩn. Điều này có nghĩa là các nơ-ron ở các tầng phía trước học chậm hơn nhiều so với các nơ-ron ở các tầng phía sau. Và dù ta mới thấy điều này trong một mạng duy nhất, có những lý do nền tảng khiến nó xảy ra trong nhiều mạng nơ-ron. Hiện tượng này được gọi là vấn đề gradient biến mất (vanishing gradient problem)\footnote{Xem \href{http://citeseerx.ist.psu.edu/viewdoc/summary?doi=10.1.1.24.7321}{Gradient flow in recurrent nets: the difficulty of learning long-term dependencies}, của Sepp Hochreiter, Yoshua Bengio, Paolo Frasconi và Jürgen Schmidhuber (2001). Bài báo này nghiên cứu các mạng nơ-ron hồi quy, nhưng hiện tượng cốt lõi giống như trong các mạng truyền thẳng mà ta đang nghiên cứu. Xem thêm luận văn Diploma trước đó của Sepp Hochreiter, \href{http://www.idsia.ch/~juergen/SeppHochreiter1991ThesisAdvisorSchmidhuber.pdf}{Untersuchungen zu dynamischen neuronalen Netzen} (1991, bằng tiếng Đức).}.

@@ -1,0 +1,27 @@
+\begin{tikzpicture}[nndl]
+\node[neuron=19] (i0) at (20,20) {};
+\node[neuron=19] (i1) at (20,105) {};
+\node[neuron=19] (i2) at (20,190) {};
+\node[neuron=19] (h0) at (133,20) {};
+\node[neuron=19] (h1) at (133,77) {};
+\node[neuron=19] (h2) at (133,134) {};
+\node[neuron=19] (h3) at (133,190) {};
+\node[neuron] (o) at (247,105) {};
+\draw[->] (i0) -- (h0);
+\draw[->] (i0) -- (h1);
+\draw[->] (i0) -- (h2);
+\draw[->] (i0) -- (h3);
+\draw[->] (i1) -- (h0);
+\draw[->] (i1) -- (h1);
+\draw[->] (i1) -- (h2);
+\draw[->] (i1) -- (h3);
+\draw[->] (i2) -- (h0);
+\draw[->] (i2) -- (h1);
+\draw[->] (i2) -- (h2);
+\draw[->] (i2) -- (h3);
+\draw[->] (h0) -- (o);
+\draw[->] (h1) -- (o);
+\draw[->] (h2) -- (o);
+\draw[->] (h3) -- (o);
+\draw[->] (o) -- (318,105) node[right] {đầu ra};
+\end{tikzpicture}

@@ -1,0 +1,178 @@
+% =====================================================================
+%  Mạng nơ-ron và Học sâu  --  Michael Nielsen
+%  Bản dịch tiếng Việt của Neural Networks and Deep Learning (CC BY-NC 3.0).
+%  LaTeX book edition, typeset from the Markdown conversion.
+%  Compile with XeLaTeX (or LuaLaTeX):   latexmk -xelatex main.tex
+% =====================================================================
+\documentclass[10pt,twoside,openright]{book}
+
+% ---------------------------------------------------------------- page
+\usepackage[paperwidth=7in, paperheight=10in,
+            inner=0.95in, outer=0.8in, top=0.9in, bottom=0.95in,
+            headsep=0.3in, footskip=0.4in]{geometry}
+
+% ---------------------------------------------------------------- fonts
+% Body: Gelasio (metric-compatible with Georgia, the web book's font).
+% Headings: Liberation Sans (Arial metrics).  Code: Liberation Mono
+% (Courier New metrics).  Math: Computer Modern, as rendered by MathJax.
+\usepackage{amsmath,amssymb}
+\usepackage{fontspec}
+\setmainfont{Gelasio}[Path=fonts/, Extension=.ttf,
+  UprightFont=*-Regular, BoldFont=*-Bold,
+  ItalicFont=*-Italic, BoldItalicFont=*-BoldItalic]
+\setsansfont{LiberationSans}[Path=fonts/, Extension=.ttf,
+  UprightFont=*-Regular, BoldFont=*-Bold,
+  ItalicFont=*-Italic, BoldItalicFont=*-BoldItalic]
+\setmonofont{LiberationMono}[Path=fonts/, Extension=.ttf, Scale=0.9,
+  UprightFont=*-Regular, BoldFont=*-Bold,
+  ItalicFont=*-Italic, BoldItalicFont=*-BoldItalic]
+% Vietnamese: polyglossia sets captions; Vietnamese syllables must not be hyphenated
+\usepackage{polyglossia}
+\setdefaultlanguage{vietnamese}
+\setotherlanguage{english}
+\linespread{1.12}
+\usepackage{microtype}
+\frenchspacing
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.55\baselineskip plus 2pt minus 1pt}
+\emergencystretch=2em
+\raggedbottom
+
+% ---------------------------------------------------------------- colours (sampled from the original pages)
+\usepackage{xcolor}
+\definecolor{nndlnavy}{HTML}{1C3950}   % chapter banners
+\definecolor{nndlblue}{HTML}{2A6EA6}   % exercise headings, links
+\definecolor{nndlgray}{HTML}{6A6A6A}
+\definecolor{codebg}{HTML}{F5F5F5}
+\definecolor{pygreen}{HTML}{008000}    % Pygments "default" style, as on the website
+\definecolor{pyred}{HTML}{BA2121}
+\definecolor{pycomment}{HTML}{408080}
+
+% ---------------------------------------------------------------- graphics
+\usepackage{graphicx}
+\usepackage{tikz}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.5.1}
+\usepgfplotslibrary{colormaps}
+\input{figures/diagrams/nndl-diagrams.tex}
+\newlength{\nndlw}
+% \nndlimg{file}{natural width}: image from the original PDF, at its web size, capped at the column width
+\newcommand{\nndlimg}[2]{%
+  \par\smallskip
+  \setlength{\nndlw}{#2}\ifdim\nndlw>0.92\linewidth\setlength{\nndlw}{0.92\linewidth}\fi
+  {\centering\includegraphics[width=\nndlw]{#1}\par}\smallskip}
+% \nndldiagram{file}{natural width}: diagram redrawn in TikZ from the original image
+\newsavebox{\nndlbox}
+\newcommand{\nndldiagram}[2]{%
+  \par\smallskip
+  \sbox{\nndlbox}{\input{#1}}%
+  {\centering\ifdim\wd\nndlbox>0.92\linewidth\resizebox{0.92\linewidth}{!}{\usebox{\nndlbox}}\else\usebox{\nndlbox}\fi\par}\smallskip}
+% \nndlfig{file}{fraction}: figure kept from the LaTeX edition
+\newcommand{\nndlfig}[2]{\par\smallskip{\centering\includegraphics[width=#2\linewidth]{#1}\par}\smallskip}
+% \nndltikz{file}: plot redrawn in TikZ (interactive on the website)
+\newcommand{\nndltikz}[1]{\par\smallskip{\centering\input{#1}\par}\smallskip}
+
+% ---------------------------------------------------------------- code
+\usepackage{listings}
+\lstdefinestyle{nndl}{
+  language=Python,
+  basicstyle=\ttfamily\small,
+  columns=fullflexible, keepspaces=true,
+  keywordstyle=\bfseries\color{pygreen},
+  keywordstyle=[2]\color{pygreen},
+  morekeywords=[2]{zip,len,range,xrange,sum,max,min,abs,int,float,list,dict,
+                   open,enumerate,sorted,object,True,False,None,self},
+  stringstyle=\color{pyred},
+  commentstyle=\itshape\color{pycomment},
+  showstringspaces=false, upquote=true, tabsize=4,
+  breaklines=true, breakatwhitespace=false,
+  postbreak=\mbox{\textcolor{nndlgray}{$\hookrightarrow$}\space},
+  backgroundcolor=\color{codebg},
+  frame=single, framerule=0pt, rulecolor=\color{codebg},
+  framesep=6pt, xleftmargin=6pt, xrightmargin=6pt,
+  aboveskip=0.6\baselineskip, belowskip=0.6\baselineskip,
+  extendedchars=true, inputencoding=utf8,
+  literate={µ}{{\textmu}}1 {–}{{--}}1 {’}{{'}}1
+}
+\lstset{style=nndl}
+
+% ---------------------------------------------------------------- lists, footnotes
+\usepackage{enumitem}
+\setlist{itemsep=2pt, topsep=2pt, parsep=2pt}
+\setlist[itemize]{label=\textcolor{nndlnavy}{\small\textbullet}}
+\providecommand{\tightlist}{\setlength{\itemsep}{1pt}\setlength{\parskip}{1pt}}
+\usepackage[hang,flushmargin,bottom]{footmisc}
+\renewcommand{\footnotelayout}{\small}
+\setlength{\footnotesep}{0.8\baselineskip}
+
+% ---------------------------------------------------------------- headings
+\usepackage[explicit]{titlesec}
+\newcommand{\nndlbanner}[2]{% #1 small label (may be empty), #2 title
+  \edef\nndltmp{#1}\ifx\nndltmp\empty\else
+  \noindent\colorbox{nndlnavy}{\parbox{\dimexpr\linewidth-2\fboxsep}{%
+      \vspace{3pt}{\color{white}\sffamily\bfseries\small\MakeUppercase{#1}\strut}\vspace{3pt}}}\par
+  \vspace{10pt}\fi
+  \noindent\colorbox{nndlnavy}{\parbox{\dimexpr\linewidth-2\fboxsep}{%
+      \vspace{7pt}\raggedright{\color{white}\sffamily\bfseries\fontsize{22}{27}\selectfont #2\par}\vspace{6pt}}}}
+\newcommand{\nndlchaplabel}{}
+\titleformat{\chapter}[block]{}{}{0pt}{\nndlbanner{Chương \thechapter}{#1}}
+\titleformat{name=\chapter,numberless}[block]{}{}{0pt}{\nndlbanner{\nndlchaplabel}{#1}}
+\titlespacing*{\chapter}{0pt}{-18pt}{28pt}
+\titleformat{\section}{\sffamily\bfseries\Large\color{nndlnavy}\raggedright}{}{0pt}{#1}
+\titlespacing*{\section}{0pt}{1.6\baselineskip}{0.5\baselineskip}
+\titleformat{\subsection}{\sffamily\bfseries\large\color{nndlnavy}\raggedright}{}{0pt}{#1}
+\titlespacing*{\subsection}{0pt}{1.2\baselineskip}{0.3\baselineskip}
+\setcounter{secnumdepth}{0}   % the web book does not number sections
+% "Bài tập" / "Bài toán" headings (Exercise / Problems on the website)
+\usepackage{needspace}
+\newcommand{\nndlhead}[1]{\par\needspace{5\baselineskip}\medskip\noindent{\sffamily\bfseries\large\color{nndlblue}#1}\par\nopagebreak\smallskip}
+% unnumbered appendix chapter with an "Appendix" banner label
+\newcommand{\nndlappendixchapter}[1]{\renewcommand{\nndlchaplabel}{Phụ lục}\chapter{#1}\renewcommand{\nndlchaplabel}{}}
+
+% ---------------------------------------------------------------- running heads
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0pt}
+\fancyhead[LE]{\sffamily\small\color{nndlgray}\thepage\hspace{1.2em}\nouppercase{\leftmark}}
+\fancyhead[RO]{\sffamily\small\color{nndlgray}\nouppercase{\rightmark}\hspace{1.2em}\thepage}
+\renewcommand{\chaptermark}[1]{\markboth{#1}{#1}}
+\renewcommand{\sectionmark}[1]{\markright{#1}}
+\fancypagestyle{plain}{\fancyhf{}\fancyfoot[C]{\sffamily\small\color{nndlgray}\thepage}}
+
+% ---------------------------------------------------------------- table of contents
+\usepackage[titles]{tocloft}
+\renewcommand{\cftchapfont}{\sffamily\bfseries}
+\renewcommand{\cftchappagefont}{\sffamily\bfseries}
+\renewcommand{\cftsecfont}{\small}
+\renewcommand{\cftsecpagefont}{\small}
+\setlength{\cftbeforechapskip}{8pt}
+\setcounter{tocdepth}{1}
+\renewcommand{\contentsname}{Mục lục}
+
+% ---------------------------------------------------------------- links
+\usepackage{xurl}
+\usepackage[hidelinks=false, colorlinks=true, linkcolor=nndlblue, urlcolor=nndlblue,
+            citecolor=nndlblue, bookmarksnumbered=true,
+            pdftitle={Mạng nơ-ron và Học sâu}, pdfauthor={Michael Nielsen}, pdflang={vi}]{hyperref}
+\usepackage{bookmark}
+
+% =====================================================================
+\begin{document}
+\frontmatter
+\input{chapters/titlepage}
+{\hypersetup{linkcolor=black}\tableofcontents}
+\input{chapters/front}
+
+\mainmatter
+\input{chapters/ch1}
+\input{chapters/ch2}
+\input{chapters/ch3}
+\input{chapters/ch4}
+\input{chapters/ch5}
+\input{chapters/ch6}
+
+\backmatter
+\input{chapters/appendix}
+\input{chapters/back}
+\end{document}

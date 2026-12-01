@@ -1,0 +1,76 @@
+@@@ 58
+Chúng ta đã nghiên cứu entropy chéo cho một nơ-ron duy nhất. Tuy nhiên, rất dễ tổng quát hóa entropy chéo cho các mạng nhiều tầng có nhiều nơ-ron. Cụ thể, giả sử \(y=y_1,y_2,\ldots\) là các giá trị mong muốn tại các nơ-ron đầu ra, tức là các nơ-ron ở tầng cuối, còn \(a^L_1,a^L_2,\ldots\) là các giá trị đầu ra thực tế. Khi đó ta định nghĩa entropy chéo bởi
+@@@ 60
+Biểu thức này giống với biểu thức trước đó của chúng ta, Phương trình \eqref{eq:57}, ngoại trừ việc giờ có thêm \(\sum_j\) lấy tổng trên tất cả các nơ-ron đầu ra. Tôi sẽ không trình bày tường minh phép suy dẫn, nhưng hẳn là hợp lý khi cho rằng dùng biểu thức (63) sẽ tránh được sự chậm học trong các mạng nhiều nơ-ron. Nếu quan tâm, bạn có thể tự thực hiện phép suy dẫn trong bài toán bên dưới.
+@@@ 62
+Nhân tiện, tôi đang dùng thuật ngữ ``entropy chéo'' theo một cách từng khiến một số độc giả đầu tiên bối rối, vì bề ngoài nó có vẻ mâu thuẫn với các tài liệu khác. Cụ thể, người ta thường định nghĩa entropy chéo cho hai phân phối xác suất, \(p_j\) và \(q_j\), là \(\sum_jp_j\ln{}q_j\). Định nghĩa này có thể liên hệ với (57), nếu ta coi một nơ-ron sigmoid duy nhất như cho ra một phân phối xác suất gồm giá trị kích hoạt \(a\) của nơ-ron và phần bù của nó \(1-a\).
+@@@ 64
+Tuy nhiên, khi có nhiều nơ-ron sigmoid ở tầng cuối, vectơ các giá trị kích hoạt \(a^L_j\) thường không tạo thành một phân phối xác suất. Kết quả là một định nghĩa như \(\sum_j p_j \ln q_j\) thậm chí còn không có nghĩa, vì ta không làm việc với các phân phối xác suất. Thay vào đó, bạn có thể coi (63) là tổng của các entropy chéo riêng cho từng nơ-ron, với giá trị kích hoạt của mỗi nơ-ron được diễn giải như một phần của một phân phối xác suất hai phần tử\footnote{Tất nhiên, trong các mạng của chúng ta không có yếu tố xác suất nào, nên chúng không thực sự là xác suất.}. Theo nghĩa này, (63) là một tổng quát hóa của entropy chéo cho các phân phối xác suất.
+@@@ 66
+Khi nào ta nên dùng entropy chéo thay cho chi phí bậc hai? Thực ra, entropy chéo gần như luôn là lựa chọn tốt hơn, miễn là các nơ-ron đầu ra là nơ-ron sigmoid. Để thấy tại sao, hãy lưu ý rằng khi thiết lập mạng, ta thường khởi tạo các trọng số và độ lệch bằng một kiểu ngẫu nhiên hóa nào đó. Có thể xảy ra trường hợp những lựa chọn ban đầu đó khiến mạng sai một cách dứt khoát với một số đầu vào huấn luyện -- tức là một nơ-ron đầu ra sẽ bão hòa gần 1 trong khi đáng lẽ phải là 0, hoặc ngược lại. Nếu ta dùng chi phí bậc hai, điều đó sẽ làm chậm việc học. Nó sẽ không làm ngừng hẳn việc học, vì các trọng số sẽ tiếp tục học từ các đầu vào huấn luyện khác, nhưng rõ ràng đó là điều không mong muốn.
+\nndlhead{Bài tập}
+\begin{itemize}
+\item
+  Một cái bẫy với entropy chéo là lúc đầu có thể khó nhớ vai trò tương ứng của các y và các a. Rất dễ bối rối không biết dạng đúng là \(-[y \ln a + (1-y) \ln (1-a)].\) Điều gì xảy ra với biểu thức thứ hai khi \(y=0\) hoặc 1? Vấn đề này có ảnh hưởng đến biểu thức thứ nhất không? Tại sao có hoặc tại sao không?
+\item
+  Trong phần thảo luận về một nơ-ron duy nhất ở đầu mục này, tôi đã lập luận rằng entropy chéo nhỏ nếu \(\sigma(z)\approx y\) với mọi đầu vào huấn luyện. Lập luận đó dựa trên việc \(y\) bằng 0 hoặc 1. Điều này thường đúng trong các bài toán phân loại, nhưng với các bài toán khác (ví dụ, bài toán hồi quy) \(y\) đôi khi có thể nhận giá trị trung gian giữa 0 và 1. Chứng minh rằng entropy chéo vẫn đạt cực tiểu khi \(\sigma(z)=y\) với mọi đầu vào huấn luyện. Khi đó entropy chéo có giá trị:
+@@@ 68
+  Đại lượng \(-\left[y \ln y+(1-y) \ln(1-y)\right]\) đôi khi được gọi là \emph{entropy nhị phân}.
+\end{itemize}
+\nndlhead{Bài toán}
+\begin{itemize}
+\item
+  \textbf{Mạng nhiều tầng nhiều nơ-ron} Với ký hiệu đã giới thiệu ở chương trước, chứng minh rằng với chi phí bậc hai, đạo hàm riêng theo các trọng số ở tầng đầu ra là
+@@@ 70
+  Số hạng \(\sigma'(z^L_j)\) gây ra sự chậm học mỗi khi một nơ-ron đầu ra bão hòa ở giá trị sai. Chứng minh rằng với chi phí entropy chéo, sai số đầu ra \(\delta^L\) cho một mẫu huấn luyện \(x\) được cho bởi
+@@@ 72
+  Dùng biểu thức này để chứng minh rằng đạo hàm riêng theo các trọng số ở tầng đầu ra được cho bởi
+@@@ 74
+  Số hạng \(\sigma'(z^L_j)\) đã biến mất, và vì vậy entropy chéo tránh được vấn đề chậm học, không chỉ khi dùng với một nơ-ron duy nhất như ta đã thấy trước đó, mà cả trong các mạng nhiều tầng nhiều nơ-ron. Một biến thể đơn giản của phân tích này cũng đúng với các độ lệch. Nếu điều này chưa hiển nhiên với bạn, bạn nên tự thực hiện cả phân tích đó.
+\item
+  \textbf{Dùng chi phí bậc hai khi có các nơ-ron tuyến tính ở tầng đầu ra} Giả sử ta có một mạng nhiều tầng nhiều nơ-ron. Giả sử tất cả các nơ-ron ở tầng cuối là nơ-ron tuyến tính, nghĩa là không áp dụng hàm kích hoạt sigmoid, và các đầu ra chỉ đơn giản là \(a^L_j=z^L_j\). Chứng minh rằng nếu ta dùng hàm chi phí bậc hai thì sai số đầu ra \(\delta^L\) cho một mẫu huấn luyện \(x\) được cho bởi
+@@@ 76
+  Tương tự bài toán trước, dùng biểu thức này để chứng minh rằng các đạo hàm riêng theo các trọng số và độ lệch ở tầng đầu ra được cho bởi
+@@@ 78
+\frac{\partial C}{\partial b^L_{j}} =  \frac{1}{n} \sum_x (a^L_j-y_j). \tag{70}\label{eq:70}
+\end{equation}
+  Điều này cho thấy nếu các nơ-ron đầu ra là nơ-ron tuyến tính thì chi phí bậc hai sẽ không gây ra vấn đề chậm học nào. Trong trường hợp này, chi phí bậc hai thực ra là một hàm chi phí phù hợp để sử dụng.
+\end{itemize}
+@@@ 80
+\hypertarget{using-the-cross-entropy-to-classify-mnist-digits}{%
+\subsection{Dùng entropy chéo để phân loại chữ số MNIST}\label{using-the-cross-entropy-to-classify-mnist-digits}}
+@@@ 82
+Entropy chéo dễ cài đặt như một phần của chương trình học bằng hạ gradient và lan truyền ngược. Chúng ta sẽ làm điều đó ở phần sau của chương, phát triển một phiên bản cải tiến của chương trình phân loại chữ số viết tay MNIST trước đó, \texttt{network.\allowbreak{}py}. Chương trình mới có tên \texttt{network2.\allowbreak{}py}, và không chỉ tích hợp entropy chéo mà còn cả một số kỹ thuật khác được phát triển trong chương này\footnote{Mã nguồn có trên \href{https://github.com/mnielsen/neural-networks-and-deep-learning/blob/master/src/network2.py}{GitHub}.}. Bây giờ, hãy xem chương trình mới phân loại chữ số MNIST tốt đến đâu. Giống như ở Chương 1, ta sẽ dùng một mạng có 30 nơ-ron ẩn, và kích thước mini-batch bằng 10. Ta đặt tốc độ học \(\eta=0.5\)\footnote{Ở Chương 1, ta đã dùng chi phí bậc hai và tốc độ học \(\eta=3.0\). Như đã thảo luận ở trên, không thể nói chính xác dùng ``cùng'' tốc độ học nghĩa là gì khi hàm chi phí thay đổi. Với cả hai hàm chi phí, tôi đã thử nghiệm để tìm một tốc độ học cho hiệu năng gần tối ưu, với các lựa chọn siêu tham số còn lại.
+@@@ 84
+  Nhân tiện, có một heuristic tổng quát rất thô để liên hệ tốc độ học cho entropy chéo và cho chi phí bậc hai. Như ta đã thấy trước đó, các số hạng gradient của chi phí bậc hai có thêm số hạng \(\sigma' = \sigma(1-\sigma)\). Giả sử ta lấy trung bình đại lượng này trên các giá trị của \(\sigma\), \(\int_0^1\mathrm{d}\sigma \sigma(1-\sigma)=1/6\). Ta thấy rằng (rất đại khái) chi phí bậc hai học chậm hơn trung bình 6 lần với cùng tốc độ học. Điều này gợi ý một điểm khởi đầu hợp lý là chia tốc độ học của chi phí bậc hai cho 6. Tất nhiên, lập luận này còn xa mới chặt chẽ, và không nên quá coi trọng. Dù vậy, đôi khi nó có thể là một điểm khởi đầu hữu ích.} và huấn luyện trong 30 epoch. Giao diện của \texttt{network2.\allowbreak{}py} hơi khác so với \texttt{network.\allowbreak{}py}, nhưng vẫn sẽ rõ ràng những gì đang diễn ra. Nhân tiện, bạn có thể xem tài liệu về giao diện của \texttt{network2.\allowbreak{}py} bằng các lệnh như \texttt{help(network2.\allowbreak{}Network.\allowbreak{}SGD)} trong Python shell.
+@@@ 86
+Nhân tiện, lưu ý rằng lệnh \texttt{net.\allowbreak{}large\_\allowbreak{}weight\_\allowbreak{}initializer()} được dùng để khởi tạo các trọng số và độ lệch giống như cách đã mô tả ở Chương 1. Ta cần chạy lệnh này vì ở phần sau của chương, ta sẽ thay đổi cách khởi tạo trọng số mặc định trong mạng. Kết quả của việc chạy chuỗi lệnh trên là một mạng có độ chính xác 95.49 phần trăm. Kết quả này khá gần với kết quả ta có ở Chương 1, 95.42 phần trăm, khi dùng chi phí bậc hai.
+@@@ 88
+Hãy xem thêm trường hợp dùng 100 nơ-ron ẩn, entropy chéo, và giữ nguyên các tham số khác. Trong trường hợp này ta đạt độ chính xác 96.82 phần trăm. Đó là một cải thiện đáng kể so với kết quả ở Chương 1, nơi ta đạt độ chính xác phân loại 96.59 phần trăm khi dùng chi phí bậc hai. Nghe có vẻ là thay đổi nhỏ, nhưng hãy lưu ý rằng tỷ lệ lỗi đã giảm từ 3.41 phần trăm xuống 3.18 phần trăm. Tức là ta đã loại bỏ khoảng một phần mười bốn số lỗi ban đầu. Đó là một cải thiện khá đáng giá.
+@@@ 90
+Thật đáng khích lệ khi chi phí entropy chéo cho kết quả tương đương hoặc tốt hơn chi phí bậc hai. Tuy nhiên, những kết quả này không chứng minh một cách thuyết phục rằng entropy chéo là lựa chọn tốt hơn. Lý do là tôi chỉ bỏ ra một chút công sức để chọn các siêu tham số như tốc độ học, kích thước mini-batch, v.v. Để sự cải thiện thực sự thuyết phục, ta cần tối ưu hóa kỹ lưỡng các siêu tham số đó. Dù vậy, các kết quả vẫn đáng khích lệ, và củng cố lập luận lý thuyết trước đó rằng entropy chéo là lựa chọn tốt hơn chi phí bậc hai.
+@@@ 92
+Nhân tiện, đây là một phần của một khuôn mẫu chung mà ta sẽ thấy xuyên suốt chương này, và thực ra xuyên suốt phần lớn phần còn lại của cuốn sách. Chúng ta sẽ phát triển một kỹ thuật mới, thử nó, và nhận được kết quả ``được cải thiện''. Tất nhiên, thật tốt khi thấy những cải thiện như vậy. Nhưng việc diễn giải những cải thiện đó luôn có vấn đề. Chúng chỉ thực sự thuyết phục nếu ta thấy sự cải thiện sau khi đã bỏ ra rất nhiều công sức để tối ưu hóa mọi siêu tham số khác. Đó là một khối lượng công việc lớn, đòi hỏi nhiều sức mạnh tính toán, và thường thì ta sẽ không thực hiện một cuộc khảo sát toàn diện như vậy. Thay vào đó, ta sẽ tiến hành dựa trên các thử nghiệm không chính thức như những thử nghiệm ở trên. Dù vậy, bạn nên nhớ rằng những thử nghiệm như vậy chưa phải là bằng chứng xác đáng, và luôn cảnh giác với những dấu hiệu cho thấy lập luận đang đổ vỡ.
+@@@ 94
+Đến giờ, chúng ta đã thảo luận rất dài về entropy chéo. Tại sao phải tốn nhiều công sức như vậy khi nó chỉ cải thiện chút ít kết quả MNIST? Ở phần sau của chương, ta sẽ thấy các kỹ thuật khác -- đáng chú ý là chính quy hóa -- mang lại cải thiện lớn hơn nhiều. Vậy tại sao lại tập trung nhiều vào entropy chéo? Một phần lý do là entropy chéo là hàm chi phí được dùng rộng rãi, nên đáng để hiểu rõ. Nhưng lý do quan trọng hơn là sự bão hòa nơ-ron là một vấn đề quan trọng trong mạng nơ-ron, một vấn đề mà ta sẽ nhiều lần quay lại xuyên suốt cuốn sách. Và vì vậy tôi đã thảo luận kỹ về entropy chéo, vì đó là một ``phòng thí nghiệm'' tốt để bắt đầu hiểu sự bão hòa nơ-ron và cách giải quyết nó.
+@@@ 96
+\hypertarget{what-does-the-cross-entropy-mean-where-does-it-come-from}{%
+\subsection{Entropy chéo có ý nghĩa gì? Nó từ đâu mà có?}\label{what-does-the-cross-entropy-mean-where-does-it-come-from}}
+@@@ 98
+Phần thảo luận của chúng ta về entropy chéo tập trung vào phân tích đại số và cài đặt thực tế. Điều đó hữu ích, nhưng vẫn để ngỏ những câu hỏi khái niệm rộng hơn, chẳng hạn: entropy chéo có ý nghĩa gì? Có cách trực quan nào để suy nghĩ về entropy chéo không? Và ngay từ đầu, làm sao ta có thể nghĩ ra entropy chéo?
+@@@ 100
+Hãy bắt đầu với câu hỏi cuối cùng: điều gì có thể thúc đẩy ta nghĩ ra entropy chéo ngay từ đầu? Giả sử ta đã phát hiện ra sự chậm học được mô tả trước đó, và hiểu rằng nguồn gốc của nó là các số hạng \(\sigma'(z)\) trong các Phương trình \eqref{eq:55} và \eqref{eq:56}. Sau khi nhìn chằm chằm vào các phương trình đó một lúc, ta có thể tự hỏi liệu có thể chọn một hàm chi phí sao cho số hạng \(\sigma'(z)\) biến mất hay không. Khi đó, chi phí \(C=C_x\) cho một mẫu huấn luyện \(x\) sẽ thỏa mãn
+@@@ 102
+\frac{\partial C}{\partial b }  = (a-y). \tag{72}\label{eq:72}
+\end{equation}
+Nếu ta có thể chọn hàm chi phí để các phương trình này đúng, thì chúng sẽ nắm bắt một cách đơn giản trực giác rằng sai số ban đầu càng lớn, nơ-ron học càng nhanh. Chúng cũng sẽ loại bỏ vấn đề chậm học. Thực ra, xuất phát từ các phương trình này, giờ ta sẽ chứng minh rằng có thể suy ra dạng của entropy chéo, chỉ đơn giản bằng cách lần theo ``khứu giác toán học'' của mình. Để thấy điều này, hãy lưu ý rằng từ quy tắc dây chuyền ta có
+@@@ 104
+Dùng \(\sigma'(z)=\sigma(z)(1-\sigma(z))=a(1-a)\), phương trình cuối trở thành
+@@@ 106
+So sánh với Phương trình \eqref{eq:72}, ta được
+@@@ 108
+Lấy tích phân biểu thức này theo \(a\), ta được
+@@@ 110
+với một hằng số tích phân nào đó. Đây là đóng góp vào chi phí từ một mẫu huấn luyện duy nhất, \(x\). Để có hàm chi phí đầy đủ, ta phải lấy trung bình trên các mẫu huấn luyện, thu được
+@@@ 112
+trong đó hằng số ở đây là trung bình của các hằng số riêng cho từng mẫu huấn luyện. Và vì vậy ta thấy các Phương trình \eqref{eq:71} và \eqref{eq:72} xác định duy nhất dạng của entropy chéo, sai khác một số hạng hằng số tổng thể. Entropy chéo không phải là thứ được lôi ra một cách thần kỳ từ hư không. Đúng hơn, đó là thứ mà ta có thể đã khám phá ra theo một cách đơn giản và tự nhiên.

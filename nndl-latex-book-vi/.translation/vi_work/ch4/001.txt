@@ -1,0 +1,197 @@
+@@@ 86
+Phần lớn thời gian, tôi sẽ giữ góc nhìn bằng hình ảnh. Nhưng trong phần tiếp theo, đôi khi bạn có thể thấy hữu ích nếu chuyển góc nhìn, và suy nghĩ về mọi thứ theo kiểu \texttt{if-then-else}.
+@@@ 88
+Ta có thể dùng thủ thuật tạo ụ để có hai ụ, bằng cách ghép hai cặp nơ-ron ẩn vào cùng một mạng:
+@@@ 92
+Ở đây tôi đã ẩn các trọng số, chỉ ghi các giá trị \(h\) cho mỗi cặp nơ-ron ẩn. Hãy thử tăng và giảm cả hai giá trị \(h\), và quan sát cách nó thay đổi đồ thị. Di chuyển các ụ bằng cách thay đổi các điểm bước nhảy.
+@@@ 94
+Tổng quát hơn, ta có thể dùng ý tưởng này để có bao nhiêu đỉnh tùy thích, với chiều cao bất kỳ. Cụ thể, ta có thể chia khoảng {[}0,1{]} thành một số lượng lớn \(N\) khoảng con, và dùng \(N\) cặp nơ-ron ẩn để tạo các đỉnh có chiều cao mong muốn bất kỳ. Hãy xem điều này hoạt động thế nào với \(N=5\). Đó là khá nhiều nơ-ron, nên tôi sẽ sắp xếp chúng hơi chật một chút. Xin lỗi vì sơ đồ hơi phức tạp: tôi có thể giấu bớt sự phức tạp bằng cách trừu tượng hóa thêm, nhưng tôi nghĩ chịu đựng một chút phức tạp cũng đáng, để có cảm nhận cụ thể hơn về cách các mạng này hoạt động.
+@@@ 98
+Bạn có thể thấy có năm cặp nơ-ron ẩn. Các điểm bước nhảy của các cặp nơ-ron tương ứng là \(0,1/5\), rồi \(1/5,2/5\), và cứ thế, đến \(4/5,5/5\). Các giá trị này cố định -- chúng giúp ta có năm ụ cách đều nhau trên đồ thị.
+@@@ 100
+Mỗi cặp nơ-ron có một giá trị \(h\) gắn với nó. Hãy nhớ rằng các kết nối đi ra từ các nơ-ron có trọng số \(h\) và \(-h\) (không được đánh dấu). Hãy nhấn vào một trong các giá trị \(h\), và kéo chuột sang phải hoặc trái để thay đổi giá trị. Trong khi làm vậy, hãy quan sát hàm thay đổi. Bằng cách thay đổi các trọng số đầu ra, ta thực sự đang \emph{thiết kế} hàm!
+@@@ 102
+Ngược lại, hãy thử nhấn vào đồ thị và kéo lên hoặc xuống để thay đổi chiều cao của bất kỳ hàm ụ nào. Khi thay đổi chiều cao, bạn có thể thấy thay đổi tương ứng ở các giá trị \(h\). Và, dù không được hiển thị, cũng có thay đổi ở các trọng số đầu ra tương ứng, là \(+h\) và \(-h\).
+@@@ 104
+Nói cách khác, ta có thể trực tiếp thao tác với hàm xuất hiện trên đồ thị ở bên phải, và thấy điều đó phản ánh trong các giá trị \(h\) ở bên trái. Một điều thú vị để làm là giữ nút chuột và kéo chuột từ bên này sang bên kia đồ thị. Khi làm vậy, bạn vẽ ra một hàm, và được xem các tham số trong mạng nơ-ron thích nghi theo.
+@@@ 106
+Đến lúc thử thách.
+@@@ 108
+Hãy nhớ lại hàm mà tôi đã vẽ ở đầu chương:
+\nndltikz{figures/tikz/ch4-plot13}
+Lúc đó tôi không nói, nhưng thứ tôi vẽ thực ra là hàm
+@@@ 110
+được vẽ với \(x\) từ 0 đến 1, và trục \(y\) nhận giá trị từ 0 đến 1.
+@@@ 112
+Đó rõ ràng không phải là một hàm tầm thường.
+@@@ 114
+Bạn sẽ tìm ra cách tính nó bằng một mạng nơ-ron.
+@@@ 116
+Trong các mạng ở trên, ta đã phân tích tổ hợp có trọng số \(\sum_jw_ja_j\) là đầu ra từ các nơ-ron ẩn. Giờ ta đã biết cách kiểm soát đại lượng này rất nhiều. Nhưng, như tôi đã lưu ý trước đó, đại lượng này không phải là đầu ra của mạng. Đầu ra của mạng là \(\sigma\left(\sum_jw_ja_j+b\right)\), trong đó \(b\) là độ lệch của nơ-ron đầu ra. Liệu có cách nào để kiểm soát đầu ra thực sự của mạng?
+@@@ 118
+Lời giải là thiết kế một mạng nơ-ron có tầng ẩn với đầu ra có trọng số bằng \(\sigma^{-1} \circ f(x)\), trong đó \(\sigma^{-1}\) chỉ là hàm ngược của hàm \(\sigma\). Tức là ta muốn đầu ra có trọng số từ tầng ẩn là:
+\nndltikz{figures/tikz/ch4-plot14}
+Nếu làm được điều này, thì đầu ra của toàn bộ mạng sẽ là một xấp xỉ tốt của \(f(x)\)\footnote{Lưu ý rằng tôi đã đặt độ lệch của nơ-ron đầu ra bằng 0.}.
+@@@ 120
+Vậy thử thách của bạn là thiết kế một mạng nơ-ron để xấp xỉ hàm mục tiêu thể hiện ngay ở trên. Để học được nhiều nhất có thể, tôi muốn bạn giải bài toán hai lần. Lần đầu, hãy nhấn vào đồ thị, trực tiếp điều chỉnh chiều cao của các hàm ụ khác nhau. Bạn sẽ thấy khá dễ để khớp tốt với hàm mục tiêu. Mức độ bạn làm tốt được đo bằng độ lệch trung bình giữa hàm mục tiêu và hàm mà mạng thực sự đang tính. Thử thách của bạn là đẩy độ lệch trung bình xuống thấp nhất có thể. Bạn hoàn thành thử thách khi đẩy được độ lệch trung bình xuống 0.40 hoặc thấp hơn\footnote{Đoạn này đề cập đến phần tử tương tác có trong phiên bản trực tuyến. Đồ thị cho thấy kết quả cuối cùng của việc cực tiểu hóa thủ công độ lệch trung bình.}
+@@@ 122
+Khi đã làm xong, hãy nhấn ``Reset'' để khởi tạo lại các ụ một cách ngẫu nhiên. Lần thứ hai giải bài toán, hãy kìm nén ý muốn nhấn vào đồ thị. Thay vào đó, hãy thay đổi các giá trị h ở bên trái, và lại cố đẩy độ lệch trung bình xuống 0.40 hoặc thấp hơn.
+@@@ 126
+Giờ bạn đã tìm ra tất cả các thành phần cần thiết để mạng tính xấp xỉ hàm \(f(x)\)! Đó chỉ là một xấp xỉ thô, nhưng ta có thể dễ dàng làm tốt hơn nhiều, chỉ cần tăng số cặp nơ-ron ẩn, cho phép nhiều ụ hơn.
+@@@ 128
+Cụ thể, rất dễ chuyển toàn bộ dữ liệu ta đã tìm được trở lại cách tham số hóa chuẩn dùng cho mạng nơ-ron. Hãy để tôi tóm tắt nhanh cách làm.
+@@@ 130
+Tất cả các trọng số ở tầng thứ nhất đều có một giá trị lớn không đổi nào đó, chẳng hạn \(w=1000\).
+@@@ 132
+Các độ lệch của các nơ-ron ẩn chỉ là \(b=-ws\). Vì vậy, chẳng hạn, với nơ-ron ẩn thứ hai, \(s=0.2\) trở thành \(b=-1000\times0.2=-200\).
+@@@ 134
+Các trọng số ở tầng cuối được xác định bởi các giá trị \(h\). Vì vậy, chẳng hạn, giá trị bạn đã chọn ở trên cho \(h\) thứ nhất, \(h= -0.6\), có nghĩa là các trọng số đầu ra từ hai nơ-ron ẩn trên cùng lần lượt là \(-0.6\) và 0.6. Và cứ thế cho toàn bộ tầng trọng số đầu ra.
+@@@ 136
+Cuối cùng, độ lệch của nơ-ron đầu ra bằng 0.
+@@@ 138
+Đó là tất cả: giờ ta đã có một mô tả đầy đủ về một mạng nơ-ron tính khá tốt hàm mục tiêu ban đầu. Và ta hiểu cách nâng cao chất lượng xấp xỉ bằng cách tăng số nơ-ron ẩn.
+@@@ 140
+Hơn nữa, hàm mục tiêu ban đầu của chúng ta, \(f(x)=0.2+0.4x^2+0.3\sin(15x)+0.05\cos(50x)\), không có gì đặc biệt. Ta có thể dùng quy trình này cho bất kỳ hàm liên tục nào từ \([0,1]\) vào \([0,1]\). Về bản chất, ta đang dùng các mạng nơ-ron một tầng để xây dựng một bảng tra cứu cho hàm. Và ta sẽ có thể phát triển ý tưởng này để đưa ra một chứng minh tổng quát cho tính phổ quát.
+@@@ 142
+\hypertarget{many-input-variables}{%
+\section{Nhiều biến đầu vào}\label{many-input-variables}}
+@@@ 144
+Hãy mở rộng kết quả cho trường hợp nhiều biến đầu vào. Điều này nghe có vẻ phức tạp, nhưng tất cả các ý tưởng ta cần đều có thể hiểu được trong trường hợp chỉ có hai đầu vào. Vì vậy hãy xét trường hợp hai đầu vào.
+@@@ 146
+Ta sẽ bắt đầu bằng việc xét điều gì xảy ra khi một nơ-ron có hai đầu vào:
+\nndlfig{figures/latex-edition/ch4/tikz411.png}{0.40}
+Ở đây, ta có các đầu vào \(x\) và \(y\), với các trọng số tương ứng \(w_1\) và \(w_2\), và một độ lệch \(b\) trên nơ-ron. Hãy đặt trọng số \(w_2\) bằng 0, rồi thử thay đổi trọng số thứ nhất, \(w_1\), và độ lệch, \(b\), để xem chúng ảnh hưởng đến đầu ra của nơ-ron như thế nào:
+@@@ 152
+Như bạn thấy, với \(w_2=0\), đầu vào \(y\) không tạo ra khác biệt nào cho đầu ra của nơ-ron. Như thể \(x\) là đầu vào duy nhất.
+@@@ 154
+Với điều này, bạn nghĩ điều gì xảy ra khi ta tăng trọng số \(w_1\) lên \(w_1=100\), trong khi \(w_2\) vẫn bằng 0? Nếu không thấy ngay câu trả lời, hãy suy ngẫm câu hỏi một chút, và xem bạn có tìm ra điều gì xảy ra không. Rồi thử và xem mình có đúng không. Tôi đã cho thấy điều xảy ra trong đoạn phim sau:
+@@@ 156
+Cũng như trong phần thảo luận trước, khi trọng số đầu vào lớn dần, đầu ra tiến gần một hàm bậc thang. Khác biệt là giờ hàm bậc thang ở trong không gian ba chiều. Cũng như trước, ta có thể di chuyển vị trí điểm bước nhảy bằng cách thay đổi độ lệch. Vị trí thực sự của điểm bước nhảy là \(s_x\equiv-b/w_1\).
+@@@ 158
+Hãy làm lại phần trên dùng vị trí bước nhảy làm tham số:
+@@@ 162
+Ở đây, ta giả định trọng số trên đầu vào \(x\) có một giá trị lớn nào đó -- tôi đã dùng \(w_1=1000\) -- và trọng số \(w_2=0\). Con số trên nơ-ron là điểm bước nhảy, và chữ \(x\) nhỏ phía trên con số nhắc ta rằng bước nhảy theo hướng \(x\). Tất nhiên, cũng có thể có một hàm bậc thang theo hướng \(y\), bằng cách làm cho trọng số trên đầu vào \(y\) rất lớn (chẳng hạn \(w_2=1000\)), và trọng số trên \(x\) bằng 0, tức là \(w_1=0\):
+@@@ 166
+Con số trên nơ-ron lại là điểm bước nhảy, và trong trường hợp này chữ \(y\) nhỏ phía trên con số nhắc ta rằng bước nhảy theo hướng \(y\). Tôi có thể đã đánh dấu tường minh các trọng số trên các đầu vào \(x\) và \(y\), nhưng quyết định không làm vậy, vì sẽ khiến sơ đồ khá rối mắt. Nhưng hãy nhớ rằng ký hiệu \(y\) nhỏ ngầm cho ta biết trọng số \(y\) lớn, và trọng số \(x\) bằng 0.
+@@@ 168
+Ta có thể dùng các hàm bậc thang vừa xây dựng để tính một hàm ụ ba chiều. Để làm vậy, ta dùng hai nơ-ron, mỗi nơ-ron tính một hàm bậc thang theo hướng \(x\). Rồi ta kết hợp các hàm bậc thang đó với trọng số lần lượt là \(h\) và \(-h\), trong đó \(h\) là chiều cao mong muốn của ụ. Tất cả được minh họa trong sơ đồ sau:
+@@@ 172
+Hãy thử thay đổi giá trị của chiều cao, \(h\). Quan sát nó liên hệ thế nào với các trọng số trong mạng. Và xem nó thay đổi chiều cao của hàm ụ ở bên phải như thế nào.
+@@@ 174
+Ngoài ra, hãy thử thay đổi điểm bước nhảy 0.30 gắn với nơ-ron ẩn phía trên. Hãy chứng kiến nó thay đổi hình dạng của ụ như thế nào. Điều gì xảy ra khi bạn di chuyển nó vượt qua điểm bước nhảy 0.70 gắn với nơ-ron ẩn phía dưới?
+@@@ 176
+Ta đã tìm ra cách tạo một hàm ụ theo hướng \(x\). Tất nhiên, ta có thể dễ dàng tạo một hàm ụ theo hướng \(y\), bằng cách dùng hai hàm bậc thang theo hướng \(y\). Nhớ lại rằng ta làm điều này bằng cách đặt trọng số lớn trên đầu vào \(y\), và trọng số 0 trên đầu vào \(x\). Đây là kết quả:
+@@@ 180
+Mạng này trông gần như giống hệt mạng trước! Điều duy nhất được thể hiện tường minh là thay đổi là giờ có các ký hiệu \(y\) nhỏ trên các nơ-ron ẩn. Điều đó nhắc ta rằng chúng đang tạo ra hàm bậc thang theo \(y\), chứ không phải theo \(x\), và vì vậy trọng số rất lớn trên đầu vào \(y\), và bằng không trên đầu vào \(x\), chứ không phải ngược lại. Như trước, tôi quyết định không thể hiện điều này tường minh, để tránh rối mắt.
+@@@ 182
+Hãy xét điều gì xảy ra khi ta cộng hai hàm ụ, một theo hướng \(x\), một theo hướng \(y\), cả hai đều có chiều cao \(h\):
+@@@ 186
+Để đơn giản hóa sơ đồ, tôi đã bỏ các kết nối có trọng số bằng không. Hiện tại, tôi vẫn giữ các ký hiệu \(x\) và \(y\) nhỏ trên các nơ-ron ẩn, để nhắc bạn các hàm ụ đang được tính theo hướng nào. Sau này ta sẽ bỏ cả các ký hiệu đó, vì chúng được ngầm hiểu từ biến đầu vào.
+@@@ 188
+Hãy thử thay đổi tham số \(h\). Như bạn thấy, điều này khiến các trọng số đầu ra thay đổi, và cả chiều cao của cả hai hàm ụ theo \(x\) và theo \(y\).
+@@@ 190
+Thứ ta đã xây dựng trông hơi giống một hàm \emph{tháp} (tower):
+\nndlfig{figures/latex-edition/ch4/3d/towerfunction.pdf}{0.32}
+Nếu có thể xây dựng các hàm tháp như vậy, ta có thể dùng chúng để xấp xỉ các hàm tùy ý, chỉ bằng cách cộng nhiều tháp có chiều cao khác nhau và ở các vị trí khác nhau:
+\nndlfig{figures/latex-edition/ch4/3d/manytowers.pdf}{0.32}
+Tất nhiên, ta chưa tìm ra cách xây dựng một hàm tháp. Thứ ta đã xây dựng trông giống một tháp ở giữa, cao \(2h\), với một cao nguyên bao quanh, cao \(h\).
+@@@ 192
+Nhưng ta có thể tạo được một hàm tháp. Hãy nhớ rằng trước đó ta đã thấy các nơ-ron có thể được dùng để hiện thực một kiểu câu lệnh if-then-else:
+@@@ 194
+Đó là cho một nơ-ron chỉ có một đầu vào. Điều ta muốn là áp dụng một ý tưởng tương tự cho đầu ra kết hợp từ các nơ-ron ẩn:
+@@@ 196
+Nếu chọn ngưỡng một cách thích hợp --- chẳng hạn giá trị \(3h/2\), nằm kẹp giữa chiều cao của cao nguyên và chiều cao của tháp ở giữa -- ta có thể ép cao nguyên xuống bằng không, và chỉ để lại tháp đứng sừng sững.
+@@@ 198
+Bạn có thấy cách làm điều này không? Hãy thử nghiệm với mạng sau để tìm ra. Lưu ý rằng giờ ta đang vẽ đầu ra của toàn bộ mạng, chứ không chỉ đầu ra có trọng số từ tầng ẩn. Điều này có nghĩa là ta cộng một số hạng độ lệch vào đầu ra có trọng số từ tầng ẩn, và áp dụng hàm sigma. Bạn có tìm được các giá trị \(h\) và \(b\) tạo ra một tháp không? Việc này hơi khó, nên nếu bạn suy nghĩ một lúc mà vẫn bế tắc, đây là hai gợi ý: (1) Để nơ-ron đầu ra thể hiện đúng kiểu hành vi \texttt{if-then-else}, ta cần các trọng số đầu vào (tất cả đều là \(h\) hoặc \(-h\)) lớn; và (2) giá trị của \(b\) xác định thang đo của ngưỡng \texttt{if-then-else}.
+@@@ 202
+Với các tham số ban đầu, đầu ra trông như một phiên bản bị làm phẳng của sơ đồ trước, với tháp và cao nguyên của nó. Để có hành vi mong muốn, ta tăng tham số \(h\) cho đến khi nó trở nên lớn. Điều đó cho ta hành vi lấy ngưỡng kiểu if-then-else. Thứ hai, để đặt ngưỡng đúng, ta sẽ chọn \(b\approx-3h/2\). Hãy thử và xem nó hoạt động như thế nào!
+@@@ 204
+Đây là kết quả khi ta dùng \(h=10\):
+@@@ 208
+Ngay cả với giá trị \(h\) tương đối khiêm tốn này, ta đã có một hàm tháp khá tốt. Và tất nhiên, ta có thể làm nó tốt đến mức mong muốn bằng cách tăng \(h\) hơn nữa, và giữ độ lệch là \(b=-3h/2\).
+@@@ 210
+Hãy thử ghép hai mạng như vậy lại với nhau, để tính hai hàm tháp khác nhau. Để làm rõ vai trò tương ứng của hai mạng con, tôi đã đặt chúng trong các hộp riêng biệt, bên dưới: mỗi hộp tính một hàm tháp, dùng kỹ thuật đã mô tả ở trên. Đồ thị ở bên phải cho thấy đầu ra có trọng số từ tầng ẩn thứ hai, tức là một tổ hợp có trọng số của các hàm tháp.
+@@@ 214
+Cụ thể, bạn có thể thấy rằng bằng cách thay đổi các trọng số ở tầng cuối, bạn có thể thay đổi chiều cao của các tháp đầu ra.
+@@@ 216
+Cùng ý tưởng này có thể được dùng để tính bao nhiêu tháp tùy thích. Ta cũng có thể làm chúng mảnh đến mức tùy thích, và cao bao nhiêu tùy thích. Kết quả là ta có thể bảo đảm đầu ra có trọng số từ tầng ẩn thứ hai xấp xỉ bất kỳ hàm hai biến mong muốn nào:
+\nndlfig{figures/latex-edition/ch4/3d/manytowers2.pdf}{0.32}
+Cụ thể, bằng cách làm cho đầu ra có trọng số từ tầng ẩn thứ hai là một xấp xỉ tốt của \(\sigma^{-1}\circ f\), ta bảo đảm đầu ra của mạng sẽ là một xấp xỉ tốt của bất kỳ hàm mong muốn \(f\) nào.
+@@@ 218
+Còn các hàm có nhiều hơn hai biến thì sao?
+@@@ 220
+Hãy thử ba biến \(x_1,x_2,x_3\). Mạng sau đây có thể được dùng để tính một hàm tháp trong bốn chiều:
+\nndlfig{figures/latex-edition/ch4/tikz441.png}{0.35}
+Ở đây, \(x_1,x_2,x_3\) ký hiệu các đầu vào của mạng. Các \(s_1,t_1\), v.v. là các điểm bước nhảy của các nơ-ron -- tức là tất cả các trọng số ở tầng thứ nhất đều lớn, và các độ lệch được đặt để cho các điểm bước nhảy \(s_1,t_1,s_2,\ldots\). Các trọng số ở tầng thứ hai luân phiên \(+h\),\(-h\), trong đó \(h\) là một số rất lớn nào đó. Và độ lệch đầu ra là \(-5h/2\).
+@@@ 222
+Mạng này tính một hàm bằng 1 khi thỏa mãn ba điều kiện: \(x_1\) nằm giữa \(s_1\) và \(t_1\); \(x_2\) nằm giữa \(s_2\) và \(t_2\); và \(x_3\) nằm giữa \(s_3\) và \(t_3\). Mạng bằng 0 ở mọi nơi khác. Tức là, đó là một kiểu tháp bằng 1 trong một vùng nhỏ của không gian đầu vào, và bằng 0 ở mọi nơi khác.
+@@@ 224
+Bằng cách ghép nhiều mạng như vậy lại với nhau, ta có thể có bao nhiêu tháp tùy thích, và nhờ đó xấp xỉ một hàm tùy ý của ba biến. Chính xác cùng một ý tưởng đó hoạt động trong \(m\) chiều. Thay đổi duy nhất cần thiết là đặt độ lệch đầu ra bằng \((-m+1/2)h\), để có đúng kiểu hành vi ``kẹp giữa'' nhằm san phẳng cao nguyên.
+@@@ 226
+Được rồi, giờ ta đã biết cách dùng mạng nơ-ron để xấp xỉ một hàm giá trị thực của nhiều biến. Còn các hàm giá trị vectơ \(f(x_1,\ldots,x_m)\in R^n\) thì sao? Tất nhiên, một hàm như vậy có thể được coi chỉ là \(n\) hàm giá trị thực riêng biệt, \(f^1(x_1,\ldots,x_m)\),\(f^2(x_1,\ldots,x_m)\), v.v. Vì vậy ta tạo một mạng xấp xỉ \(f^1\), một mạng khác cho \(f^2\), v.v. Rồi ta chỉ đơn giản ghép tất cả các mạng lại với nhau. Vậy là điều đó cũng dễ xử lý.
+\nndlhead{Bài toán}
+\begin{itemize}
+\tightlist
+\item
+  Chúng ta đã thấy cách dùng mạng có hai tầng ẩn để xấp xỉ một hàm tùy ý. Bạn có thể tìm được một chứng minh cho thấy điều đó khả thi chỉ với một tầng ẩn duy nhất không? Gợi ý: hãy thử làm trong trường hợp chỉ có hai biến đầu vào, và chứng minh rằng: (a) có thể tạo ra hàm bậc thang không chỉ theo hướng \(x\) hoặc \(y\), mà theo một hướng tùy ý; (b) bằng cách cộng nhiều cấu trúc từ phần (a), có thể xấp xỉ một hàm tháp có hình tròn thay vì hình chữ nhật; (c) dùng các tháp hình tròn này, có thể xấp xỉ một hàm tùy ý. Để làm phần (c), có thể sẽ hữu ích nếu dùng các ý tưởng ở phần sau của chương này.
+\end{itemize}
+@@@ 228
+\hypertarget{extension-beyond-sigmoid-neurons}{%
+\section{Mở rộng ra ngoài nơ-ron sigmoid}\label{extension-beyond-sigmoid-neurons}}
+@@@ 230
+Chúng ta đã chứng minh rằng các mạng gồm các nơ-ron sigmoid có thể tính bất kỳ hàm nào. Nhớ lại rằng trong một nơ-ron sigmoid, các đầu vào \(x_1,x_2,\ldots\) cho ra đầu ra \(\sigma\)(\(\sum_jw_jx_j+b\)), trong đó \(w_j\) là các trọng số, \(b\) là độ lệch, và \(\sigma\) là hàm sigmoid:
+\nndlfig{figures/latex-edition/ch4/tikz451.png}{0.70}
+Nếu ta xét một loại nơ-ron khác, dùng một hàm kích hoạt nào đó khác, \(s(z)\), thì sao:
+\nndlfig{figures/latex-edition/ch4/tikz452.png}{0.70}
+Tức là ta sẽ giả định rằng nếu các nơ-ron có các đầu vào \(x_1,x_2,\ldots\), các trọng số \(w_1,w_2,\ldots\) và độ lệch \(b\), thì đầu ra là \(s(\sum_jw_jx_j+b)\).
+@@@ 232
+Ta có thể dùng hàm kích hoạt này để có một hàm bậc thang, giống như đã làm với hàm sigmoid. Hãy thử tăng mạnh trọng số trong ví dụ sau, chẳng hạn lên \(w=100\):
+\nndltikz{figures/tikz/ch4-plot22}\nndltikz{figures/tikz/ch4-plot23}
+Cũng như với hàm sigmoid, điều này khiến hàm kích hoạt co lại, và cuối cùng nó trở thành một xấp xỉ rất tốt của hàm bậc thang. Hãy thử thay đổi độ lệch, và bạn sẽ thấy ta có thể đặt vị trí bước nhảy ở bất cứ đâu ta muốn. Và vì vậy ta có thể dùng tất cả những thủ thuật như trước để tính bất kỳ hàm mong muốn nào.
+@@@ 234
+\(s(z)\) cần thỏa mãn những tính chất gì để điều này hoạt động? Ta cần giả định rằng \(s(z)\) được xác định rõ khi \(z\to\infty\) và \(z\to\infty\). Hai giới hạn này là hai giá trị mà hàm bậc thang nhận. Ta cũng cần giả định rằng hai giới hạn này khác nhau. Nếu không, sẽ không có bước nhảy nào, mà chỉ là một đồ thị phẳng! Nhưng miễn là hàm kích hoạt \(s(z)\) thỏa mãn các tính chất này, các nơ-ron dựa trên hàm kích hoạt như vậy có tính phổ quát cho tính toán. (Ghi chú của người dịch: giới hạn thứ hai nên được hiểu là \(z\to-\infty\).)
+\nndlhead{Bài toán}
+\begin{itemize}
+\item
+  Trước đó trong cuốn sách, ta đã gặp một loại nơ-ron khác gọi là đơn vị tuyến tính chỉnh lưu. Hãy giải thích tại sao những nơ-ron như vậy không thỏa mãn các điều kiện phổ quát vừa nêu. Tìm một chứng minh tính phổ quát cho thấy các đơn vị tuyến tính chỉnh lưu có tính phổ quát cho tính toán.
+\item
+  Giả sử ta xét các nơ-ron tuyến tính, tức là các nơ-ron có hàm kích hoạt \(s(z)=z\). Hãy giải thích tại sao các nơ-ron tuyến tính không thỏa mãn các điều kiện phổ quát vừa nêu. Chứng minh rằng những nơ-ron như vậy không thể được dùng để thực hiện tính toán phổ quát.
+\end{itemize}
+@@@ 236
+\hypertarget{fixing-up-the-step-functions}{%
+\section{Khắc phục các hàm bậc thang}\label{fixing-up-the-step-functions}}
+@@@ 238
+Cho đến giờ, ta vẫn giả định rằng các nơ-ron có thể tạo ra các hàm bậc thang một cách chính xác. Đó là một xấp xỉ khá tốt, nhưng chỉ là một xấp xỉ. Thực ra, sẽ có một cửa sổ hỏng hẹp, được minh họa trong đồ thị sau, trong đó hàm hoạt động rất khác so với một hàm bậc thang:
+\nndlfig{figures/latex-edition/ch4/tikz453.png}{0.40}
+Trong những cửa sổ hỏng này, lời giải thích tôi đã đưa ra cho tính phổ quát sẽ không còn đúng.
+@@@ 240
+Đó không phải là một thất bại tồi tệ. Bằng cách làm cho các trọng số đầu vào của nơ-ron đủ lớn, ta có thể làm các cửa sổ hỏng này nhỏ đến mức tùy ý. Chắc chắn ta có thể làm cửa sổ hẹp hơn nhiều so với những gì tôi đã minh họa ở trên -- thực ra là hẹp hơn mức mắt ta có thể thấy. Vì vậy có lẽ ta không cần quá lo lắng về vấn đề này.
+@@@ 242
+Dù vậy, sẽ thật tốt nếu có một cách nào đó để giải quyết vấn đề.
+@@@ 244
+Thực ra, vấn đề hóa ra rất dễ khắc phục. Hãy xem cách khắc phục cho các mạng nơ-ron tính các hàm chỉ có một đầu vào và một đầu ra. Các ý tưởng tương tự cũng giải quyết được vấn đề khi có nhiều đầu vào và đầu ra hơn.
+@@@ 246
+Cụ thể, giả sử ta muốn mạng tính một hàm \(f\) nào đó. Như trước, ta làm điều này bằng cách cố thiết kế mạng sao cho đầu ra có trọng số từ tầng nơ-ron ẩn là \(\sigma^{-1}\circ f(x)\):
+\nndlfig{figures/latex-edition/ch4/tikz454.png}{0.60}
+Nếu làm điều này bằng kỹ thuật đã mô tả trước đó, ta sẽ dùng các nơ-ron ẩn để tạo ra một dãy các hàm ụ:
+\nndlfig{figures/latex-edition/ch4/tikz455.png}{0.40}
+Một lần nữa, tôi đã phóng đại kích thước của các cửa sổ hỏng để dễ thấy hơn. Hẳn là khá rõ ràng rằng nếu cộng tất cả các hàm ụ này lại, ta sẽ có một xấp xỉ hợp lý của \(\sigma^{-1}\circ f(x)\), ngoại trừ bên trong các cửa sổ hỏng.
+@@@ 248
+Giả sử thay vì dùng phép xấp xỉ vừa mô tả, ta dùng một tập nơ-ron ẩn để tính xấp xỉ của một nửa hàm mục tiêu ban đầu, tức là của \(\sigma^{-1}\circ f(x)/2\). Tất nhiên, nó trông giống hệt một phiên bản thu nhỏ của đồ thị trước:
+\nndlfig{figures/latex-edition/ch4/tikz456.png}{0.40}
+Và giả sử ta dùng một tập nơ-ron ẩn khác để tính một xấp xỉ của \(\sigma^{-1}\circ f(x)/2\), nhưng với chân của các ụ được \emph{dịch đi} một nửa bề rộng của một ụ:
+\nndlfig{figures/latex-edition/ch4/tikz457.png}{0.40}
+Giờ ta có hai xấp xỉ khác nhau của \(\sigma^{-1}\circ f(x)/2\). Nếu cộng hai xấp xỉ lại, ta sẽ có một xấp xỉ tổng thể của \(\sigma^{-1}\circ f(x)\). Xấp xỉ tổng thể đó vẫn có những chỗ hỏng trong các cửa sổ nhỏ. Nhưng vấn đề sẽ nhỏ hơn nhiều so với trước. Lý do là các điểm nằm trong một cửa sổ hỏng của xấp xỉ này sẽ không nằm trong cửa sổ hỏng của xấp xỉ kia. Và vì vậy phép xấp xỉ sẽ tốt hơn khoảng 2 lần trong những cửa sổ đó.
+@@@ 250
+Ta thậm chí có thể làm tốt hơn nữa bằng cách cộng một số lượng lớn \(M\) các xấp xỉ chồng lấn của hàm \(\sigma^{-1}\circ f(x)/M\). Miễn là các cửa sổ hỏng đủ hẹp, một điểm sẽ chỉ nằm trong tối đa một cửa sổ hỏng. Và miễn là ta dùng đủ lớn số lượng \(M\) các xấp xỉ chồng lấn, kết quả sẽ là một xấp xỉ tổng thể tuyệt vời.
+@@@ 252
+\hypertarget{conclusion}{%
+\section{Kết luận}\label{conclusion}}
+@@@ 254
+Lời giải thích về tính phổ quát mà ta đã thảo luận chắc chắn không phải là một công thức thực tế để tính toán bằng mạng nơ-ron! Ở điểm này, nó rất giống các chứng minh tính phổ quát cho cổng NAND và những thứ tương tự. Vì lý do đó, tôi chủ yếu tập trung vào việc làm cho cách xây dựng rõ ràng và dễ theo dõi, chứ không tối ưu hóa các chi tiết của cách xây dựng. Tuy nhiên, có thể bạn sẽ thấy việc thử cải thiện cách xây dựng là một bài tập thú vị và bổ ích.
+@@@ 256
+Dù kết quả này không trực tiếp hữu ích cho việc xây dựng mạng, nó quan trọng vì nó gạt bỏ câu hỏi liệu một hàm cụ thể nào đó có tính được bằng mạng nơ-ron hay không. Câu trả lời cho câu hỏi đó luôn là ``có''. Vì vậy câu hỏi đúng cần đặt ra không phải là một hàm cụ thể nào đó có tính được hay không, mà là đâu là cách tốt để tính hàm đó.
+@@@ 258
+Cách xây dựng phổ quát mà ta đã phát triển chỉ dùng hai tầng ẩn để tính một hàm tùy ý. Hơn nữa, như đã thảo luận, có thể đạt cùng kết quả chỉ với một tầng ẩn duy nhất. Với điều này, có thể bạn thắc mắc tại sao ta lại quan tâm đến các mạng sâu, tức là các mạng có nhiều tầng ẩn. Chẳng phải ta có thể đơn giản thay các mạng đó bằng các mạng nông, chỉ có một tầng ẩn sao?\footnote{Lời cảm ơn cho chương: Cảm ơn \href{http://jendodd.com/}{Jen Dodd} và \href{http://colah.github.io/about.html}{Chris Olah} vì nhiều cuộc thảo luận về tính phổ quát trong mạng nơ-ron. Đặc biệt cảm ơn Chris đã gợi ý dùng bảng tra cứu để chứng minh tính phổ quát. Hình thức trực quan tương tác của chương được lấy cảm hứng từ công trình của những người như \href{http://bost.ocks.org/mike/algorithms/}{Mike Bostock}, \href{http://www-cs-students.stanford.edu/~amitp/}{Amit Patel}, \href{http://worrydream.com/}{Bret Victor} và \href{http://acko.net/}{Steven Wittens}.}
+@@@ 260
+Dù về nguyên tắc điều đó là khả thi, có những lý do thực tế tốt để dùng các mạng sâu. Như đã lập luận ở \protect\hyperlink{toward-deep-learning}{Chương 1}, các mạng sâu có cấu trúc phân cấp khiến chúng đặc biệt thích hợp để học các hệ thống phân cấp tri thức có vẻ hữu ích trong việc giải quyết các bài toán thực tế. Nói cụ thể hơn, khi giải các bài toán như nhận dạng hình ảnh, sẽ có ích nếu dùng một hệ thống hiểu không chỉ từng điểm ảnh riêng lẻ, mà còn cả các khái niệm ngày càng phức tạp hơn: từ các cạnh đến các hình học đơn giản, cho đến tận những cảnh phức tạp gồm nhiều đối tượng. Ở các chương sau, ta sẽ thấy bằng chứng cho thấy các mạng sâu học những hệ thống phân cấp tri thức như vậy tốt hơn các mạng nông. Tóm lại: tính phổ quát cho ta biết mạng nơ-ron có thể tính bất kỳ hàm nào; và bằng chứng thực nghiệm cho thấy các mạng sâu là những mạng thích hợp nhất để học các hàm hữu ích trong việc giải quyết nhiều bài toán thực tế.

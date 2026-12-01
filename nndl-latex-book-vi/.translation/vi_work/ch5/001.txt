@@ -1,0 +1,94 @@
+@@@ 74
+Tại sao vấn đề gradient biến mất xảy ra? Có cách nào để tránh nó không? Và ta nên xử lý nó thế nào khi huấn luyện mạng nơ-ron sâu? Thực ra, ta sẽ sớm biết rằng nó không phải là điều không thể tránh, dù phương án thay thế cũng chẳng hấp dẫn gì: đôi khi gradient lại trở nên lớn hơn nhiều ở các tầng phía trước! Đây là vấn đề gradient bùng nổ (exploding gradient problem), và nó cũng chẳng phải tin tốt hơn vấn đề gradient biến mất là bao. Tổng quát hơn, hóa ra gradient trong các mạng nơ-ron sâu là không ổn định, có xu hướng hoặc bùng nổ hoặc biến mất ở các tầng phía trước. Sự bất ổn định này là một vấn đề nền tảng đối với việc học dựa trên gradient trong các mạng nơ-ron sâu. Đó là điều ta cần hiểu, và nếu có thể, thực hiện các bước để giải quyết.
+@@@ 76
+Một phản ứng trước gradient biến mất (hay không ổn định) là tự hỏi liệu chúng có thực sự là vấn đề hay không. Tạm rời xa mạng nơ-ron, hãy hình dung ta đang cố cực tiểu hóa bằng phương pháp số một hàm \(f(x)\) của một biến duy nhất. Chẳng phải sẽ là tin tốt nếu đạo hàm \(f'(x)\) nhỏ sao? Chẳng phải điều đó có nghĩa là ta đã ở gần một điểm cực trị sao? Tương tự, liệu gradient nhỏ ở các tầng phía trước của một mạng sâu có thể có nghĩa là ta không cần điều chỉnh nhiều các trọng số và độ lệch?
+@@@ 78
+Tất nhiên, không phải vậy. Nhớ lại rằng ta đã khởi tạo ngẫu nhiên các trọng số và độ lệch trong mạng. Cực kỳ khó có khả năng các trọng số và độ lệch ban đầu sẽ làm tốt bất kỳ việc gì ta muốn mạng làm. Cụ thể, hãy xét tầng trọng số thứ nhất trong một mạng {[}784,30,30,30,10{]} cho bài toán MNIST. Việc khởi tạo ngẫu nhiên có nghĩa là tầng thứ nhất vứt bỏ phần lớn thông tin về ảnh đầu vào. Ngay cả khi các tầng phía sau đã được huấn luyện kỹ lưỡng, chúng vẫn sẽ thấy cực kỳ khó nhận dạng ảnh đầu vào, đơn giản vì chúng không có đủ thông tin. Và vì vậy không thể nào có chuyện tầng thứ nhất không cần học nhiều. Nếu muốn huấn luyện các mạng sâu, ta cần tìm ra cách giải quyết vấn đề gradient biến mất.
+@@@ 80
+\hypertarget{whats-causing-the-vanishing-gradient-problem-unstable-gradients-in-deep-neural-nets}{%
+\section{Điều gì gây ra vấn đề gradient biến mất? Gradient không ổn định trong mạng nơ-ron sâu}\label{whats-causing-the-vanishing-gradient-problem-unstable-gradients-in-deep-neural-nets}}
+@@@ 82
+Để hiểu tại sao vấn đề gradient biến mất xảy ra, hãy xét mạng nơ-ron sâu đơn giản nhất: một mạng chỉ có một nơ-ron duy nhất ở mỗi tầng. Đây là một mạng có ba tầng ẩn:
+\nndlimg{figures/pdf/p203-x1088.png}{337.9pt}
+Ở đây, \(w_1,w_2,\ldots\) là các trọng số, \(b_1,b_2,\ldots\) là các độ lệch, và \(C\) là một hàm chi phí nào đó. Xin nhắc lại cách nó hoạt động: đầu ra \(a_j\) của nơ-ron thứ \(j\) là \(\sigma(z_j)\), trong đó \(\sigma\) là hàm kích hoạt sigmoid thông thường, và \(z_j=w_ja_{j-1}+b_j\) là đầu vào có trọng số của nơ-ron. Tôi đã vẽ chi phí \(C\) ở cuối để nhấn mạnh rằng chi phí là một hàm của đầu ra của mạng, \(a_4\): nếu đầu ra thực tế của mạng gần với đầu ra mong muốn, chi phí sẽ thấp, còn nếu cách xa, chi phí sẽ cao.
+@@@ 84
+Chúng ta sẽ nghiên cứu gradient \(\partial C/\partial b_1\) gắn với nơ-ron ẩn thứ nhất. Ta sẽ tìm ra một biểu thức cho \(\partial C/\partial b_1\), và bằng cách nghiên cứu biểu thức đó, ta sẽ hiểu tại sao vấn đề gradient biến mất xảy ra.
+@@@ 86
+Tôi sẽ bắt đầu bằng việc đơn giản là cho bạn xem biểu thức của \(\partial C/\partial b_1\). Nó trông đáng sợ, nhưng thực ra có một cấu trúc đơn giản, mà tôi sẽ mô tả ngay sau đây. Đây là biểu thức (tạm thời bỏ qua mạng, và lưu ý rằng \(\sigma'\) chỉ là đạo hàm của hàm \(\sigma\)):
+\nndlimg{figures/pdf/p204-x1096.png}{342.2pt}
+Cấu trúc của biểu thức như sau: có một số hạng \(\sigma'(z_j)\) trong tích ứng với mỗi nơ-ron trong mạng; một số hạng trọng số \(w_j\) ứng với mỗi trọng số trong mạng; và một số hạng cuối cùng \(\partial C/\partial a_4\), ứng với hàm chi phí ở cuối. Hãy để ý rằng tôi đã đặt mỗi số hạng trong biểu thức phía trên phần tương ứng của mạng. Vì vậy bản thân mạng là một cách giúp ghi nhớ biểu thức.
+@@@ 88
+Bạn hoàn toàn có thể chấp nhận biểu thức này, và chuyển sang phần thảo luận về cách nó liên quan đến vấn đề gradient biến mất. Làm vậy chẳng có hại gì, vì biểu thức này là một trường hợp đặc biệt của phần thảo luận trước đó về lan truyền ngược. Nhưng cũng có một lời giải thích đơn giản tại sao biểu thức đúng, và vì vậy xem qua lời giải thích đó cũng thú vị (và có lẽ sáng tỏ thêm).
+@@@ 90
+Hãy hình dung ta tạo một thay đổi nhỏ \(\Delta b_1\) ở độ lệch \(b_1\). Điều đó sẽ kích hoạt một chuỗi thay đổi dây chuyền trong phần còn lại của mạng. Trước hết, nó gây ra thay đổi \(\Delta a_1\) ở đầu ra của nơ-ron ẩn thứ nhất. Đến lượt nó, điều đó sẽ gây ra thay đổi \(\Delta z_2\) ở đầu vào có trọng số của nơ-ron ẩn thứ hai. Rồi một thay đổi \(\Delta a_2\) ở đầu ra của nơ-ron ẩn thứ hai. Và cứ thế, cho đến một thay đổi \(\Delta C\) ở chi phí tại đầu ra. Ta có
+@@@ 92
+Điều này gợi ý rằng ta có thể tìm ra biểu thức cho gradient \(\partial C/\partial b_1\) bằng cách theo dõi cẩn thận tác động của từng bước trong chuỗi dây chuyền này.
+@@@ 94
+Để làm vậy, hãy nghĩ xem \(\Delta b_1\) khiến đầu ra \(a_1\) của nơ-ron ẩn thứ nhất thay đổi như thế nào. Ta có \(a_1=\sigma(z_1)=\sigma(w_1a_0+b_1)\), nên
+@@@ 96
+Số hạng \(\sigma'(z_1)\) đó hẳn trông quen thuộc: nó là số hạng đầu tiên trong biểu thức ta đã nêu cho gradient \(\partial C/\partial b_1\). Về mặt trực quan, số hạng này chuyển một thay đổi \(\Delta b_1\) ở độ lệch thành một thay đổi \(\Delta a_1\) ở giá trị kích hoạt đầu ra. Đến lượt mình, thay đổi \(\Delta a_1\) đó gây ra thay đổi ở đầu vào có trọng số \(z_2=w_2a_1+b_2\) của nơ-ron ẩn thứ hai:
+@@@ 98
+Kết hợp các biểu thức cho \(\Delta z_2\) và \(\Delta a_1\), ta thấy thay đổi ở độ lệch \(b_1\) lan truyền dọc theo mạng để ảnh hưởng đến \(z_2\) như thế nào:
+@@@ 100
+Một lần nữa, điều đó hẳn trông quen thuộc: giờ ta đã có hai số hạng đầu tiên trong biểu thức đã nêu cho gradient \(\partial C/\partial b_1\).
+@@@ 102
+Ta có thể tiếp tục theo cách này, theo dõi cách các thay đổi lan truyền qua phần còn lại của mạng. Tại mỗi nơ-ron, ta thu thêm một số hạng \(\sigma'(z_j)\), và qua mỗi trọng số, ta thu thêm một số hạng \(w_j\). Kết quả cuối cùng là một biểu thức liên hệ thay đổi cuối cùng \(\Delta C\) ở chi phí với thay đổi ban đầu \(\Delta b_1\) ở độ lệch:
+@@@ 104
+Chia cho \(\Delta b_1\), ta thực sự có được biểu thức mong muốn cho gradient:
+@@@ 106
+\textbf{Tại sao vấn đề gradient biến mất xảy ra:} Để hiểu tại sao vấn đề gradient biến mất xảy ra, hãy viết tường minh toàn bộ biểu thức của gradient:
+@@@ 108
+Ngoại trừ số hạng cuối cùng, biểu thức này là tích của các số hạng có dạng \(w_j\sigma'(z_j)\). Để hiểu mỗi số hạng đó hoạt động thế nào, hãy xem đồ thị của hàm \(\sigma'\):
+\nndltikz{figures/tikz/ch5-plot01}
+Đạo hàm đạt giá trị cực đại tại \(\sigma'(0)=1/4\). Nếu dùng cách tiếp cận chuẩn để khởi tạo trọng số trong mạng, ta sẽ chọn các trọng số theo phân phối Gauss với trung bình 0 và độ lệch chuẩn 1. Vì vậy các trọng số thường sẽ thỏa mãn \(|w_j|<1\). Kết hợp các nhận xét này, ta thấy các số hạng \(w_j\sigma'(z_j)\) thường sẽ thỏa mãn \(|w_j\sigma'(z_j)|<1/4\). Và khi lấy tích của nhiều số hạng như vậy, tích sẽ có xu hướng giảm theo cấp số mũ: càng nhiều số hạng, tích càng nhỏ. Điều này bắt đầu ``có mùi'' của một lời giải thích khả dĩ cho vấn đề gradient biến mất.
+@@@ 110
+Để làm điều này tường minh hơn một chút, hãy so sánh biểu thức của \(\partial C/\partial b_1\) với biểu thức của gradient theo một độ lệch phía sau, chẳng hạn \(\partial C/\partial b_3\). Tất nhiên, ta chưa tính tường minh biểu thức của \(\partial C/\partial b_3\), nhưng nó tuân theo cùng khuôn mẫu đã mô tả ở trên cho \(\partial C/\partial b_1\). Đây là phép so sánh hai biểu thức:
+\nndlimg{figures/pdf/p206-x1103.png}{296.4pt}
+Hai biểu thức có chung nhiều số hạng. Nhưng gradient \(\partial C/\partial b_1\) có thêm hai số hạng, mỗi số hạng có dạng \(w_j\sigma'(z_j)\). Như ta đã thấy, những số hạng như vậy thường có độ lớn nhỏ hơn 1/4. Và vì vậy gradient \(\partial C/\partial b_1\) thường sẽ nhỏ hơn \(\partial C/\partial b_3\) khoảng 16 lần (hoặc hơn). Đây là nguồn gốc cốt lõi của vấn đề gradient biến mất.
+@@@ 112
+Tất nhiên, đây là một lập luận không chính thức, không phải một chứng minh chặt chẽ rằng vấn đề gradient biến mất sẽ xảy ra. Có vài ``lối thoát'' khả dĩ. Đặc biệt, ta có thể tự hỏi liệu các trọng số \(w_j\) có thể tăng lên trong quá trình huấn luyện hay không. Nếu có, các số hạng \(w_j\sigma'(z_j)\) trong tích có thể không còn thỏa mãn \(|w_j\sigma'(z_j)|<1/4\). Thực vậy, nếu các số hạng trở nên đủ lớn -- lớn hơn 1 -- thì ta sẽ không còn vấn đề gradient biến mất. Thay vào đó, gradient sẽ thực sự tăng theo cấp số mũ khi ta đi ngược qua các tầng. Thay vì vấn đề gradient biến mất, ta sẽ có vấn đề gradient bùng nổ.
+@@@ 114
+\textbf{Vấn đề gradient bùng nổ:} Hãy xem một ví dụ tường minh trong đó gradient bùng nổ xảy ra. Ví dụ hơi gượng ép: tôi sẽ cố định các tham số trong mạng theo đúng cách để bảo đảm ta có gradient bùng nổ. Nhưng dù ví dụ gượng ép, nó có ưu điểm là khẳng định chắc chắn rằng gradient bùng nổ không chỉ là một khả năng giả định, mà thực sự có thể xảy ra.
+@@@ 116
+Có hai bước để có gradient bùng nổ. Thứ nhất, ta chọn tất cả các trọng số trong mạng đều lớn, chẳng hạn \(w_1=w_2=w_3=w_4=100\). Thứ hai, ta sẽ chọn các độ lệch sao cho các số hạng \(\sigma'(z_j)\) không quá nhỏ. Việc đó thực ra khá dễ: tất cả những gì cần làm là chọn các độ lệch để bảo đảm đầu vào có trọng số của mỗi nơ-ron là \(z_j=0\) (và do đó \(\sigma'(z_j)=1/4\)). Vì vậy, chẳng hạn, ta muốn \(z_1=w_1a_0+b_1=0\). Ta có thể đạt được điều này bằng cách đặt \(b_1=-100\times a_0\). Ta có thể dùng cùng ý tưởng để chọn các độ lệch khác. Khi làm vậy, ta thấy tất cả các số hạng \(w_j\sigma'(z_j)\) đều bằng \(100\times1/4=25\). Với những lựa chọn này, ta có gradient bùng nổ.
+@@@ 118
+\textbf{Vấn đề gradient không ổn định:} Vấn đề nền tảng ở đây không hẳn là vấn đề gradient biến mất hay vấn đề gradient bùng nổ. Mà là gradient ở các tầng phía trước là tích của các số hạng từ tất cả các tầng phía sau. Khi có nhiều tầng, đó là một tình huống bất ổn định về bản chất. Cách duy nhất để tất cả các tầng học với tốc độ gần như nhau là tất cả các tích số hạng đó gần như cân bằng nhau. Nếu không có một cơ chế hay lý do nền tảng nào khiến sự cân bằng đó xảy ra, thì rất khó có khả năng nó xảy ra chỉ do ngẫu nhiên. Tóm lại, vấn đề thực sự ở đây là mạng nơ-ron gặp phải \emph{vấn đề gradient không ổn định}. Kết quả là, nếu dùng các kỹ thuật học chuẩn dựa trên gradient, các tầng khác nhau trong mạng sẽ có xu hướng học với tốc độ chênh lệch nhau khủng khiếp.
+\nndlhead{Bài tập}
+\begin{itemize}
+\tightlist
+\item
+  Trong phần thảo luận về vấn đề gradient biến mất, ta đã dùng thực tế rằng \(|\sigma'(z)|<1/4\). Giả sử ta dùng một hàm kích hoạt khác, có đạo hàm có thể lớn hơn nhiều. Điều đó có giúp ta tránh được vấn đề gradient không ổn định không?
+\end{itemize}
+@@@ 120
+\textbf{Mức độ phổ biến của vấn đề gradient biến mất:} Ta đã thấy gradient có thể biến mất hoặc bùng nổ ở các tầng phía trước của một mạng sâu. Thực ra, khi dùng nơ-ron sigmoid, gradient thường sẽ biến mất. Để thấy tại sao, hãy xét lại biểu thức \(|w\sigma'(z)|\). Để tránh vấn đề gradient biến mất, ta cần \(|w\sigma'(z)|\geq1\). Có thể bạn nghĩ điều này dễ xảy ra nếu \(w\) rất lớn. Tuy nhiên, nó khó hơn vẻ ngoài. Lý do là số hạng \(\sigma'(z)\) cũng phụ thuộc vào \(w\): \(\sigma'(z)=\sigma'(wa+b)\), trong đó \(a\) là giá trị kích hoạt đầu vào. Vì vậy khi làm \(w\) lớn, ta cần cẩn thận để không đồng thời làm \(\sigma'(wa+b)\) nhỏ đi. Điều đó hóa ra là một ràng buộc đáng kể. Lý do là khi làm \(w\) lớn, ta có xu hướng làm \(wa+b\) rất lớn. Nhìn vào đồ thị của \(\sigma'\), bạn có thể thấy điều này đẩy ta ra vùng ``cánh'' của hàm \(\sigma'\), nơi nó nhận giá trị rất nhỏ. Cách duy nhất để tránh điều này là nếu giá trị kích hoạt đầu vào rơi vào một khoảng giá trị khá hẹp (lời giải thích định tính này được định lượng hóa trong bài toán đầu tiên bên dưới). Đôi khi điều đó tình cờ xảy ra. Tuy nhiên, thường thì nó không xảy ra. Và vì vậy trong trường hợp tổng quát, ta có gradient biến mất.
+\nndlhead{Bài toán}
+\begin{itemize}
+\item
+  Xét tích \(|w\sigma'(wa+b)|\). Giả sử \(|w\sigma'(wa+b)|\geq1\). (1) Lập luận rằng điều này chỉ có thể xảy ra nếu \(|w|≥\geq4\). (2) Giả sử \(|w|\geq4\), xét tập các giá trị kích hoạt đầu vào a sao cho \(|w\sigma'(wa+b)|\geq1\). Chứng minh rằng tập các giá trị a thỏa mãn ràng buộc đó có thể trải trên một khoảng có độ rộng không lớn hơn
+@@@ 122
+  (3) Chứng minh bằng tính toán số rằng biểu thức chặn độ rộng của khoảng ở trên đạt giá trị lớn nhất tại \(|w|\approx6.9\), khi đó nó nhận giá trị \(\approx0.45\). Và vì vậy ngay cả khi mọi thứ khớp với nhau hoàn hảo, ta vẫn chỉ có một khoảng giá trị kích hoạt đầu vào khá hẹp có thể tránh được vấn đề gradient biến mất.
+\item
+  \textbf{Nơ-ron đồng nhất:}\protect\hypertarget{sec:5.2.1}{}{} Xét một nơ-ron có một đầu vào duy nhất, \(x\), một trọng số tương ứng, \(w_1\), một độ lệch \(b\), và một trọng số \(w_2\) ở đầu ra. Chứng minh rằng bằng cách chọn các trọng số và độ lệch thích hợp, ta có thể bảo đảm \(w_2\sigma(w_1x+b)\approx x\) với \(x\in[0,1]\). Do đó, một nơ-ron như vậy có thể được dùng như một kiểu nơ-ron đồng nhất, tức là một nơ-ron có đầu ra giống với đầu vào (sai khác một hệ số co giãn bởi trọng số). \emph{Gợi ý: Sẽ hữu ích nếu viết lại \(x=1/2+\Delta\), giả định \(w_1\) nhỏ, và dùng khai triển chuỗi Taylor theo \(w_1\Delta\).}
+\end{itemize}
+@@@ 124
+\hypertarget{unstable-gradients-in-more-complex-networks}{%
+\section{Gradient không ổn định trong các mạng phức tạp hơn}\label{unstable-gradients-in-more-complex-networks}}
+@@@ 126
+Chúng ta đã nghiên cứu các mạng đơn giản, chỉ có một nơ-ron ở mỗi tầng ẩn. Còn các mạng sâu phức tạp hơn, có nhiều nơ-ron ở mỗi tầng ẩn thì sao?
+\nndlimg{figures/pdf/p209-x1115.png}{347.2pt}
+Thực ra, hành vi tương tự cũng xảy ra trong những mạng như vậy. Ở chương trước về lan truyền ngược, ta đã thấy gradient ở tầng thứ \(l\) của một mạng \(L\) tầng được cho bởi:
+@@@ 128
+Ở đây, \(\Sigma'(z^l)\) là một ma trận đường chéo có các phần tử là các giá trị \(\sigma'(z)\) của các đầu vào có trọng số của tầng thứ \(l\). Các \(w^l\) là các ma trận trọng số của các tầng khác nhau. Và \(\nabla_aC\) là vectơ các đạo hàm riêng của \(C\) theo các giá trị kích hoạt đầu ra.
+@@@ 130
+Đây là một biểu thức phức tạp hơn nhiều so với trường hợp một nơ-ron. Dù vậy, nếu nhìn kỹ, dạng cốt lõi rất giống, với nhiều cặp có dạng \((w^j)^T\Sigma'(z^j)\). Hơn nữa, các ma trận \(\Sigma'(z^j)\) có các phần tử nhỏ trên đường chéo, không phần tử nào lớn hơn 1/4. Miễn là các ma trận trọng số \(w^j\) không quá lớn, mỗi số hạng bổ sung \((w^j)^T\Sigma'(z^l)\) có xu hướng làm vectơ gradient nhỏ đi, dẫn đến gradient biến mất. Tổng quát hơn, số lượng lớn các số hạng trong tích có xu hướng dẫn đến gradient không ổn định, giống như trong ví dụ trước. Trong thực tế, thực nghiệm thường cho thấy trong các mạng sigmoid, gradient biến mất nhanh theo cấp số mũ ở các tầng phía trước. Kết quả là việc học chậm lại ở những tầng đó. Sự chậm lại này không chỉ là một tai nạn hay một sự bất tiện: nó là hệ quả nền tảng của cách tiếp cận học mà ta đang áp dụng.
+@@@ 132
+\hypertarget{other-obstacles-to-deep-learning}{%
+\section{Những trở ngại khác đối với học sâu}\label{other-obstacles-to-deep-learning}}
+@@@ 134
+Trong chương này, ta đã tập trung vào gradient biến mất -- và tổng quát hơn, gradient không ổn định -- như một trở ngại đối với học sâu. Thực ra, gradient không ổn định chỉ là một trở ngại đối với học sâu, dù là một trở ngại nền tảng quan trọng. Nhiều nghiên cứu đang diễn ra nhằm hiểu rõ hơn những thách thức có thể xảy ra khi huấn luyện các mạng sâu. Tôi sẽ không tóm tắt toàn diện các công trình đó ở đây, mà chỉ muốn nhắc ngắn gọn đến vài bài báo, để bạn cảm nhận được một số câu hỏi mà người ta đang đặt ra.
+@@@ 136
+Ví dụ thứ nhất, năm 2010 Glorot và Bengio\footnote{\href{http://jmlr.org/proceedings/papers/v9/glorot10a/glorot10a.pdf}{Understanding the difficulty of training deep feedforward neural networks}, của Xavier Glorot và Yoshua Bengio (2010). Xem thêm phần thảo luận trước đó về việc dùng sigmoid trong \href{http://yann.lecun.com/exdb/publis/pdf/lecun-98b.pdf}{Efficient BackProp}, của Yann LeCun, Léon Bottou, Genevieve Orr và Klaus-Robert Müller (1998).} đã tìm thấy bằng chứng cho thấy việc dùng hàm kích hoạt sigmoid có thể gây ra vấn đề khi huấn luyện các mạng sâu. Cụ thể, họ tìm thấy bằng chứng rằng việc dùng sigmoid sẽ khiến các giá trị kích hoạt ở tầng ẩn cuối cùng bão hòa gần 0 từ sớm trong quá trình huấn luyện, làm chậm đáng kể việc học. Họ đề xuất một số hàm kích hoạt thay thế, có vẻ ít bị vấn đề bão hòa này hơn.
+@@@ 138
+Ví dụ thứ hai, năm 2013 Sutskever, Martens, Dahl và Hinton\footnote{\href{http://www.cs.toronto.edu/~hinton/absps/momentum.pdf}{On the importance of initialization and momentum in deep learning}, của Ilya Sutskever, James Martens, George Dahl và Geoffrey Hinton (2013).} đã nghiên cứu tác động đối với học sâu của cả việc khởi tạo trọng số ngẫu nhiên lẫn lịch trình quán tính trong hạ gradient ngẫu nhiên dựa trên quán tính. Trong cả hai trường hợp, đưa ra những lựa chọn tốt đã tạo ra khác biệt đáng kể trong khả năng huấn luyện các mạng sâu.
+@@@ 140
+Những ví dụ này cho thấy ``Điều gì khiến các mạng sâu khó huấn luyện?'' là một câu hỏi phức tạp. Trong chương này, ta đã tập trung vào những bất ổn định gắn với việc học dựa trên gradient trong các mạng sâu. Các kết quả ở hai đoạn vừa rồi cho thấy cũng có vai trò của việc chọn hàm kích hoạt, cách khởi tạo trọng số, và thậm chí cả các chi tiết về cách cài đặt việc học bằng hạ gradient. Và tất nhiên, việc chọn kiến trúc mạng cùng các siêu tham số khác cũng quan trọng. Do đó, nhiều yếu tố có thể góp phần khiến các mạng sâu khó huấn luyện, và việc hiểu tất cả các yếu tố đó vẫn là chủ đề nghiên cứu đang diễn ra. Tất cả những điều này có vẻ khá ảm đạm và gây bi quan. Nhưng tin tốt là trong chương tiếp theo, ta sẽ xoay chuyển tình thế, và phát triển một số cách tiếp cận học sâu mà ở một mức độ nào đó vượt qua hoặc đi vòng qua được tất cả những thách thức này.

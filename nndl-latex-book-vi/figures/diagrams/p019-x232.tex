@@ -1,0 +1,6 @@
+\begin{tikzpicture}[nndl]
+\node[neuron=28] (n) at (130,68) {};
+\node (x1) at (16,12) {$x_1$}; \node (x2) at (16,69) {$x_2$}; \node (x3) at (16,125) {$x_3$};
+\foreach \i in {1,2,3} \draw[->] (x\i) -- (n);
+\draw[->] (n) -- (208,68) node[right] {đầu ra};
+\end{tikzpicture}

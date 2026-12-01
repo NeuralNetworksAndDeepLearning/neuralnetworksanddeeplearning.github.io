@@ -1,0 +1,814 @@
+\hypertarget{chapter-1-using-neural-nets-to-recognize-handwritten-digits}{%
+\chapter{Dùng mạng nơ-ron để nhận dạng chữ số viết tay}\label{chapter-1-using-neural-nets-to-recognize-handwritten-digits}}
+
+Hệ thống thị giác của con người là một trong những kỳ quan của thế giới. Hãy xem xét chuỗi chữ số viết tay sau đây:
+\nndlimg{figures/pdf/p010-x162.png}{386.3pt}
+Hầu hết mọi người đều nhận ra những chữ số này là 504192 mà không tốn chút công sức nào. Sự dễ dàng đó thật đánh lừa. Ở mỗi bán cầu não, con người có một vỏ não thị giác sơ cấp, còn gọi là V\(_1\), chứa 140 triệu nơ-ron với hàng chục tỷ kết nối giữa chúng. Thế nhưng thị giác của con người không chỉ cần đến V\(_1\), mà còn cả một chuỗi các vùng vỏ não thị giác -- V\(_2\), V\(_3\), V\(_4\) và V\(_5\) -- thực hiện các bước xử lý hình ảnh ngày càng phức tạp. Chúng ta mang trong đầu một siêu máy tính, được tiến hóa tinh chỉnh qua hàng trăm triệu năm, và thích nghi tuyệt vời để hiểu thế giới thị giác. Nhận dạng chữ số viết tay không hề dễ. Đúng hơn là con người chúng ta giỏi một cách phi thường, đáng kinh ngạc trong việc hiểu những gì đôi mắt cho ta thấy. Nhưng gần như toàn bộ công việc đó diễn ra trong vô thức. Vì vậy chúng ta thường không nhận ra hệ thị giác của mình đang giải quyết một bài toán khó đến mức nào.
+
+Độ khó của việc nhận dạng mẫu bằng thị giác trở nên rõ ràng nếu bạn thử viết một chương trình máy tính để nhận dạng những chữ số như trên. Điều có vẻ dễ dàng khi chính chúng ta làm bỗng trở nên cực kỳ khó khăn. Những trực giác đơn giản về cách chúng ta nhận dạng hình dạng -- ``chữ số 9 có một vòng tròn ở trên và một nét thẳng đứng ở phía dưới bên phải'' -- hóa ra không đơn giản chút nào khi diễn đạt bằng thuật toán. Khi bạn cố gắng làm cho những quy tắc như vậy trở nên chính xác, bạn sẽ nhanh chóng bị lạc trong một mớ hỗn độn các ngoại lệ, điều kiện kèm theo và trường hợp đặc biệt. Có vẻ như vô vọng.
+
+Mạng nơ-ron tiếp cận bài toán theo một cách khác. Ý tưởng là lấy một số lượng lớn chữ số viết tay, gọi là các mẫu huấn luyện,
+\nndlimg{figures/pdf/p011-x165.png}{158.1pt}
+rồi phát triển một hệ thống có thể học từ những mẫu huấn luyện đó. Nói cách khác, mạng nơ-ron dùng các mẫu để tự động suy ra các quy tắc nhận dạng chữ số viết tay. Hơn nữa, bằng cách tăng số lượng mẫu huấn luyện, mạng có thể học được nhiều hơn về chữ viết tay, và nhờ đó cải thiện độ chính xác. Vì vậy, dù ở trên tôi chỉ đưa ra 100 chữ số huấn luyện, có lẽ chúng ta có thể xây dựng một bộ nhận dạng chữ viết tay tốt hơn bằng cách dùng hàng nghìn, thậm chí hàng triệu hay hàng tỷ mẫu huấn luyện.
+
+Trong chương này, chúng ta sẽ viết một chương trình máy tính cài đặt một mạng nơ-ron học cách nhận dạng chữ số viết tay. Chương trình chỉ dài 74 dòng và không dùng thư viện mạng nơ-ron đặc biệt nào. Nhưng chương trình ngắn này có thể nhận dạng chữ số với độ chính xác trên 96 phần trăm, mà không cần sự can thiệp của con người. Hơn nữa, ở các chương sau, chúng ta sẽ phát triển những ý tưởng có thể nâng độ chính xác lên trên 99 phần trăm. Thực tế, các mạng nơ-ron thương mại tốt nhất hiện nay giỏi đến mức được các ngân hàng dùng để xử lý séc và các bưu điện dùng để nhận dạng địa chỉ.
+
+Chúng ta tập trung vào nhận dạng chữ viết tay vì đó là một bài toán mẫu tuyệt vời để tìm hiểu về mạng nơ-ron nói chung. Là một bài toán mẫu, nó nằm đúng ``điểm ngọt'': nó đủ thách thức -- nhận dạng chữ số viết tay không phải là chuyện nhỏ -- nhưng không khó đến mức đòi hỏi một lời giải cực kỳ phức tạp hay sức mạnh tính toán khổng lồ. Hơn nữa, đó là một cách tuyệt vời để phát triển các kỹ thuật nâng cao hơn, chẳng hạn như học sâu. Vì vậy, xuyên suốt cuốn sách, chúng ta sẽ nhiều lần quay lại bài toán nhận dạng chữ viết tay. Ở phần sau của cuốn sách, chúng ta sẽ thảo luận cách áp dụng những ý tưởng này cho các bài toán khác trong thị giác máy tính, cũng như trong nhận dạng giọng nói, xử lý ngôn ngữ tự nhiên và các lĩnh vực khác.
+
+Tất nhiên, nếu mục đích của chương chỉ là viết một chương trình máy tính nhận dạng chữ số viết tay, thì chương này sẽ ngắn hơn nhiều! Nhưng trên đường đi, chúng ta sẽ phát triển nhiều ý tưởng then chốt về mạng nơ-ron, bao gồm hai loại nơ-ron nhân tạo quan trọng (perceptron và nơ-ron sigmoid), và thuật toán học chuẩn cho mạng nơ-ron, gọi là hạ gradient ngẫu nhiên (stochastic gradient descent). Xuyên suốt, tôi tập trung giải thích \emph{tại sao} mọi thứ được làm theo cách như vậy, và xây dựng trực giác của bạn về mạng nơ-ron. Điều đó đòi hỏi một cuộc thảo luận dài hơn so với việc tôi chỉ trình bày cơ chế cơ bản của những gì đang diễn ra, nhưng nó đáng giá vì sự hiểu biết sâu sắc hơn mà bạn sẽ đạt được. Trong số những thành quả đó, đến cuối chương chúng ta sẽ có thể hiểu học sâu là gì và vì sao nó quan trọng.
+
+\hypertarget{perceptrons}{%
+\section{Perceptron}\label{perceptrons}}
+
+Mạng nơ-ron là gì? Để bắt đầu, tôi sẽ giải thích một loại nơ-ron nhân tạo gọi là \emph{perceptron}. Perceptron được nhà khoa học Frank Rosenblatt \href{http://books.google.ca/books/about/Principles_of_neurodynamics.html?id=7FhRAAAAMAAJ}{phát triển} vào những năm 1950 và 1960, lấy cảm hứng từ \href{http://scholar.google.ca/scholar?cluster=4035975255085082870}{công trình} trước đó của Warren McCulloch và Walter Pitts. Ngày nay, người ta thường dùng các mô hình nơ-ron nhân tạo khác hơn -- trong cuốn sách này, và trong nhiều công trình hiện đại về mạng nơ-ron, mô hình nơ-ron chính được dùng là \emph{nơ-ron sigmoid}. Chúng ta sẽ sớm đến với nơ-ron sigmoid. Nhưng để hiểu tại sao nơ-ron sigmoid được định nghĩa như vậy, rất đáng dành thời gian để trước hết hiểu perceptron.
+
+Vậy perceptron hoạt động như thế nào? Một perceptron nhận vào nhiều đầu vào nhị phân, \(x_1, x_2, \ldots\), và tạo ra một đầu ra nhị phân duy nhất:
+\nndldiagram{figures/diagrams/p012-x187}{173.6pt}
+Trong ví dụ trên, perceptron có ba đầu vào, \(x_1\), \(x_2\), \(x_3\). Nói chung, nó có thể có nhiều hơn hoặc ít hơn. Rosenblatt đề xuất một quy tắc đơn giản để tính đầu ra. Ông đưa vào các \emph{trọng số} (weight), \(w_1\),\(w_2\), \(\ldots\), là các số thực biểu thị tầm quan trọng của từng đầu vào tương ứng đối với đầu ra. Đầu ra của nơ-ron, 0 hoặc 1, được xác định bởi việc tổng có trọng số \(\sum_j w_jx_j\) nhỏ hơn hay lớn hơn một \emph{giá trị ngưỡng} (threshold) nào đó. Giống như các trọng số, ngưỡng là một số thực và là một tham số của nơ-ron. Diễn đạt bằng ngôn ngữ đại số chính xác hơn:
+\begin{equation}
+\textrm{đầu ra} = \begin{cases}
+0 \quad \textrm{nếu}\quad \sum_j w_jx_j \le \textrm{ngưỡng} \\
+1 \quad \textrm{nếu}\quad \sum_j w_jx_j > \textrm{ngưỡng}\tag{1}\label{eq:1}
+\end{cases}
+\end{equation}
+Đó là tất cả những gì về cách một perceptron hoạt động!
+
+Đó là mô hình toán học cơ bản. Bạn có thể hình dung perceptron là một thiết bị đưa ra quyết định bằng cách cân nhắc các bằng chứng. Hãy để tôi đưa ra một ví dụ. Đó không phải là một ví dụ thực tế lắm, nhưng nó dễ hiểu, và chúng ta sẽ sớm đến với những ví dụ thực tế hơn. Giả sử cuối tuần sắp đến, và bạn nghe nói sẽ có một lễ hội phô mai trong thành phố. Bạn thích phô mai và đang cân nhắc có nên đi lễ hội hay không. Bạn có thể đưa ra quyết định bằng cách cân nhắc ba yếu tố:
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\item
+  Thời tiết có đẹp không?
+\item
+  Bạn trai hoặc bạn gái của bạn có muốn đi cùng không?
+\item
+  Lễ hội có ở gần phương tiện giao thông công cộng không? (Bạn không có xe hơi).
+\end{enumerate}
+
+Chúng ta có thể biểu diễn ba yếu tố này bằng các biến nhị phân tương ứng \(x_1\), \(x_2\) và \(x_3\). Chẳng hạn, ta có \(x_1=1\) nếu thời tiết đẹp, và \(x_1=0\) nếu thời tiết xấu. Tương tự, \(x_2=1\) nếu bạn trai hoặc bạn gái của bạn muốn đi, và \(x_2=0\) nếu không. Và cũng tương tự như vậy với \(x_3\) và phương tiện công cộng.
+
+Bây giờ, giả sử bạn cực kỳ mê phô mai, đến mức sẵn sàng đi lễ hội ngay cả khi bạn trai hoặc bạn gái không hứng thú và lễ hội khó đi đến. Nhưng có lẽ bạn thực sự ghét thời tiết xấu, và không đời nào bạn đi lễ hội nếu trời xấu. Bạn có thể dùng perceptron để mô hình hóa kiểu ra quyết định này. Một cách làm là chọn trọng số \(w_1=6\) cho thời tiết, và \(w_2=2\) và \(w_3=2\) cho các điều kiện còn lại. Giá trị \(w_1\) lớn hơn cho thấy thời tiết rất quan trọng đối với bạn, quan trọng hơn nhiều so với việc bạn trai hoặc bạn gái có đi cùng hay không, hay việc có gần phương tiện công cộng hay không. Cuối cùng, giả sử bạn chọn ngưỡng bằng 5 cho perceptron. Với những lựa chọn này, perceptron hiện thực hóa đúng mô hình ra quyết định mong muốn, cho đầu ra 1 mỗi khi thời tiết đẹp và 0 mỗi khi thời tiết xấu. Việc bạn trai hoặc bạn gái có muốn đi hay không, hay phương tiện công cộng có ở gần hay không, đều không ảnh hưởng gì đến đầu ra.
+
+Bằng cách thay đổi các trọng số và ngưỡng, chúng ta có thể có được những mô hình ra quyết định khác nhau. Ví dụ, giả sử thay vào đó ta chọn ngưỡng bằng 3. Khi đó perceptron sẽ quyết định rằng bạn nên đi lễ hội mỗi khi thời tiết đẹp, hoặc khi lễ hội vừa ở gần phương tiện công cộng vừa có bạn trai hoặc bạn gái sẵn lòng đi cùng. Nói cách khác, đó sẽ là một mô hình ra quyết định khác. Hạ thấp ngưỡng có nghĩa là bạn sẵn lòng đi lễ hội hơn.
+
+Rõ ràng, perceptron không phải là một mô hình hoàn chỉnh về cách con người ra quyết định! Nhưng điều mà ví dụ minh họa là cách một perceptron có thể cân nhắc các loại bằng chứng khác nhau để đưa ra quyết định. Và có vẻ hợp lý khi cho rằng một mạng perceptron phức tạp có thể đưa ra những quyết định khá tinh tế:
+\nndldiagram{figures/diagrams/p014-x203}{334.8pt}
+Trong mạng này, cột perceptron đầu tiên -- cái mà chúng ta sẽ gọi là \emph{tầng} (layer) perceptron thứ nhất -- đưa ra ba quyết định rất đơn giản bằng cách cân nhắc các bằng chứng đầu vào. Còn các perceptron ở tầng thứ hai thì sao? Mỗi perceptron đó đưa ra quyết định bằng cách cân nhắc kết quả từ tầng ra quyết định thứ nhất. Bằng cách này, một perceptron ở tầng thứ hai có thể đưa ra quyết định ở mức độ phức tạp và trừu tượng hơn so với các perceptron ở tầng thứ nhất. Và các quyết định còn phức tạp hơn nữa có thể được đưa ra bởi perceptron ở tầng thứ ba. Theo cách này, một mạng perceptron nhiều tầng có thể tham gia vào việc ra quyết định tinh vi.
+
+Nhân tiện, khi định nghĩa perceptron tôi đã nói rằng một perceptron chỉ có một đầu ra duy nhất. Trong mạng trên, các perceptron trông như có nhiều đầu ra. Thực ra, chúng vẫn chỉ có một đầu ra. Nhiều mũi tên đầu ra chỉ là một cách tiện lợi để cho thấy đầu ra của một perceptron đang được dùng làm đầu vào cho nhiều perceptron khác. Cách này đỡ rườm rà hơn so với việc vẽ một đường đầu ra duy nhất rồi tách nhánh.
+
+Hãy đơn giản hóa cách chúng ta mô tả perceptron. Điều kiện \(\sum_j w_jx_j>\)ngưỡng khá cồng kềnh, và chúng ta có thể thực hiện hai thay đổi về ký hiệu để đơn giản hóa nó. Thay đổi thứ nhất là viết \(\sum_j w_jx_j\) dưới dạng tích vô hướng, \(w\cdot x = \sum_j w_jx_j\), trong đó \(w\) và \(x\) là các vectơ có thành phần lần lượt là các trọng số và các đầu vào. Thay đổi thứ hai là chuyển ngưỡng sang vế bên kia của bất đẳng thức, và thay nó bằng cái được gọi là \emph{độ lệch} (bias) của perceptron, b\(\equiv-\)ngưỡng. Dùng độ lệch thay cho ngưỡng, quy tắc của perceptron có thể được viết lại:
+\begin{equation}
+\textrm{đầu ra} = \begin{cases}
+0 \quad \textrm{nếu}\quad w\cdot x + b  \le 0 \\
+1 \quad \textrm{nếu}\quad w\cdot x + b  > 0 \tag{2}\label{eq:2}
+\end{cases}
+\end{equation}
+Bạn có thể coi độ lệch là thước đo mức độ dễ dàng để perceptron cho đầu ra bằng 1. Hay nói theo ngôn ngữ sinh học hơn, độ lệch là thước đo mức độ dễ dàng để perceptron \emph{phát xung} (fire). Với một perceptron có độ lệch rất lớn, nó cực kỳ dễ cho đầu ra bằng 1. Nhưng nếu độ lệch là một số âm rất lớn, thì perceptron khó cho đầu ra bằng 1. Rõ ràng, việc đưa vào độ lệch chỉ là một thay đổi nhỏ trong cách chúng ta mô tả perceptron, nhưng sau này chúng ta sẽ thấy nó dẫn đến những đơn giản hóa thêm về ký hiệu. Vì lý do đó, trong phần còn lại của cuốn sách, chúng ta sẽ không dùng ngưỡng nữa mà luôn dùng độ lệch.
+
+Tôi đã mô tả perceptron như một phương pháp cân nhắc bằng chứng để đưa ra quyết định. Một cách khác để dùng perceptron là tính các hàm logic sơ cấp mà chúng ta thường coi là nền tảng của tính toán, những hàm như AND, OR và NAND. Ví dụ, giả sử chúng ta có một perceptron với hai đầu vào, mỗi đầu vào có trọng số --2, và độ lệch tổng thể bằng 3. Đây là perceptron của chúng ta:
+\nndldiagram{figures/diagrams/p015-x209}{155.0pt}
+Khi đó, ta thấy đầu vào 00 cho đầu ra 1, vì \((-2)\ast0+(-2)\ast0+3=3\) là số dương. Ở đây, tôi đưa vào ký hiệu \(\ast\) để thể hiện rõ các phép nhân. Các phép tính tương tự cho thấy các đầu vào 01 và 10 cho đầu ra 1. Nhưng đầu vào 11 cho đầu ra 0, vì \((-2)\ast1+(-2)\ast1+3=-1\) là số âm. Và như vậy perceptron của chúng ta hiện thực một cổng NAND!
+
+Ví dụ NAND cho thấy chúng ta có thể dùng perceptron để tính các hàm logic đơn giản. Thực tế, chúng ta có thể dùng mạng perceptron để tính \emph{bất kỳ} hàm logic nào. Lý do là cổng NAND có tính phổ quát cho tính toán, tức là ta có thể xây dựng mọi phép tính từ các cổng NAND. Ví dụ, ta có thể dùng các cổng NAND để xây dựng một mạch cộng hai bit, \(x_1\) và \(x_2\). Việc này đòi hỏi tính tổng theo bit, \(x_1\bigoplus x_2\), cùng với một bit nhớ được đặt bằng 1 khi cả \(x_1\) và \(x_2\) đều bằng 1, tức là bit nhớ chính là tích theo bit \(x_1x_2\):
+\nndldiagram{figures/diagrams/p016-x213}{313.1pt}
+Để có một mạng perceptron tương đương, ta thay mọi cổng NAND bằng các perceptron có hai đầu vào, mỗi đầu vào có trọng số --2, và độ lệch tổng thể bằng 3. Đây là mạng thu được. Lưu ý rằng tôi đã dịch chuyển một chút perceptron ứng với cổng NAND ở góc dưới bên phải, chỉ để vẽ các mũi tên trên sơ đồ dễ hơn:
+\nndldiagram{figures/diagrams/p016-x215}{292.0pt}
+Một điểm đáng chú ý của mạng perceptron này là đầu ra của perceptron ngoài cùng bên trái được dùng hai lần làm đầu vào cho perceptron dưới cùng. Khi định nghĩa mô hình perceptron, tôi không nói liệu kiểu ``hai đầu ra cùng đi đến một chỗ'' này có được phép hay không. Thực ra, điều đó không quan trọng lắm. Nếu không muốn cho phép điều này, ta có thể đơn giản gộp hai đường thành một kết nối duy nhất có trọng số --4 thay vì hai kết nối có trọng số --2. (Nếu bạn thấy điều này chưa hiển nhiên, hãy dừng lại và tự chứng minh rằng chúng tương đương.) Với thay đổi đó, mạng trông như sau, với mọi trọng số không ghi nhãn đều bằng --2, mọi độ lệch đều bằng 3, và một trọng số duy nhất bằng --4 như đã đánh dấu:
+\nndldiagram{figures/diagrams/p017-x219}{292.0pt}
+Cho đến giờ, tôi vẫn vẽ các đầu vào như \(x_1\) và \(x_2\) dưới dạng các biến trôi nổi ở bên trái mạng perceptron. Thực ra, theo quy ước người ta vẽ thêm một tầng perceptron -- tầng đầu vào -- để mã hóa các đầu vào:
+\nndldiagram{figures/diagrams/p017-x221}{296.4pt}
+Ký hiệu này cho các perceptron đầu vào, trong đó có đầu ra nhưng không có đầu vào,
+\nndldiagram{figures/diagrams/p017-x223}{65.7pt}
+chỉ là một cách viết tắt. Nó thực sự không có nghĩa là một perceptron không có đầu vào. Để thấy điều này, giả sử ta thực sự có một perceptron không có đầu vào. Khi đó tổng có trọng số \(\sum_jw_jx_j\) sẽ luôn bằng không, và vì vậy perceptron sẽ cho đầu ra 1 nếu \(b>0\), và 0 nếu \(b\le0\). Tức là perceptron sẽ chỉ đơn giản cho ra một giá trị cố định, chứ không phải giá trị mong muốn (\(x_1\) trong ví dụ trên). Tốt hơn hết là hãy coi các perceptron đầu vào không thực sự là perceptron, mà là những đơn vị đặc biệt được định nghĩa đơn giản để cho ra các giá trị mong muốn, \(x_1,x_2,\ldots\) .
+
+Ví dụ mạch cộng cho thấy cách một mạng perceptron có thể được dùng để mô phỏng một mạch chứa nhiều cổng NAND. Và vì cổng NAND có tính phổ quát cho tính toán, suy ra perceptron cũng có tính phổ quát cho tính toán.
+
+Tính phổ quát tính toán của perceptron vừa làm ta yên tâm vừa gây thất vọng. Yên tâm vì nó cho ta biết mạng perceptron có thể mạnh như bất kỳ thiết bị tính toán nào khác. Nhưng cũng thất vọng, vì nó khiến perceptron có vẻ chỉ là một loại cổng NAND mới. Đó khó có thể coi là tin lớn!
+
+Tuy nhiên, tình hình khả quan hơn so với những gì quan điểm này gợi ý. Hóa ra chúng ta có thể thiết kế các thuật toán học có khả năng tự động điều chỉnh các trọng số và độ lệch của một mạng nơ-ron nhân tạo. Việc điều chỉnh này diễn ra để đáp ứng các kích thích bên ngoài, mà không cần lập trình viên can thiệp trực tiếp. Những thuật toán học này cho phép chúng ta dùng nơ-ron nhân tạo theo một cách khác hẳn về bản chất so với các cổng logic truyền thống. Thay vì phải sắp đặt tường minh một mạch gồm các cổng NAND và các cổng khác, mạng nơ-ron của chúng ta có thể đơn giản là học cách giải quyết vấn đề, đôi khi là những vấn đề mà việc thiết kế trực tiếp một mạch truyền thống sẽ cực kỳ khó khăn.
+
+\hypertarget{sigmoid-neurons}{%
+\section{Nơ-ron sigmoid}\label{sigmoid-neurons}}
+
+Các thuật toán học nghe thật tuyệt vời. Nhưng làm sao chúng ta có thể thiết kế những thuật toán như vậy cho một mạng nơ-ron? Giả sử chúng ta có một mạng perceptron mà ta muốn dùng để học cách giải một bài toán nào đó. Ví dụ, đầu vào của mạng có thể là dữ liệu điểm ảnh thô từ một ảnh quét chữ số viết tay. Và ta muốn mạng học được các trọng số và độ lệch sao cho đầu ra của mạng phân loại đúng chữ số đó. Để thấy việc học có thể diễn ra như thế nào, giả sử ta tạo một thay đổi nhỏ ở một trọng số (hoặc độ lệch) nào đó trong mạng. Điều ta mong muốn là thay đổi nhỏ ở trọng số này chỉ gây ra một thay đổi nhỏ tương ứng ở đầu ra của mạng. Như chúng ta sẽ thấy ngay sau đây, tính chất này sẽ giúp việc học trở nên khả thi. Về mặt sơ đồ, đây là điều chúng ta muốn (hiển nhiên mạng này quá đơn giản để nhận dạng chữ viết tay!):
+\nndldiagram{figures/diagrams/p018-x228}{301.9pt}
+Nếu đúng là một thay đổi nhỏ ở một trọng số (hay độ lệch) chỉ gây ra một thay đổi nhỏ ở đầu ra, thì ta có thể dùng thực tế này để điều chỉnh các trọng số và độ lệch nhằm khiến mạng hoạt động giống hơn với cách ta muốn. Ví dụ, giả sử mạng đang phân loại nhầm một ảnh thành ``8'' trong khi đáng lẽ phải là ``9''. Ta có thể tìm cách tạo một thay đổi nhỏ ở các trọng số và độ lệch để mạng tiến gần hơn một chút tới việc phân loại ảnh đó thành ``9''. Rồi ta lặp lại việc này, thay đổi các trọng số và độ lệch hết lần này đến lần khác để tạo ra đầu ra ngày càng tốt hơn. Mạng sẽ đang học.
+
+Vấn đề là điều đó không xảy ra khi mạng của chúng ta chứa các perceptron. Thực tế, một thay đổi nhỏ ở các trọng số hay độ lệch của bất kỳ perceptron đơn lẻ nào trong mạng đôi khi có thể khiến đầu ra của perceptron đó lật ngược hoàn toàn, chẳng hạn từ 0 thành 1. Sự lật ngược đó sau đó có thể khiến hành vi của phần còn lại của mạng thay đổi hoàn toàn theo một cách rất phức tạp. Vì vậy, dù chữ ``9'' của bạn giờ có thể được phân loại đúng, hành vi của mạng trên tất cả các ảnh khác nhiều khả năng đã thay đổi hoàn toàn theo một cách khó kiểm soát. Điều đó khiến ta khó thấy được cách điều chỉnh dần dần các trọng số và độ lệch để mạng tiến gần hơn tới hành vi mong muốn. Có lẽ có một cách khéo léo nào đó để vượt qua vấn đề này. Nhưng không hiển nhiên ngay lập tức là làm thế nào để một mạng perceptron có thể học.
+
+Chúng ta có thể vượt qua vấn đề này bằng cách đưa vào một loại nơ-ron nhân tạo mới gọi là nơ-ron sigmoid. Nơ-ron sigmoid tương tự perceptron, nhưng được sửa đổi sao cho những thay đổi nhỏ ở trọng số và độ lệch chỉ gây ra thay đổi nhỏ ở đầu ra. Đó chính là điều then chốt cho phép một mạng nơ-ron sigmoid có thể học.
+
+Được rồi, hãy để tôi mô tả nơ-ron sigmoid. Chúng ta sẽ vẽ nơ-ron sigmoid giống như cách đã vẽ perceptron:
+\nndldiagram{figures/diagrams/p019-x232}{173.6pt}
+Giống như perceptron, nơ-ron sigmoid có các đầu vào, \(x_1, x_2, \ldots\). Nhưng thay vì chỉ là 0 hoặc 1, các đầu vào này còn có thể nhận bất kỳ giá trị nào giữa 0 và 1. Vì vậy, chẳng hạn, \(0.638\ldots\) là một đầu vào hợp lệ cho nơ-ron sigmoid. Cũng giống perceptron, nơ-ron sigmoid có trọng số cho mỗi đầu vào, \(w_1,w_2,\ldots\), và một độ lệch tổng thể, \(b\). Nhưng đầu ra không phải là 0 hoặc 1. Thay vào đó, nó là \(\sigma(w\cdot x+b)\), trong đó \(\sigma\) được gọi là hàm sigmoid\footnote{Nhân tiện, \(\sigma\) đôi khi được gọi là hàm logistic, và lớp nơ-ron mới này được gọi là nơ-ron logistic. Nên nhớ thuật ngữ này, vì nhiều người làm việc với mạng nơ-ron dùng nó. Tuy nhiên, chúng ta sẽ giữ cách gọi sigmoid.}, và được định nghĩa bởi:
+\begin{equation}
+\sigma(z) \equiv \frac1{1+e^{-z}}.\tag{3}\label{eq:3}
+\end{equation}
+Nói rõ hơn một chút, đầu ra của một nơ-ron sigmoid với các đầu vào \(x_1\),\(x_2\),\(\ldots\), các trọng số \(w_1,w_2,\ldots\), và độ lệch \(b\) là
+\begin{equation}
+\frac1{1+\exp\left(-\sum_jw_jx_j-b\right)}.\tag{4}\label{eq:4}
+\end{equation}
+Thoạt nhìn, nơ-ron sigmoid có vẻ rất khác perceptron. Dạng đại số của hàm sigmoid có thể trông khó hiểu và đáng ngại nếu bạn chưa quen với nó. Thực ra, có nhiều điểm tương đồng giữa perceptron và nơ-ron sigmoid, và dạng đại số của hàm sigmoid hóa ra chỉ là một chi tiết kỹ thuật hơn là một rào cản thực sự đối với việc hiểu.
+
+Để hiểu sự tương đồng với mô hình perceptron, giả sử \(z\equiv w\cdot x+b\) là một số dương lớn. Khi đó \(e^{-z}\approx0\) và do đó \(\sigma(z)\approx 1\). Nói cách khác, khi \(z=w\cdot x+b\) dương và lớn, đầu ra của nơ-ron sigmoid xấp xỉ bằng 1, giống hệt như với một perceptron. Ngược lại, giả sử \(z=w\cdot x+b\) là một số âm rất lớn. Khi đó \(e^{-z}\to\infty\), và \(\sigma(z)\approx0\). Vì vậy khi \(z=w\cdot x+b\) âm rất lớn, hành vi của nơ-ron sigmoid cũng rất gần với perceptron. Chỉ khi \(w\cdot x+b\) có độ lớn vừa phải thì mới có sự sai khác đáng kể so với mô hình perceptron.
+
+Còn dạng đại số của \(\sigma\) thì sao? Làm thế nào để hiểu nó? Thực ra, dạng chính xác của \(\sigma\) không quan trọng lắm -- điều thực sự quan trọng là hình dạng của hàm khi vẽ đồ thị. Đây là hình dạng đó:
+\nndltikz{figures/tikz/ch1-plot01}
+Hình dạng này là một phiên bản được làm trơn của hàm bậc thang:
+\nndltikz{figures/tikz/ch1-plot02}
+Nếu \(\sigma\) thực sự là một hàm bậc thang, thì nơ-ron sigmoid sẽ là một perceptron, vì đầu ra sẽ là 1 hoặc 0 tùy theo \(w\cdot x + b\) dương hay âm\footnote{Thực ra, khi \(w\cdot x+b = 0\) perceptron cho đầu ra 0, trong khi hàm bậc thang cho đầu ra 1. Vì vậy, nói một cách chặt chẽ, ta cần sửa hàm bậc thang tại đúng điểm đó. Nhưng bạn đã hiểu ý rồi.}. Bằng cách dùng hàm \(\sigma\) thực sự, như đã ngụ ý ở trên, ta có được một perceptron được làm trơn. Thực vậy, chính độ trơn của hàm \(\sigma\) mới là điều then chốt, chứ không phải dạng chi tiết của nó. Độ trơn của \(\sigma\) có nghĩa là những thay đổi nhỏ \(\Delta{}w_j\) ở các trọng số và \(\Delta{}b\) ở độ lệch sẽ tạo ra một thay đổi nhỏ \(\Delta\textrm{đầu ra}\) ở đầu ra của nơ-ron. Thực tế, giải tích cho ta biết \(\Delta\textrm{đầu ra}\) được xấp xỉ tốt bởi
+\begin{equation}
+\Delta\textrm{đầu ra}\approx \sum_j\frac{\partial\textrm{đầu ra}}{\partial w_j}\Delta w_j + \frac{\partial\textrm{đầu ra}}{\partial b}\Delta b \tag{5}\label{eq:5}
+\end{equation}
+trong đó tổng lấy trên tất cả các trọng số \(w_j\), còn \(\partial\textrm{đầu ra}/\partial w_j\) và \(\partial\textrm{đầu ra}/\partial b\) lần lượt ký hiệu đạo hàm riêng của đầu ra theo \(w_j\) và theo \(b\). Đừng hoảng sợ nếu bạn chưa thoải mái với đạo hàm riêng! Dù biểu thức trên trông phức tạp với đủ các đạo hàm riêng, thực ra nó đang nói một điều rất đơn giản (và là một tin rất tốt): \(\Delta\textrm{đầu ra}\) là một hàm tuyến tính của các thay đổi \(\Delta w_j\) và \(\Delta b\) ở trọng số và độ lệch. Tính tuyến tính này giúp ta dễ dàng chọn những thay đổi nhỏ ở trọng số và độ lệch để đạt được bất kỳ thay đổi nhỏ mong muốn nào ở đầu ra. Vì vậy, dù nơ-ron sigmoid có phần lớn hành vi định tính giống perceptron, chúng giúp ta dễ dàng hơn nhiều trong việc tìm ra cách thay đổi trọng số và độ lệch sẽ làm thay đổi đầu ra như thế nào.
+
+Nếu điều thực sự quan trọng là hình dạng của \(\sigma\) chứ không phải dạng chính xác của nó, thì tại sao lại dùng dạng cụ thể của \(\sigma\) như trong Phương trình \eqref{eq:3}? Thực ra, ở phần sau của cuốn sách, thỉnh thoảng chúng ta sẽ xét các nơ-ron có đầu ra là \(f(w\cdot x + b)\) với một \emph{hàm kích hoạt} (activation function) \(f(\cdot)\) nào đó khác. Điều chính thay đổi khi ta dùng một hàm kích hoạt khác là giá trị cụ thể của các đạo hàm riêng trong Phương trình \eqref{eq:5}. Hóa ra khi tính các đạo hàm riêng đó sau này, việc dùng \(\sigma\) sẽ giúp đơn giản hóa phần đại số, đơn giản vì hàm mũ có những tính chất rất đẹp khi lấy đạo hàm. Dù sao đi nữa, \(\sigma\) được dùng phổ biến trong các công trình về mạng nơ-ron, và là hàm kích hoạt mà chúng ta sẽ dùng thường xuyên nhất trong cuốn sách này.
+
+Chúng ta nên diễn giải đầu ra của một nơ-ron sigmoid như thế nào? Rõ ràng, một khác biệt lớn giữa perceptron và nơ-ron sigmoid là nơ-ron sigmoid không chỉ cho đầu ra 0 hoặc 1. Đầu ra của chúng có thể là bất kỳ số thực nào giữa 0 và 1, nên các giá trị như 0.173\(\ldots\) và 0.689\(\ldots\) đều là đầu ra hợp lệ. Điều này có thể hữu ích, chẳng hạn khi ta muốn dùng giá trị đầu ra để biểu diễn cường độ trung bình của các điểm ảnh trong một ảnh đưa vào mạng nơ-ron. Nhưng đôi khi nó có thể gây phiền toái. Giả sử ta muốn đầu ra của mạng cho biết hoặc ``ảnh đầu vào là chữ số 9'' hoặc ``ảnh đầu vào không phải chữ số 9''. Rõ ràng sẽ dễ nhất nếu đầu ra là 0 hoặc 1, như ở perceptron. Nhưng trong thực tế, ta có thể đặt ra một quy ước để xử lý việc này, chẳng hạn quyết định diễn giải mọi đầu ra từ 0.5 trở lên là chỉ ``9'', và mọi đầu ra nhỏ hơn 0.5 là chỉ ``không phải 9''. Tôi sẽ luôn nói rõ khi chúng ta dùng một quy ước như vậy, nên điều này sẽ không gây nhầm lẫn.
+\nndlhead{Bài tập}
+\begin{itemize}
+\item
+  \textbf{Nơ-ron sigmoid mô phỏng perceptron, phần I} Giả sử ta lấy tất cả trọng số và độ lệch trong một mạng perceptron và nhân chúng với một hằng số dương \(c > 0\). Chứng minh rằng hành vi của mạng không thay đổi.
+\item
+  \textbf{Nơ-ron sigmoid mô phỏng perceptron, phần II} Giả sử ta có cùng thiết lập như bài trước -- một mạng perceptron. Giả sử thêm rằng đầu vào tổng thể của mạng perceptron đã được chọn. Ta không cần giá trị đầu vào cụ thể, chỉ cần đầu vào đã được cố định. Giả sử các trọng số và độ lệch thỏa mãn \(w\cdot x + b \ne 0\) với đầu vào \(x\) của bất kỳ perceptron nào trong mạng. Bây giờ hãy thay tất cả perceptron trong mạng bằng nơ-ron sigmoid, và nhân các trọng số và độ lệch với một hằng số dương \(c>0\). Chứng minh rằng trong giới hạn \(c\to\infty\), hành vi của mạng nơ-ron sigmoid này giống hệt mạng perceptron. Điều này có thể sai như thế nào khi \(w\cdot x+b=0\) với một trong các perceptron?
+\end{itemize}
+
+\hypertarget{the-architecture-of-neural-networks}{%
+\section{Kiến trúc của mạng nơ-ron}\label{the-architecture-of-neural-networks}}
+
+Trong phần tiếp theo, tôi sẽ giới thiệu một mạng nơ-ron có thể phân loại chữ số viết tay khá tốt. Để chuẩn bị cho điều đó, sẽ hữu ích nếu giải thích một số thuật ngữ cho phép ta gọi tên các phần khác nhau của một mạng. Giả sử ta có mạng sau:
+\nndldiagram{figures/diagrams/p022-x244}{245.5pt}
+Như đã đề cập trước đó, tầng ngoài cùng bên trái của mạng này được gọi là tầng đầu vào, và các nơ-ron trong tầng này được gọi là \emph{nơ-ron đầu vào}. Tầng ngoài cùng bên phải, hay tầng \emph{đầu ra}, chứa các \emph{nơ-ron đầu ra}, hoặc như trong trường hợp này là một nơ-ron đầu ra duy nhất. Tầng ở giữa được gọi là \emph{tầng ẩn}, vì các nơ-ron trong tầng này không phải đầu vào cũng không phải đầu ra. Từ ``ẩn'' có lẽ nghe hơi bí ẩn -- lần đầu nghe thuật ngữ này, tôi đã nghĩ nó hẳn phải có ý nghĩa triết học hay toán học sâu xa nào đó -- nhưng thực ra nó chẳng có nghĩa gì hơn là ``không phải đầu vào hay đầu ra''. Mạng ở trên chỉ có một tầng ẩn, nhưng một số mạng có nhiều tầng ẩn. Ví dụ, mạng bốn tầng sau đây có hai tầng ẩn:
+\nndldiagram{figures/diagrams/p023-x248}{370.1pt}
+Hơi gây nhầm lẫn là, vì lý do lịch sử, những mạng nhiều tầng như vậy đôi khi được gọi là \emph{perceptron nhiều tầng} (multilayer perceptron) hay \emph{MLP}, dù chúng được tạo nên từ các nơ-ron sigmoid chứ không phải perceptron. Tôi sẽ không dùng thuật ngữ MLP trong cuốn sách này vì tôi thấy nó gây nhầm lẫn, nhưng muốn cảnh báo bạn về sự tồn tại của nó.
+
+Việc thiết kế các tầng đầu vào và đầu ra của một mạng thường khá đơn giản. Ví dụ, giả sử ta đang cố xác định xem một ảnh viết tay có thể hiện chữ số ``9'' hay không. Một cách tự nhiên để thiết kế mạng là mã hóa cường độ các điểm ảnh vào các nơ-ron đầu vào. Nếu ảnh là ảnh xám kích thước 64 x 64, thì ta sẽ có \(4,096=64\times64\) nơ-ron đầu vào, với cường độ được chuẩn hóa phù hợp trong khoảng từ 0 đến 1. Tầng đầu ra sẽ chỉ chứa một nơ-ron duy nhất, với giá trị đầu ra nhỏ hơn 0.5 cho biết ``ảnh đầu vào không phải chữ số 9'', và giá trị lớn hơn 0.5 cho biết ``ảnh đầu vào là chữ số 9''.
+
+Dù việc thiết kế các tầng đầu vào và đầu ra của một mạng nơ-ron thường đơn giản, việc thiết kế các tầng ẩn có thể là cả một nghệ thuật. Đặc biệt, không thể tóm tắt quá trình thiết kế các tầng ẩn bằng vài quy tắc kinh nghiệm đơn giản. Thay vào đó, các nhà nghiên cứu mạng nơ-ron đã phát triển nhiều phương pháp thiết kế dựa trên kinh nghiệm (heuristic) cho các tầng ẩn, giúp mọi người có được hành vi mong muốn từ mạng của mình. Ví dụ, những heuristic như vậy có thể giúp xác định cách cân bằng giữa số lượng tầng ẩn và thời gian cần thiết để huấn luyện mạng. Chúng ta sẽ gặp một số heuristic thiết kế như vậy ở phần sau của cuốn sách.
+
+Cho đến giờ, chúng ta đã thảo luận về các mạng nơ-ron trong đó đầu ra của một tầng được dùng làm đầu vào cho tầng kế tiếp. Những mạng như vậy được gọi là mạng nơ-ron \emph{truyền thẳng} (feedforward). Điều này có nghĩa là trong mạng không có vòng lặp -- thông tin luôn được truyền về phía trước, không bao giờ bị truyền ngược lại. Nếu có vòng lặp, ta sẽ gặp những tình huống mà đầu vào của hàm \(\sigma\) lại phụ thuộc vào đầu ra. Điều đó rất khó để hiểu cho thông, vì vậy chúng ta không cho phép những vòng lặp như thế.
+
+Tuy nhiên, có những mô hình mạng nơ-ron nhân tạo khác trong đó các vòng phản hồi là có thể. Những mô hình này được gọi là mạng nơ-ron hồi quy (recurrent neural network). Ý tưởng trong các mô hình này là có những nơ-ron phát xung trong một khoảng thời gian giới hạn, trước khi trở lại trạng thái tĩnh. Việc phát xung đó có thể kích thích các nơ-ron khác, và chúng có thể phát xung một lúc sau, cũng trong một khoảng thời gian giới hạn. Điều đó lại khiến thêm nhiều nơ-ron khác phát xung, và cứ thế theo thời gian ta có một chuỗi thác các nơ-ron phát xung. Vòng lặp không gây ra vấn đề gì trong mô hình như vậy, vì đầu ra của một nơ-ron chỉ ảnh hưởng đến đầu vào của nó vào một thời điểm sau đó, chứ không phải ngay lập tức.
+
+Mạng nơ-ron hồi quy có ảnh hưởng ít hơn so với mạng truyền thẳng, một phần vì các thuật toán học cho mạng hồi quy (ít nhất là cho đến nay) kém mạnh mẽ hơn. Nhưng mạng hồi quy vẫn cực kỳ thú vị. Về tinh thần, chúng gần với cách bộ não chúng ta hoạt động hơn nhiều so với mạng truyền thẳng. Và có thể mạng hồi quy giải được những bài toán quan trọng mà mạng truyền thẳng chỉ giải được một cách hết sức khó khăn. Tuy nhiên, để giới hạn phạm vi, trong cuốn sách này chúng ta sẽ tập trung vào các mạng truyền thẳng vốn được dùng rộng rãi hơn.
+
+\hypertarget{a-simple-network-to-classify-handwritten-digits}{%
+\section{Một mạng đơn giản để phân loại chữ số viết tay}\label{a-simple-network-to-classify-handwritten-digits}}
+
+Sau khi đã định nghĩa mạng nơ-ron, hãy quay lại với bài toán nhận dạng chữ viết tay. Chúng ta có thể chia bài toán nhận dạng chữ số viết tay thành hai bài toán con. Thứ nhất, ta cần một cách tách một ảnh chứa nhiều chữ số thành một chuỗi các ảnh riêng biệt, mỗi ảnh chứa một chữ số duy nhất. Ví dụ, ta muốn tách ảnh
+\nndlimg{figures/pdf/p024-x162.png}{386.3pt}
+thành sáu ảnh riêng biệt,
+\nndlimg{figures/pdf/p024-x254.png}{390.6pt}
+Con người chúng ta giải \emph{bài toán phân đoạn} (segmentation) này một cách dễ dàng, nhưng đó lại là thách thức đối với một chương trình máy tính khi phải tách ảnh cho đúng. Sau khi ảnh đã được phân đoạn, chương trình cần phân loại từng chữ số riêng lẻ. Vì vậy, chẳng hạn, ta muốn chương trình nhận ra rằng chữ số đầu tiên ở trên,
+\nndlimg{figures/pdf/p025-x257.png}{19.2pt}
+là chữ số 5.
+
+Chúng ta sẽ tập trung vào việc viết một chương trình giải bài toán thứ hai, tức là phân loại từng chữ số riêng lẻ. Ta làm vậy vì hóa ra bài toán phân đoạn không quá khó giải, một khi bạn đã có cách tốt để phân loại từng chữ số. Có nhiều cách tiếp cận để giải bài toán phân đoạn. Một cách là thử nhiều cách phân đoạn ảnh khác nhau, dùng bộ phân loại chữ số riêng lẻ để chấm điểm từng phương án phân đoạn thử. Một phương án phân đoạn thử được điểm cao nếu bộ phân loại chữ số tự tin vào kết quả phân loại của nó ở tất cả các đoạn, và điểm thấp nếu bộ phân loại gặp nhiều khó khăn ở một hoặc nhiều đoạn. Ý tưởng là nếu bộ phân loại gặp khó khăn ở đâu đó, thì nhiều khả năng là do cách phân đoạn đã được chọn sai. Ý tưởng này cùng các biến thể khác có thể được dùng để giải bài toán phân đoạn khá tốt. Vì vậy, thay vì bận tâm đến phân đoạn, chúng ta sẽ tập trung phát triển một mạng nơ-ron có thể giải bài toán thú vị và khó hơn, đó là nhận dạng từng chữ số viết tay riêng lẻ.
+
+Để nhận dạng từng chữ số riêng lẻ, chúng ta sẽ dùng một mạng nơ-ron ba tầng:
+\nndldiagram{figures/diagrams/p026-x260}{332.9pt}
+Tầng đầu vào của mạng chứa các nơ-ron mã hóa giá trị của các điểm ảnh đầu vào. Như sẽ thảo luận ở phần tiếp theo, dữ liệu huấn luyện cho mạng sẽ gồm nhiều ảnh quét chữ số viết tay kích thước 28 x 28 điểm ảnh, vì vậy tầng đầu vào chứa \(784=28\times28\) nơ-ron. Để đơn giản, tôi đã lược bỏ hầu hết 784 nơ-ron đầu vào trong sơ đồ trên. Các điểm ảnh đầu vào là ảnh xám, với giá trị 0.0 biểu thị màu trắng, giá trị 1.0 biểu thị màu đen, và các giá trị ở giữa biểu thị các sắc xám đậm dần.
+
+Tầng thứ hai của mạng là một tầng ẩn. Chúng ta ký hiệu số nơ-ron trong tầng ẩn này là \(n\), và sẽ thử nghiệm với các giá trị \(n\) khác nhau. Ví dụ ở trên minh họa một tầng ẩn nhỏ, chỉ chứa \(n=15\) nơ-ron.
+
+Tầng đầu ra của mạng chứa 10 nơ-ron. Nếu nơ-ron thứ nhất phát xung, tức là có đầu ra \(\approx 1\), thì điều đó cho biết mạng cho rằng chữ số là 0. Nếu nơ-ron thứ hai phát xung, điều đó cho biết mạng cho rằng chữ số là 1. Và cứ thế. Chính xác hơn một chút, ta đánh số các nơ-ron đầu ra từ 0 đến 9, và tìm xem nơ-ron nào có giá trị kích hoạt cao nhất. Nếu nơ-ron đó là, chẳng hạn, nơ-ron số 6, thì mạng sẽ đoán chữ số đầu vào là 6. Và tương tự với các nơ-ron đầu ra khác.
+
+Có thể bạn thắc mắc tại sao chúng ta dùng 10 nơ-ron đầu ra. Suy cho cùng, mục tiêu của mạng là cho ta biết chữ số nào (0, 1, 2,\(\ldots\), 9) tương ứng với ảnh đầu vào. Một cách có vẻ tự nhiên để làm điều đó là chỉ dùng 4 nơ-ron đầu ra, coi mỗi nơ-ron nhận một giá trị nhị phân, tùy theo đầu ra của nơ-ron gần 0 hay gần 1 hơn. Bốn nơ-ron là đủ để mã hóa câu trả lời, vì \(2^4=16\) lớn hơn 10 giá trị có thể có của chữ số đầu vào. Vậy tại sao mạng của chúng ta lại dùng 10 nơ-ron? Chẳng phải như vậy là kém hiệu quả sao? Lý do xác đáng cuối cùng là thực nghiệm: ta có thể thử cả hai thiết kế mạng, và hóa ra với bài toán cụ thể này, mạng có 10 nơ-ron đầu ra học nhận dạng chữ số tốt hơn mạng có 4 nơ-ron đầu ra. Nhưng điều đó vẫn khiến ta thắc mắc vì sao dùng 10 nơ-ron đầu ra lại tốt hơn. Liệu có heuristic nào cho ta biết trước rằng nên dùng cách mã hóa 10 đầu ra thay vì cách mã hóa 4 đầu ra?
+
+Để hiểu tại sao chúng ta làm như vậy, sẽ hữu ích nếu suy nghĩ về những gì mạng nơ-ron đang làm từ các nguyên lý cơ bản. Trước hết hãy xét trường hợp dùng 10 nơ-ron đầu ra. Hãy tập trung vào nơ-ron đầu ra thứ nhất, nơ-ron đang cố quyết định xem chữ số có phải là 0 hay không. Nó làm điều này bằng cách cân nhắc các bằng chứng từ tầng nơ-ron ẩn. Vậy các nơ-ron ẩn đó đang làm gì? Hãy cứ giả sử, để lập luận, rằng nơ-ron thứ nhất trong tầng ẩn phát hiện xem có xuất hiện một hình như sau hay không:
+\nndlimg{figures/pdf/p027-x264.png}{308.1pt}
+Nó có thể làm điều này bằng cách gán trọng số lớn cho các điểm ảnh đầu vào trùng với hình đó, và chỉ gán trọng số nhỏ cho các đầu vào khác. Tương tự, hãy giả sử, để lập luận, rằng các nơ-ron thứ hai, thứ ba và thứ tư trong tầng ẩn phát hiện xem các hình sau có xuất hiện hay không:
+\nndlimg{figures/pdf/p028-x268.png}{394.3pt}
+Như bạn có thể đã đoán, bốn hình này gộp lại tạo thành hình chữ số 0 mà ta đã thấy trong dãy chữ số trình bày trước đó:
+\nndlimg{figures/pdf/p028-x269.png}{306.9pt}
+Vì vậy, nếu cả bốn nơ-ron ẩn này đều phát xung, ta có thể kết luận chữ số là 0. Tất nhiên, đó không phải là loại bằng chứng duy nhất ta có thể dùng để kết luận ảnh là chữ số 0 -- ta hoàn toàn có thể có chữ số 0 theo nhiều cách khác (chẳng hạn, qua các phép tịnh tiến của các hình trên, hay những biến dạng nhẹ). Nhưng có vẻ an toàn khi nói rằng ít nhất trong trường hợp này, ta sẽ kết luận đầu vào là chữ số 0.
+
+Giả sử mạng nơ-ron hoạt động theo cách này, ta có thể đưa ra một lời giải thích hợp lý cho việc tại sao mạng có 10 đầu ra thì tốt hơn 4 đầu ra. Nếu có 4 đầu ra, thì nơ-ron đầu ra thứ nhất sẽ phải cố quyết định bit có trọng số cao nhất của chữ số là gì. Và không có cách nào dễ dàng để liên hệ bit có trọng số cao nhất đó với những hình dạng đơn giản như các hình ở trên. Thật khó tưởng tượng có lý do lịch sử chính đáng nào khiến các hình dạng thành phần của chữ số lại liên quan chặt chẽ đến (chẳng hạn) bit có trọng số cao nhất của đầu ra.
+
+Dù đã nói tất cả những điều trên, đây vẫn chỉ là một heuristic. Không có gì bảo đảm rằng mạng nơ-ron ba tầng phải hoạt động theo cách tôi mô tả, với các nơ-ron ẩn phát hiện những hình dạng thành phần đơn giản. Có thể một thuật toán học khéo léo sẽ tìm ra một bộ trọng số cho phép ta chỉ dùng 4 nơ-ron đầu ra. Nhưng với vai trò một heuristic, cách suy nghĩ tôi vừa mô tả hoạt động khá tốt, và có thể giúp bạn tiết kiệm nhiều thời gian khi thiết kế những kiến trúc mạng nơ-ron tốt.
+\nndlhead{Bài tập}
+\begin{itemize}
+\item
+  Có một cách xác định biểu diễn nhị phân của một chữ số bằng cách thêm một tầng vào mạng ba tầng ở trên. Tầng bổ sung này chuyển đầu ra của tầng trước thành biểu diễn nhị phân, như minh họa trong hình dưới đây. Hãy tìm một bộ trọng số và độ lệch cho tầng đầu ra mới. Giả sử ba tầng nơ-ron đầu tiên thỏa mãn điều kiện: đầu ra đúng ở tầng thứ ba (tức là tầng đầu ra cũ) có giá trị kích hoạt ít nhất là 0.99, và các đầu ra sai có giá trị kích hoạt nhỏ hơn 0.01.
+\nndldiagram{figures/diagrams/p029-x273}{337.9pt}
+\end{itemize}
+
+\hypertarget{learning-with-gradient-descent}{%
+\section{Học bằng phương pháp hạ gradient}\label{learning-with-gradient-descent}}
+
+Giờ đây khi đã có thiết kế cho mạng nơ-ron, làm thế nào để nó học nhận dạng chữ số? Điều đầu tiên ta cần là một tập dữ liệu để học -- cái gọi là tập dữ liệu huấn luyện. Chúng ta sẽ dùng \href{http://yann.lecun.com/exdb/mnist/}{tập dữ liệu MNIST}, chứa hàng chục nghìn ảnh quét chữ số viết tay cùng với nhãn phân loại đúng của chúng. Tên MNIST xuất phát từ việc nó là một tập con đã được chỉnh sửa (modified) của hai tập dữ liệu do NIST -- Viện Tiêu chuẩn và Công nghệ Quốc gia Hoa Kỳ -- thu thập. Đây là một vài ảnh từ MNIST:
+\nndlimg{figures/pdf/p030-x254.png}{390.6pt}
+Như bạn thấy, những chữ số này thực ra chính là các chữ số được đưa ra ở đầu chương như một thử thách nhận dạng. Tất nhiên, khi kiểm tra mạng, chúng ta sẽ yêu cầu nó nhận dạng những ảnh không có trong tập huấn luyện!
+
+Dữ liệu MNIST gồm hai phần. Phần thứ nhất chứa 60,000 ảnh dùng làm dữ liệu huấn luyện. Đây là các mẫu chữ viết tay được quét từ 250 người, một nửa là nhân viên Cục Điều tra Dân số Hoa Kỳ, một nửa là học sinh trung học. Các ảnh là ảnh xám, kích thước 28 x 28 điểm ảnh. Phần thứ hai của tập dữ liệu MNIST gồm 10,000 ảnh dùng làm dữ liệu kiểm tra. Đây cũng là các ảnh xám 28 x 28. Chúng ta sẽ dùng dữ liệu kiểm tra để đánh giá mạng nơ-ron đã học nhận dạng chữ số tốt đến đâu. Để đây là một phép kiểm tra hiệu năng tốt, dữ liệu kiểm tra được lấy từ một nhóm 250 người khác với nhóm cung cấp dữ liệu huấn luyện ban đầu (dù vẫn là một nhóm chia đều giữa nhân viên Cục Điều tra Dân số và học sinh trung học). Điều này giúp ta tin tưởng rằng hệ thống có thể nhận dạng chữ số của những người mà nó chưa từng thấy chữ viết trong quá trình huấn luyện.
+
+Chúng ta sẽ dùng ký hiệu \(x\) để chỉ một đầu vào huấn luyện. Sẽ tiện lợi nếu coi mỗi đầu vào huấn luyện \(x\) là một vectơ \(28\times28=784\) chiều. Mỗi thành phần trong vectơ biểu diễn giá trị xám của một điểm ảnh. Ta ký hiệu đầu ra mong muốn tương ứng là \(y=y(x)\), trong đó \(y\) là một vectơ 10 chiều. Ví dụ, nếu một ảnh huấn luyện cụ thể \(x\) thể hiện chữ số 6, thì \(y(x)=(0,0,0,0,0,0,1,0,0,0)^T\) là đầu ra mong muốn của mạng. Lưu ý rằng \(T\) ở đây là phép chuyển vị, biến một vectơ hàng thành một vectơ thông thường (vectơ cột).
+
+Điều ta muốn là một thuật toán cho phép tìm các trọng số và độ lệch sao cho đầu ra của mạng xấp xỉ \(y(x)\) với mọi đầu vào huấn luyện \(x\). Để định lượng mức độ đạt được mục tiêu này, ta định nghĩa một hàm chi phí (cost function)\footnote{Đôi khi còn được gọi là hàm mất mát (loss) hay hàm mục tiêu (objective). Chúng tôi dùng thuật ngữ hàm chi phí xuyên suốt cuốn sách, nhưng bạn nên lưu ý các thuật ngữ khác, vì chúng thường được dùng trong các bài báo nghiên cứu và các thảo luận khác về mạng nơ-ron.}:
+\begin{equation}
+C(w,b) \equiv\frac1{2n}\sum_x\|y(x)-a\|^2
+\tag{6}\label{eq:6}
+\end{equation}
+Ở đây, \(w\) ký hiệu tập hợp tất cả trọng số trong mạng, \(b\) là tất cả độ lệch, \(n\) là tổng số đầu vào huấn luyện, \(a\) là vectơ đầu ra của mạng khi đầu vào là \(x\), và tổng được lấy trên tất cả các đầu vào huấn luyện \(x\). Tất nhiên, đầu ra \(a\) phụ thuộc vào \(x\), \(w\) và \(b\), nhưng để ký hiệu đơn giản, tôi không thể hiện tường minh sự phụ thuộc này. Ký hiệu \(\|v\|\) chỉ đơn giản là hàm độ dài thông thường của vectơ \(v\). Ta sẽ gọi \(C\) là hàm chi phí \emph{bậc hai}; đôi khi nó còn được gọi là \emph{sai số bình phương trung bình} (mean squared error) hay ngắn gọn là MSE. Xem xét dạng của hàm chi phí bậc hai, ta thấy \(C(w,b)\) không âm, vì mọi số hạng trong tổng đều không âm. Hơn nữa, chi phí \(C(w,b)\) trở nên nhỏ, tức là \(C(w,b)\approx0\), đúng khi \(y(x)\) xấp xỉ bằng đầu ra \(a\) với mọi đầu vào huấn luyện \(x\). Vì vậy thuật toán huấn luyện đã làm tốt nếu nó tìm được các trọng số và độ lệch sao cho \(C(w,b)\approx0\). Ngược lại, nó làm chưa tốt khi \(C(w,b)\) lớn -- điều đó có nghĩa là \(y(x)\) không gần với đầu ra a đối với một số lượng lớn đầu vào. Vì vậy mục tiêu của thuật toán huấn luyện sẽ là cực tiểu hóa chi phí \(C(w,b)\) như một hàm của các trọng số và độ lệch. Nói cách khác, ta muốn tìm một bộ trọng số và độ lệch làm cho chi phí nhỏ nhất có thể. Chúng ta sẽ làm điều đó bằng một thuật toán gọi là \emph{hạ gradient} (gradient descent).
+
+Tại sao lại đưa vào chi phí bậc hai? Suy cho cùng, chẳng phải điều ta quan tâm chủ yếu là số ảnh được mạng phân loại đúng sao? Tại sao không cố gắng cực đại hóa trực tiếp con số đó, thay vì cực tiểu hóa một đại lượng thay thế như chi phí bậc hai? Vấn đề là số ảnh được phân loại đúng không phải là một hàm trơn của các trọng số và độ lệch trong mạng. Phần lớn thời gian, những thay đổi nhỏ ở trọng số và độ lệch sẽ hoàn toàn không làm thay đổi số ảnh huấn luyện được phân loại đúng. Điều đó khiến ta khó tìm ra cách thay đổi trọng số và độ lệch để cải thiện hiệu năng. Nếu thay vào đó ta dùng một hàm chi phí trơn như chi phí bậc hai, thì hóa ra rất dễ tìm ra cách tạo những thay đổi nhỏ ở trọng số và độ lệch để cải thiện chi phí. Đó là lý do chúng ta trước hết tập trung vào cực tiểu hóa chi phí bậc hai, và chỉ sau đó mới xem xét độ chính xác phân loại.
+
+Ngay cả khi đã đồng ý rằng ta muốn dùng một hàm chi phí trơn, có thể bạn vẫn thắc mắc tại sao lại chọn hàm bậc hai như trong Phương trình \eqref{eq:6}. Đó chẳng phải là một lựa chọn khá tùy tiện sao? Có lẽ nếu chọn một hàm chi phí khác, ta sẽ có một bộ trọng số và độ lệch cực tiểu hóa hoàn toàn khác? Đây là một mối lo chính đáng, và sau này chúng ta sẽ xem xét lại hàm chi phí và thực hiện một số sửa đổi. Tuy nhiên, hàm chi phí bậc hai trong Phương trình \eqref{eq:6} hoạt động hoàn toàn tốt cho việc hiểu những điều cơ bản về việc học trong mạng nơ-ron, vì vậy hiện tại chúng ta sẽ dùng nó.
+
+Tóm lại, mục tiêu của chúng ta khi huấn luyện một mạng nơ-ron là tìm các trọng số và độ lệch cực tiểu hóa hàm chi phí bậc hai \(C(w,b)\). Đây là một bài toán được đặt đúng, nhưng với cách phát biểu hiện tại, nó có nhiều cấu trúc gây phân tâm -- việc diễn giải \(w\) và \(b\) là trọng số và độ lệch, hàm \(\sigma\) ẩn nấp ở phía sau, việc lựa chọn kiến trúc mạng, MNIST, v.v. Hóa ra chúng ta có thể hiểu được rất nhiều điều bằng cách bỏ qua hầu hết cấu trúc đó và chỉ tập trung vào khía cạnh cực tiểu hóa. Vì vậy, tạm thời chúng ta sẽ quên đi dạng cụ thể của hàm chi phí, mối liên hệ với mạng nơ-ron, v.v. Thay vào đó, ta sẽ hình dung rằng mình chỉ đơn giản được cho một hàm nhiều biến và muốn cực tiểu hóa hàm đó. Chúng ta sẽ phát triển một kỹ thuật gọi là hạ gradient, có thể dùng để giải những bài toán cực tiểu hóa như vậy. Sau đó chúng ta sẽ quay lại hàm cụ thể mà ta muốn cực tiểu hóa đối với mạng nơ-ron.
+
+Được rồi, giả sử chúng ta đang cố cực tiểu hóa một hàm \(C(v)\) nào đó. Đây có thể là bất kỳ hàm giá trị thực nào của nhiều biến, \(v=v_1,v_2,\ldots\). Lưu ý rằng tôi đã thay ký hiệu \(w\) và \(b\) bằng \(v\) để nhấn mạnh rằng đây có thể là bất kỳ hàm nào -- chúng ta không còn suy nghĩ riêng trong bối cảnh mạng nơ-ron nữa. Để cực tiểu hóa \(C(v)\), sẽ hữu ích nếu hình dung \(C\) là một hàm chỉ của hai biến, mà ta sẽ gọi là \(v_1\) và \(v_2\):
+\nndlimg{figures/pdf/p033-x287.png}{503.4pt}
+Điều ta muốn là tìm nơi \(C\) đạt cực tiểu toàn cục. Tất nhiên, với hàm được vẽ ở trên, ta có thể nhìn bằng mắt vào đồ thị và tìm ra điểm cực tiểu. Theo nghĩa đó, có lẽ tôi đã đưa ra một hàm hơi quá đơn giản! Một hàm tổng quát \(C\) có thể là một hàm phức tạp của nhiều biến, và thường thì không thể chỉ nhìn đồ thị mà tìm ra cực tiểu.
+
+Một cách giải quyết bài toán là dùng giải tích để thử tìm cực tiểu bằng phương pháp giải tích. Ta có thể tính các đạo hàm rồi dùng chúng để tìm những điểm mà \(C\) đạt cực trị. Nếu may mắn, cách đó có thể hiệu quả khi \(C\) là hàm của chỉ một hoặc vài biến. Nhưng nó sẽ trở thành ác mộng khi ta có nhiều biến hơn nữa. Và với mạng nơ-ron, ta thường cần nhiều biến hơn rất nhiều -- những mạng nơ-ron lớn nhất có hàm chi phí phụ thuộc vào hàng tỷ trọng số và độ lệch theo một cách cực kỳ phức tạp. Dùng giải tích để cực tiểu hóa một hàm như thế đơn giản là không khả thi!
+
+(Sau khi khẳng định rằng ta sẽ hiểu sâu hơn bằng cách hình dung \(C\) là hàm của chỉ hai biến, tôi đã hai lần quay ngoắt lại trong hai đoạn văn và nói ``này, nhưng nếu nó là hàm của nhiều hơn hai biến thì sao?''. Xin lỗi về điều đó. Hãy tin tôi khi tôi nói rằng việc hình dung \(C\) là hàm hai biến thực sự có ích. Chỉ là đôi khi bức tranh đó không còn đúng, và hai đoạn văn vừa rồi bàn về những trường hợp như vậy. Tư duy tốt về toán học thường đòi hỏi phải tung hứng nhiều bức tranh trực giác khác nhau, học cách nhận biết khi nào nên dùng bức tranh nào, và khi nào không.)
+
+\protect\hypertarget{gradient_descent}{}{} Được rồi, vậy là giải tích không dùng được. May mắn thay, có một phép loại suy đẹp đẽ gợi ý một thuật toán hoạt động khá tốt. Hãy bắt đầu bằng cách coi hàm của chúng ta như một kiểu thung lũng. Nếu bạn nheo mắt nhìn đồ thị ở trên một chút, điều này sẽ không quá khó. Và hãy hình dung một quả bóng lăn xuống sườn thung lũng. Kinh nghiệm hằng ngày cho ta biết rằng cuối cùng quả bóng sẽ lăn xuống đáy thung lũng. Có lẽ ta có thể dùng ý tưởng này như một cách để tìm cực tiểu của hàm? Ta sẽ chọn ngẫu nhiên một điểm xuất phát cho một quả bóng (tưởng tượng), rồi mô phỏng chuyển động của quả bóng khi nó lăn xuống đáy thung lũng. Ta có thể thực hiện việc mô phỏng này đơn giản bằng cách tính các đạo hàm (và có lẽ cả một số đạo hàm bậc hai) của \(C\) -- những đạo hàm này sẽ cho ta biết mọi điều cần biết về ``hình dạng'' cục bộ của thung lũng, và do đó quả bóng sẽ lăn như thế nào.
+
+Dựa trên những gì tôi vừa viết, có thể bạn nghĩ rằng chúng ta sẽ cố viết ra các phương trình chuyển động Newton cho quả bóng, xét đến tác động của ma sát, trọng lực, v.v. Thực ra, chúng ta sẽ không coi phép loại suy quả bóng lăn nghiêm túc đến mức đó -- chúng ta đang thiết kế một thuật toán để cực tiểu hóa \(C\), chứ không phải phát triển một mô phỏng chính xác các định luật vật lý! Góc nhìn của quả bóng nhằm kích thích trí tưởng tượng, chứ không phải để trói buộc suy nghĩ của chúng ta. Vì vậy, thay vì sa vào mọi chi tiết rắc rối của vật lý, hãy đơn giản tự hỏi: nếu ta được làm Thượng đế trong một ngày và có thể tự đặt ra các định luật vật lý, ra lệnh cho quả bóng phải lăn như thế nào, thì ta có thể chọn (các) định luật chuyển động nào để quả bóng luôn lăn xuống đáy thung lũng?
+
+Để làm câu hỏi này chính xác hơn, hãy nghĩ xem điều gì xảy ra khi ta dịch chuyển quả bóng một lượng nhỏ \(\Delta v_1\) theo hướng \(v_1\), và một lượng nhỏ \(\Delta v_2\) theo hướng \(v_2\). Giải tích cho ta biết \(C\) thay đổi như sau:
+\begin{equation}
+\Delta C \approx \frac{\partial C}{\partial v_1} \Delta v_1 + \frac{\partial C}{\partial v_2} \Delta v_2.
+\tag{7}\label{eq:7}
+\end{equation}
+Chúng ta sẽ tìm một cách chọn \(\Delta v_1\) và \(\Delta v_2\) sao cho \(\Delta C\) âm; tức là ta sẽ chọn chúng sao cho quả bóng lăn xuống thung lũng. Để tìm ra cách chọn như vậy, sẽ hữu ích nếu định nghĩa \(\Delta v\) là vectơ các thay đổi của \(v\), \(\Delta v \equiv (\Delta v_1, \Delta v_2)^T\), trong đó \(T\) lại là phép chuyển vị, biến vectơ hàng thành vectơ cột. Ta cũng định nghĩa \emph{gradient} của \(C\) là vectơ các đạo hàm riêng, \(\left(\frac{\partial C}{\partial v_1}, \frac{\partial C}{\partial v_2}\right)^T\). Ta ký hiệu vectơ gradient là \(\nabla C\), tức là:
+\begin{equation}
+\nabla C \equiv \left( \frac{\partial C}{\partial v_1}, \frac{\partial C}{\partial v_2} \right)^T.
+\tag{8}\label{eq:8}
+\end{equation}
+Lát nữa chúng ta sẽ viết lại thay đổi \(\Delta C\) theo \(\Delta{}v\) và gradient \(\nabla C\). Tuy nhiên, trước khi đến đó, tôi muốn làm rõ một điều đôi khi khiến người ta vướng mắc về gradient. Khi gặp ký hiệu \(\nabla C\) lần đầu, người ta đôi khi thắc mắc nên hiểu ký hiệu \(\nabla\) như thế nào. Chính xác thì \(\nabla C\) có nghĩa là gì? Thực ra, hoàn toàn ổn khi coi \(\nabla C\) là một đối tượng toán học duy nhất -- vectơ được định nghĩa ở trên -- chỉ tình cờ được viết bằng hai ký hiệu. Theo quan điểm này, \(\nabla C\) chỉ là một kiểu ``phất cờ ký hiệu'', báo cho bạn biết ``này, \(\nabla C\) là một vectơ gradient''. Có những quan điểm nâng cao hơn trong đó \(\nabla C\) có thể được xem như một thực thể toán học độc lập (chẳng hạn như một toán tử vi phân), nhưng chúng ta sẽ không cần đến những quan điểm như vậy.
+
+Với các định nghĩa này, biểu thức (7) cho \(\Delta C\) có thể được viết lại thành
+\begin{equation}
+\Delta C \approx \nabla C \cdot \Delta v
+\tag{9}\label{eq:9}
+\end{equation}
+Phương trình này giúp giải thích tại sao \(\nabla C\) được gọi là vectơ gradient: \(\nabla C\) liên hệ các thay đổi của \(v\) với các thay đổi của \(C\), đúng như ta mong đợi ở một thứ được gọi là gradient. Nhưng điều thực sự thú vị về phương trình này là nó cho ta thấy cách chọn \(\Delta v\) sao cho \(\Delta C\) âm. Cụ thể, giả sử ta chọn
+\begin{equation}
+\Delta v = -\eta \nabla C,
+\tag{10}\label{eq:10}
+\end{equation}
+trong đó \(\eta\) là một tham số dương nhỏ (gọi là \emph{tốc độ học}, learning rate). Khi đó Phương trình \eqref{eq:9} cho ta biết \(\Delta C \approx -\eta \nabla C \cdot \nabla C = -\eta \|\nabla C\|^2\). Vì \(\| \nabla C\|^2 \geq 0\), điều này bảo đảm \(\Delta C \leq 0\), tức là \(C\) sẽ luôn giảm, không bao giờ tăng, nếu ta thay đổi \(v\) theo công thức (10). (Tất nhiên là trong giới hạn của phép xấp xỉ ở Phương trình \eqref{eq:9}). Đây chính xác là tính chất ta mong muốn! Và vì vậy, ta sẽ lấy Phương trình \eqref{eq:10} để định nghĩa ``định luật chuyển động'' cho quả bóng trong thuật toán hạ gradient. Tức là, ta sẽ dùng Phương trình \eqref{eq:10} để tính một giá trị cho \(\Delta v\), rồi dịch chuyển vị trí \(v\) của quả bóng đi một lượng đúng bằng đó:
+\begin{equation}
+v \to v' = v -\eta \nabla C. \tag{11}\label{eq:11}
+\end{equation}
+Sau đó ta sẽ dùng lại quy tắc cập nhật này để thực hiện một bước dịch chuyển khác. Nếu cứ tiếp tục làm như vậy, lặp đi lặp lại, ta sẽ tiếp tục làm giảm \(C\) cho đến khi -- hy vọng là -- ta đạt đến cực tiểu toàn cục.
+
+Tóm lại, cách thuật toán hạ gradient hoạt động là liên tục tính gradient \(\nabla C\), rồi di chuyển theo hướng ngược lại, ``rơi xuống'' sườn thung lũng. Ta có thể hình dung nó như sau:
+\nndlimg{figures/pdf/p036-x294.png}{503.4pt}
+Lưu ý rằng với quy tắc này, hạ gradient không tái tạo chuyển động vật lý thực. Trong đời thực, quả bóng có động lượng, và động lượng đó có thể cho phép nó lăn ngang qua sườn dốc, hay thậm chí (trong chốc lát) lăn lên dốc. Chỉ sau khi tác động của ma sát phát huy, quả bóng mới chắc chắn lăn xuống thung lũng. Ngược lại, quy tắc chọn \(\Delta v\) của chúng ta chỉ nói ``đi xuống, ngay bây giờ''. Đó vẫn là một quy tắc khá tốt để tìm cực tiểu!
+
+Để hạ gradient hoạt động đúng, ta cần chọn tốc độ học \(\eta\) đủ nhỏ để Phương trình \eqref{eq:9} là một phép xấp xỉ tốt. Nếu không, ta có thể sẽ gặp \(\Delta C > 0\), điều hiển nhiên là không tốt! Đồng thời, ta cũng không muốn \(\eta\) quá nhỏ, vì điều đó sẽ khiến các thay đổi \(\Delta v\) rất bé, và do đó thuật toán hạ gradient sẽ chạy rất chậm. Trong các cài đặt thực tế, \(\eta\) thường được điều chỉnh sao cho Phương trình \eqref{eq:9} vẫn là một phép xấp xỉ tốt, nhưng thuật toán không quá chậm. Sau này chúng ta sẽ thấy điều đó được thực hiện như thế nào.
+
+Tôi đã giải thích hạ gradient khi \(C\) là hàm của chỉ hai biến. Nhưng thực ra, mọi thứ vẫn hoạt động tốt y như vậy ngay cả khi \(C\) là hàm của nhiều biến hơn. Cụ thể, giả sử \(C\) là hàm của \(m\) biến, \(v_1, \ldots,v_m\). Khi đó thay đổi \(\Delta C\) của \(C\) gây ra bởi một thay đổi nhỏ \(\Delta v = (\Delta v_1, \ldots, \Delta v_m)^T\) là
+\begin{equation}
+\Delta C \approx \nabla C \cdot \Delta v,
+\tag{12}\label{eq:12}
+\end{equation}
+trong đó gradient \(\nabla C\) là vectơ
+\begin{equation}
+\nabla C \equiv \left(\frac{\partial C}{\partial v_1}, \ldots, \frac{\partial C}{\partial v_m}\right)^T.
+\tag{13}\label{eq:13}
+\end{equation}
+Cũng như trường hợp hai biến, ta có thể chọn
+\begin{equation}
+\Delta v = -\eta \nabla C, \tag{14}\label{eq:14}
+\end{equation}
+và ta được bảo đảm rằng biểu thức (xấp xỉ) (12) cho \(\Delta C\) sẽ âm. Điều này cho ta một cách đi theo gradient đến điểm cực tiểu, ngay cả khi \(C\) là hàm của nhiều biến, bằng cách liên tục áp dụng quy tắc cập nhật
+\begin{equation}
+v \rightarrow v' = v-\eta \nabla C.
+\tag{15}\label{eq:15}
+\end{equation}
+Bạn có thể coi quy tắc cập nhật này là \emph{định nghĩa} của thuật toán hạ gradient. Nó cho ta một cách liên tục thay đổi vị trí \(v\) để tìm cực tiểu của hàm \(C\). Quy tắc này không phải lúc nào cũng hiệu quả -- có vài điều có thể trục trặc và ngăn hạ gradient tìm được cực tiểu toàn cục của \(C\), một vấn đề chúng ta sẽ quay lại khám phá trong các chương sau. Nhưng trong thực tế, hạ gradient thường hoạt động cực kỳ tốt, và với mạng nơ-ron, ta sẽ thấy đó là một cách mạnh mẽ để cực tiểu hóa hàm chi phí, và nhờ đó giúp mạng học.
+
+Thực vậy, thậm chí có một nghĩa mà theo đó hạ gradient là chiến lược tối ưu để tìm kiếm cực tiểu. Giả sử ta đang cố thực hiện một bước dịch chuyển \(\Delta v\) về vị trí sao cho \(C\) giảm nhiều nhất có thể. Điều này tương đương với việc cực tiểu hóa \(\Delta C \approx \nabla C \cdot \Delta v\). Ta sẽ ràng buộc độ lớn của bước dịch chuyển sao cho \(\|\Delta v\| = \epsilon\) với một \(\epsilon > 0\) nhỏ cố định nào đó. Nói cách khác, ta muốn một bước dịch chuyển là một bước nhỏ có độ dài cố định, và ta đang cố tìm hướng di chuyển làm \(C\) giảm nhiều nhất có thể. Có thể chứng minh rằng lựa chọn \(\Delta v\) cực tiểu hóa \(\nabla C \cdot \Delta v\) là \(\Delta v = - \eta \nabla C\), trong đó \(\eta = \epsilon / \|\nabla C\|\) được xác định bởi ràng buộc độ lớn \(\|\Delta v\| = \epsilon\). Vì vậy hạ gradient có thể được xem như một cách thực hiện các bước nhỏ theo hướng làm \(C\) giảm nhanh nhất ngay lập tức.
+\nndlhead{Bài tập}
+\begin{itemize}
+\item
+  Chứng minh khẳng định ở đoạn cuối. Gợi ý: Nếu bạn chưa quen với \href{http://en.wikipedia.org/wiki/Cauchy\%E2\%80\%93Schwarz_inequality}{bất đẳng thức Cauchy-Schwarz}, có thể sẽ hữu ích nếu bạn làm quen với nó.
+\item
+  Tôi đã giải thích hạ gradient khi \(C\) là hàm của hai biến, và khi nó là hàm của nhiều hơn hai biến. Điều gì xảy ra khi \(C\) là hàm của chỉ một biến? Bạn có thể đưa ra một cách diễn giải hình học về những gì hạ gradient đang làm trong trường hợp một chiều không?
+\end{itemize}
+
+Người ta đã nghiên cứu nhiều biến thể của hạ gradient, bao gồm những biến thể mô phỏng sát hơn một quả bóng vật lý thực. Những biến thể mô phỏng quả bóng này có một số ưu điểm, nhưng cũng có một nhược điểm lớn: hóa ra cần phải tính các đạo hàm riêng bậc hai của \(C\), và việc này có thể khá tốn kém. Để thấy tại sao nó tốn kém, giả sử ta muốn tính tất cả các đạo hàm riêng bậc hai \(\partial^2 C/ \partial v_j \partial v_k\). Nếu có một triệu biến \(v_j\) như vậy, ta sẽ cần tính khoảng một nghìn tỷ (tức là một triệu bình phương) đạo hàm riêng bậc hai\footnote{Thực ra là khoảng nửa nghìn tỷ, vì \(\partial^2 C/ \partial v_j \partial v_k = \partial^2 C/ \partial v_k \partial v_j\). Dù sao bạn cũng đã hiểu ý.}! Việc đó sẽ rất tốn kém về mặt tính toán. Dù vậy, có những thủ thuật để tránh loại vấn đề này, và việc tìm các phương pháp thay thế cho hạ gradient là một lĩnh vực nghiên cứu sôi động. Nhưng trong cuốn sách này, chúng ta sẽ dùng hạ gradient (và các biến thể) làm phương pháp chính để học trong mạng nơ-ron.
+
+Làm thế nào để áp dụng hạ gradient cho việc học trong mạng nơ-ron? Ý tưởng là dùng hạ gradient để tìm các trọng số \(w_k\) và độ lệch \(b_l\) cực tiểu hóa chi phí trong Phương trình \eqref{eq:6}. Để thấy cách làm, hãy phát biểu lại quy tắc cập nhật của hạ gradient, với các trọng số và độ lệch thay thế cho các biến \(v_j\). Nói cách khác, ``vị trí'' của chúng ta giờ có các thành phần \(w_k\) và \(b_l\), và vectơ gradient \(\nabla C\) có các thành phần tương ứng \(\partial C/\partial w_k\) và \(\partial C / \partial b_l\). Viết quy tắc cập nhật của hạ gradient theo các thành phần, ta có
+\begin{equation}
+w_k  \to w_k' = w_k-\eta \frac{\partial C}{\partial w_k} \tag{16}\label{eq:16}
+\end{equation}\begin{equation}
+b_l  \to b_l' = b_l-\eta \frac{\partial C}{\partial b_l}.\tag{17}\label{eq:17}
+\end{equation}
+Bằng cách liên tục áp dụng quy tắc cập nhật này, ta có thể ``lăn xuống dốc'', và hy vọng tìm được cực tiểu của hàm chi phí. Nói cách khác, đây là một quy tắc có thể dùng để học trong mạng nơ-ron.
+
+Có một số thách thức khi áp dụng quy tắc hạ gradient. Chúng ta sẽ xem xét sâu những thách thức đó trong các chương sau. Nhưng hiện tại tôi chỉ muốn đề cập một vấn đề. Để hiểu vấn đề là gì, hãy nhìn lại chi phí bậc hai trong Phương trình \eqref{eq:6}. Lưu ý rằng hàm chi phí này có dạng \(C = \frac{1}{n} \sum_x C_x\), tức là trung bình của các chi phí \(C_x \equiv \frac{\|y(x)-a\|^2}{2}\) cho từng mẫu huấn luyện riêng lẻ. Trong thực tế, để tính gradient \(\nabla C\), ta cần tính riêng các gradient \(\nabla C_x\) cho từng đầu vào huấn luyện \(x\), rồi lấy trung bình chúng, \(\nabla C = \frac{1}{n}\sum_x \nabla C_x\). Không may là khi số đầu vào huấn luyện rất lớn, việc này có thể mất nhiều thời gian, và do đó việc học diễn ra chậm.
+
+Một ý tưởng gọi là \emph{hạ gradient ngẫu nhiên} (stochastic gradient descent) có thể được dùng để tăng tốc việc học. Ý tưởng là ước lượng gradient \(\nabla C\) bằng cách tính \(\nabla C_x\) cho một mẫu nhỏ các đầu vào huấn luyện được chọn ngẫu nhiên. Hóa ra bằng cách lấy trung bình trên mẫu nhỏ này, ta có thể nhanh chóng có được một ước lượng tốt của gradient thực \(\nabla C\), và điều này giúp tăng tốc hạ gradient, và do đó tăng tốc việc học.
+
+Để làm những ý tưởng này chính xác hơn, hạ gradient ngẫu nhiên hoạt động bằng cách chọn ngẫu nhiên một số lượng nhỏ \(m\) đầu vào huấn luyện. Ta sẽ gán nhãn cho các đầu vào huấn luyện ngẫu nhiên đó là \(X_1,X_2,\ldots,X_m\), và gọi chúng là một mini-batch. Với điều kiện kích thước mẫu \(m\) đủ lớn, ta kỳ vọng giá trị trung bình của các \(\nabla C_{X_j}\) sẽ xấp xỉ bằng trung bình trên tất cả các \(\nabla C_x\), tức là,
+\begin{equation}
+\frac{\sum_{j=1}^m \nabla C_{X_{j}}}{m} \approx \frac{\sum_x \nabla C_x}{n} = \nabla C,
+\tag{18}\label{eq:18}
+\end{equation}
+trong đó tổng thứ hai được lấy trên toàn bộ tập dữ liệu huấn luyện. Đổi vế, ta được
+\begin{equation}
+\nabla C \approx \frac{1}{m} \sum_{j=1}^m \nabla C_{X_{j}},
+\tag{19}\label{eq:19}
+\end{equation}
+xác nhận rằng ta có thể ước lượng gradient tổng thể bằng cách chỉ tính gradient cho mini-batch được chọn ngẫu nhiên.
+
+Để liên hệ tường minh điều này với việc học trong mạng nơ-ron, giả sử \(w_k\) và \(b_l\) ký hiệu các trọng số và độ lệch trong mạng nơ-ron của chúng ta. Khi đó hạ gradient ngẫu nhiên hoạt động bằng cách chọn ra một mini-batch đầu vào huấn luyện ngẫu nhiên và huấn luyện với chúng,
+\begin{equation}
+w_k  \rightarrow w_k' = w_k-\frac{\eta}{m} \sum_j \frac{\partial C_{X_j}}{\partial w_k}\tag{20}\label{eq:20}
+\end{equation}\begin{equation}
+b_l  \rightarrow b_l' = b_l-\frac{\eta}{m} \sum_j \frac{\partial C_{X_j}}{\partial b_l}\tag{21}\label{eq:21},
+\end{equation}
+trong đó các tổng được lấy trên tất cả các mẫu huấn luyện \(X_j\) trong mini-batch hiện tại. Sau đó ta chọn ra một mini-batch ngẫu nhiên khác và huấn luyện với chúng. Và cứ thế, cho đến khi đã dùng hết các đầu vào huấn luyện, khi đó ta nói đã hoàn thành một \emph{epoch} huấn luyện. Tại thời điểm đó, ta bắt đầu lại với một epoch huấn luyện mới.
+
+Nhân tiện, cũng nên lưu ý rằng có nhiều quy ước khác nhau về việc chia tỷ lệ hàm chi phí và các cập nhật mini-batch cho trọng số và độ lệch. Trong Phương trình \eqref{eq:6}, ta đã chia tỷ lệ hàm chi phí tổng thể theo hệ số \(\frac1n\). Đôi khi người ta bỏ đi \(\frac1n\), lấy tổng chi phí của từng mẫu huấn luyện thay vì lấy trung bình. Điều này đặc biệt hữu ích khi không biết trước tổng số mẫu huấn luyện. Chẳng hạn, điều này có thể xảy ra nếu dữ liệu huấn luyện mới liên tục được tạo ra theo thời gian thực. Và tương tự, các quy tắc cập nhật mini-batch (20) và (21) đôi khi bỏ đi số hạng \(\frac1m\) ở phía trước các tổng. Về mặt khái niệm, điều này ít tạo ra khác biệt, vì nó tương đương với việc chia lại tỷ lệ tốc độ học \(\eta\). Nhưng khi so sánh chi tiết các công trình khác nhau thì cần lưu ý điều này.
+
+Ta có thể coi hạ gradient ngẫu nhiên giống như thăm dò dư luận chính trị: lấy mẫu một mini-batch nhỏ dễ hơn nhiều so với áp dụng hạ gradient cho toàn bộ dữ liệu, cũng như tiến hành một cuộc thăm dò dễ hơn tổ chức cả một cuộc bầu cử. Ví dụ, nếu ta có một tập huấn luyện kích thước \(n\)=60,000 như MNIST, và chọn kích thước mini-batch là (chẳng hạn) \(m=10\), thì việc ước lượng gradient sẽ nhanh hơn 6,000 lần! Tất nhiên, ước lượng sẽ không hoàn hảo -- sẽ có những dao động thống kê -- nhưng nó không cần phải hoàn hảo: điều ta thực sự quan tâm là di chuyển theo một hướng chung giúp làm giảm \(C\), và điều đó có nghĩa là ta không cần tính chính xác gradient. Trong thực tế, hạ gradient ngẫu nhiên là một kỹ thuật phổ biến và mạnh mẽ để học trong mạng nơ-ron, và là nền tảng cho hầu hết các kỹ thuật học mà chúng ta sẽ phát triển trong cuốn sách này.
+
+\textbf{Bài tập}
+
+\begin{itemize}
+\tightlist
+\item
+  Một phiên bản cực đoan của hạ gradient là dùng kích thước mini-batch chỉ bằng 1. Tức là, với một đầu vào huấn luyện \(x\), ta cập nhật các trọng số và độ lệch theo các quy tắc \(w_k \to w_k' = w_k - \eta \partial C_x / \partial w_k\) và \(b_l \to b_l' =	b_l - \eta \partial C_x / \partial b_l\). Sau đó ta chọn một đầu vào huấn luyện khác và lại cập nhật các trọng số và độ lệch. Và cứ thế, lặp đi lặp lại. Quy trình này được gọi là học trực tuyến (online learning), hay học tăng dần (incremental learning). Trong học trực tuyến, mạng nơ-ron mỗi lần chỉ học từ một đầu vào huấn luyện (giống như con người). Hãy nêu một ưu điểm và một nhược điểm của học trực tuyến so với hạ gradient ngẫu nhiên với kích thước mini-batch, chẳng hạn, bằng 20.
+\end{itemize}
+
+Hãy để tôi kết thúc phần này bằng cách bàn về một điểm đôi khi làm phiền những người mới làm quen với hạ gradient. Trong mạng nơ-ron, chi phí \(C\) tất nhiên là hàm của nhiều biến -- tất cả các trọng số và độ lệch -- và vì vậy, theo một nghĩa nào đó, nó xác định một mặt trong một không gian có số chiều rất lớn. Một số người bị vướng mắc khi nghĩ: ``Này, mình phải hình dung được tất cả những chiều bổ sung này''. Và họ có thể bắt đầu lo lắng: ``Mình không thể suy nghĩ trong bốn chiều, nói gì đến năm chiều (hay năm triệu chiều)''. Liệu có khả năng đặc biệt nào họ còn thiếu, một khả năng mà những ``siêu nhà toán học thực thụ'' có được? Tất nhiên câu trả lời là không. Ngay cả phần lớn các nhà toán học chuyên nghiệp cũng không thể hình dung không gian bốn chiều đặc biệt tốt, nếu không muốn nói là hoàn toàn không. Thay vào đó, thủ thuật họ dùng là phát triển những cách khác để biểu diễn những gì đang diễn ra. Đó chính xác là điều chúng ta đã làm ở trên: ta đã dùng một biểu diễn đại số (chứ không phải hình ảnh) của \(\Delta C\) để tìm ra cách di chuyển nhằm làm giảm \(C\). Những người giỏi suy nghĩ trong không gian nhiều chiều có một ``thư viện'' trong đầu chứa nhiều kỹ thuật khác nhau theo hướng này; thủ thuật đại số của chúng ta chỉ là một ví dụ. Những kỹ thuật đó có thể không đơn giản như ta quen khi hình dung không gian ba chiều, nhưng một khi bạn đã xây dựng được một thư viện các kỹ thuật như vậy, bạn có thể trở nên khá giỏi trong việc suy nghĩ ở không gian nhiều chiều. Tôi sẽ không đi vào chi tiết hơn ở đây, nhưng nếu quan tâm, có thể bạn sẽ thích đọc bài thảo luận này về một số kỹ thuật mà các nhà toán học chuyên nghiệp dùng để suy nghĩ trong không gian nhiều chiều. Dù một số kỹ thuật được thảo luận khá phức tạp, phần lớn nội dung hay nhất lại trực quan, dễ tiếp cận và bất kỳ ai cũng có thể nắm vững.
+
+\hypertarget{implementing-our-network-to-classify-digits}{%
+\section{Cài đặt mạng để phân loại chữ số}\label{implementing-our-network-to-classify-digits}}
+
+Được rồi, hãy viết một chương trình học cách nhận dạng chữ số viết tay, dùng hạ gradient ngẫu nhiên và dữ liệu huấn luyện MNIST. Chúng ta sẽ làm điều này bằng một chương trình Python (2.7) ngắn, chỉ 74 dòng mã! Điều đầu tiên ta cần là lấy dữ liệu MNIST. Nếu bạn dùng git, bạn có thể lấy dữ liệu bằng cách clone kho mã nguồn của cuốn sách này,
+\begin{lstlisting}
+git clone https://github.com/mnielsen/neural-networks-and-deep-learning.git
+\end{lstlisting}
+Nếu bạn không dùng git, bạn có thể tải dữ liệu và mã nguồn \href{https://github.com/mnielsen/neural-networks-and-deep-learning/archive/master.zip}{tại đây}.
+
+Nhân tiện, khi mô tả dữ liệu MNIST trước đó, tôi đã nói nó được chia thành 60,000 ảnh huấn luyện và 10,000 ảnh kiểm tra. Đó là mô tả chính thức của MNIST. Thực ra, chúng ta sẽ chia dữ liệu theo một cách hơi khác. Ta sẽ giữ nguyên các ảnh kiểm tra, nhưng chia tập huấn luyện 60,000 ảnh của MNIST thành hai phần: một tập 50,000 ảnh, dùng để huấn luyện mạng nơ-ron, và một tập kiểm định (validation) riêng gồm 10,000 ảnh. Chúng ta sẽ không dùng dữ liệu kiểm định trong chương này, nhưng ở phần sau của cuốn sách, ta sẽ thấy nó hữu ích trong việc tìm cách thiết lập một số siêu tham số (hyper-parameter) của mạng nơ-ron -- những thứ như tốc độ học, v.v., vốn không được thuật toán học chọn trực tiếp. Dù dữ liệu kiểm định không thuộc đặc tả gốc của MNIST, nhiều người dùng MNIST theo cách này, và việc dùng dữ liệu kiểm định là phổ biến trong mạng nơ-ron. Từ giờ trở đi, khi tôi nói ``dữ liệu huấn luyện MNIST'', tôi sẽ muốn nói đến tập dữ liệu 50,000 ảnh của chúng ta, chứ không phải tập dữ liệu 60,000 ảnh ban đầu\footnote{Như đã lưu ý trước đó, tập dữ liệu MNIST dựa trên hai tập dữ liệu do NIST -- Viện Tiêu chuẩn và Công nghệ Quốc gia Hoa Kỳ -- thu thập. Để tạo ra MNIST, các tập dữ liệu NIST đã được Yann LeCun, Corinna Cortes và Christopher J. C. Burges rút gọn và đưa về một định dạng thuận tiện hơn. Xem \href{http://yann.lecun.com/exdb/mnist/}{liên kết này} để biết thêm chi tiết. Tập dữ liệu trong kho mã của tôi có định dạng giúp dễ dàng nạp và xử lý dữ liệu MNIST bằng Python. Tôi có được định dạng dữ liệu cụ thể này từ phòng thí nghiệm học máy LISA tại Đại học Montreal (\href{http://www.deeplearning.net/tutorial/gettingstarted.html}{liên kết}).}.
+
+Ngoài dữ liệu MNIST, ta còn cần một thư viện Python tên là Numpy để thực hiện các phép toán đại số tuyến tính nhanh. Nếu chưa cài Numpy, bạn có thể tải nó \href{http://www.scipy.org/install.html}{tại đây}.
+
+Hãy để tôi giải thích các đặc điểm cốt lõi của mã nguồn mạng nơ-ron, trước khi đưa ra toàn bộ mã ở phía dưới. Trung tâm là lớp \texttt{Network}, mà ta dùng để biểu diễn một mạng nơ-ron. Đây là đoạn mã dùng để khởi tạo một đối tượng Network:
+\begin{lstlisting}
+class Network(object):
+
+    def __init__(self, sizes):
+        self.num_layers = len(sizes)
+        self.sizes = sizes
+        self.biases = [np.random.randn(y, 1) for y in sizes[1:]]
+        self.weights = [np.random.randn(y, x)
+                        for x, y in zip(sizes[:-1], sizes[1:])]
+\end{lstlisting}
+Trong đoạn mã này, danh sách \texttt{sizes} chứa số nơ-ron trong từng tầng tương ứng. Vì vậy, chẳng hạn, nếu muốn tạo một đối tượng \texttt{Network} với 2 nơ-ron ở tầng thứ nhất, 3 nơ-ron ở tầng thứ hai và 1 nơ-ron ở tầng cuối, ta sẽ làm như sau:
+\begin{lstlisting}
+net = Network([2, 3, 1])
+\end{lstlisting}
+Các độ lệch và trọng số trong đối tượng \texttt{Network} đều được khởi tạo ngẫu nhiên, dùng hàm \texttt{np.\allowbreak{}random.\allowbreak{}randn} của Numpy để sinh ra các phân phối Gauss có trung bình 0 và độ lệch chuẩn 1. Việc khởi tạo ngẫu nhiên này cho thuật toán hạ gradient ngẫu nhiên một điểm để bắt đầu. Ở các chương sau, chúng ta sẽ tìm ra những cách tốt hơn để khởi tạo trọng số và độ lệch, nhưng hiện tại như vậy là đủ. Lưu ý rằng mã khởi tạo Network giả định tầng nơ-ron đầu tiên là tầng đầu vào, và không đặt độ lệch nào cho các nơ-ron đó, vì độ lệch chỉ được dùng khi tính đầu ra của các tầng sau.
+
+Cũng lưu ý rằng các độ lệch và trọng số được lưu dưới dạng danh sách các ma trận Numpy. Vì vậy, chẳng hạn \texttt{net.weights{[}1{]}} là một ma trận Numpy lưu các trọng số kết nối tầng nơ-ron thứ hai và thứ ba. (Không phải tầng thứ nhất và thứ hai, vì chỉ số danh sách trong Python bắt đầu từ 0.) Vì \texttt{net.weights{[}1{]}} khá dài dòng, ta hãy ký hiệu ma trận đó là \(w\). Đó là ma trận sao cho \(w_{jk}\) là trọng số của kết nối giữa nơ-ron thứ \(k\) ở tầng thứ hai và nơ-ron thứ \(j\) ở tầng thứ ba. Thứ tự của các chỉ số \(j\) và \(k\) này có vẻ lạ -- chắc hẳn đổi chỗ \(j\) và \(k\) sẽ hợp lý hơn? Ưu điểm lớn của việc dùng thứ tự này là vectơ các giá trị kích hoạt của tầng nơ-ron thứ ba sẽ là:
+\begin{equation}
+a' = \sigma(w a + b).
+\tag{22}\label{eq:22}
+\end{equation}
+Có khá nhiều thứ diễn ra trong phương trình này, vì vậy hãy phân tích từng phần. \(a\) là vectơ các giá trị kích hoạt của tầng nơ-ron thứ hai. Để có \(a'\), ta nhân \(a\) với ma trận trọng số \(w\), rồi cộng thêm vectơ độ lệch \(b\). Sau đó ta áp dụng hàm \(\sigma\) theo từng phần tử cho mọi thành phần của vectơ \(wa+b\)\footnote{Việc này được gọi là \emph{vectơ hóa} hàm \(\sigma\).}. Dễ dàng kiểm tra rằng Phương trình \eqref{eq:22} cho kết quả giống quy tắc trước đó của chúng ta, Phương trình \eqref{eq:4}, để tính đầu ra của một nơ-ron sigmoid.
+\nndlhead{Bài tập}
+\begin{itemize}
+\tightlist
+\item
+  Viết Phương trình \eqref{eq:22} dưới dạng thành phần, và kiểm tra rằng nó cho kết quả giống quy tắc (4) để tính đầu ra của một nơ-ron sigmoid.
+\end{itemize}
+
+Với tất cả những điều trên, rất dễ viết mã tính đầu ra của một thực thể Network. Ta bắt đầu bằng việc định nghĩa hàm sigmoid:
+\begin{lstlisting}
+def sigmoid(z):
+    return 1.0/(1.0+np.exp(-z))
+\end{lstlisting}
+Lưu ý rằng khi đầu vào \texttt{z} là một vectơ hoặc mảng Numpy, Numpy tự động áp dụng hàm \texttt{sigmoid} theo từng phần tử, tức là ở dạng vectơ hóa.
+
+Sau đó ta thêm một phương thức \texttt{feedforward} vào lớp \texttt{Network}, phương thức này, với đầu vào a của mạng, trả về đầu ra tương ứng\footnote{Giả định rằng đầu vào \texttt{a} là một ndarray Numpy có dạng \texttt{(n,\ 1)}, không phải một vectơ \texttt{(n,)}. Ở đây, \texttt{n} là số đầu vào của mạng. Nếu bạn thử dùng một vectơ \texttt{(n,)} làm đầu vào, bạn sẽ nhận được kết quả kỳ lạ. Dù dùng vectơ \texttt{(n,)} có vẻ là lựa chọn tự nhiên hơn, dùng ndarray \texttt{(n,\ 1)} giúp đặc biệt dễ sửa mã để truyền thẳng nhiều đầu vào cùng lúc, và điều đó đôi khi rất tiện lợi.}. Tất cả những gì phương thức này làm là áp dụng Phương trình \eqref{eq:22} cho từng tầng:
+\begin{lstlisting}
+    def feedforward(self, a):
+        """Return the output of the network if "a" is input."""
+        for b, w in zip(self.biases, self.weights):
+            a = sigmoid(np.dot(w, a)+b)
+        return a
+\end{lstlisting}
+Tất nhiên, điều chính ta muốn các đối tượng \texttt{Network} làm là học. Để làm vậy, ta sẽ cho chúng một phương thức \texttt{SGD} cài đặt hạ gradient ngẫu nhiên. Đây là đoạn mã. Ở vài chỗ nó hơi khó hiểu, nhưng tôi sẽ phân tích nó bên dưới, sau đoạn mã.
+\begin{lstlisting}
+    def SGD(self, training_data, epochs, mini_batch_size, eta,
+            test_data=None):
+        """Train the neural network using mini-batch stochastic
+        gradient descent.  The "training_data" is a list of tuples
+        "(x, y)" representing the training inputs and the desired
+        outputs.  The other non-optional parameters are
+        self-explanatory.  If "test_data" is provided then the
+        network will be evaluated against the test data after each
+        epoch, and partial progress printed out.  This is useful for
+        tracking progress, but slows things down substantially."""
+        if test_data: n_test = len(test_data)
+        n = len(training_data)
+        for j in xrange(epochs):
+            random.shuffle(training_data)
+            mini_batches = [
+                training_data[k:k+mini_batch_size]
+                for k in xrange(0, n, mini_batch_size)]
+            for mini_batch in mini_batches:
+                self.update_mini_batch(mini_batch, eta)
+            if test_data:
+                print "Epoch {0}: {1} / {2}".format(
+                    j, self.evaluate(test_data), n_test)
+            else:
+                print "Epoch {0} complete".format(j)
+\end{lstlisting}
+\texttt{training\_\allowbreak{}data} là một danh sách các bộ \texttt{(x,\ y)} biểu diễn các đầu vào huấn luyện và đầu ra mong muốn tương ứng. Các biến \texttt{epochs} và \texttt{mini\_\allowbreak{}batch\_\allowbreak{}size} đúng như bạn nghĩ -- số epoch để huấn luyện, và kích thước các mini-batch dùng khi lấy mẫu. \texttt{eta} là tốc độ học, \(\eta\). Nếu tham số tùy chọn \texttt{test\_\allowbreak{}data} được cung cấp, chương trình sẽ đánh giá mạng sau mỗi epoch huấn luyện và in ra tiến độ từng phần. Điều này hữu ích để theo dõi tiến độ, nhưng làm chậm đáng kể.
+
+Đoạn mã hoạt động như sau. Ở mỗi epoch, nó bắt đầu bằng việc xáo trộn ngẫu nhiên dữ liệu huấn luyện, rồi chia dữ liệu thành các mini-batch có kích thước phù hợp. Đây là một cách dễ dàng để lấy mẫu ngẫu nhiên từ dữ liệu huấn luyện. Sau đó, với mỗi \texttt{mini\_\allowbreak{}batch}, ta áp dụng một bước hạ gradient duy nhất. Việc này được thực hiện bởi dòng mã \texttt{self.\allowbreak{}update\_\allowbreak{}mini\_\allowbreak{}batch(mini\_\allowbreak{}batch,\ eta)}, cập nhật các trọng số và độ lệch của mạng theo một lần lặp hạ gradient, chỉ dùng dữ liệu huấn luyện trong \texttt{mini\_\allowbreak{}batch}. Đây là mã của phương thức \texttt{update\_\allowbreak{}mini\_\allowbreak{}batch}:
+\begin{lstlisting}
+    def update_mini_batch(self, mini_batch, eta):
+        """Update the network's weights and biases by applying
+        gradient descent using backpropagation to a single mini batch.
+        The "mini_batch" is a list of tuples "(x, y)", and "eta"
+        is the learning rate."""
+        nabla_b = [np.zeros(b.shape) for b in self.biases]
+        nabla_w = [np.zeros(w.shape) for w in self.weights]
+        for x, y in mini_batch:
+            delta_nabla_b, delta_nabla_w = self.backprop(x, y)
+            nabla_b = [nb+dnb for nb, dnb in zip(nabla_b, delta_nabla_b)]
+            nabla_w = [nw+dnw for nw, dnw in zip(nabla_w, delta_nabla_w)]
+        self.weights = [w-(eta/len(mini_batch))*nw
+                        for w, nw in zip(self.weights, nabla_w)]
+        self.biases = [b-(eta/len(mini_batch))*nb
+                       for b, nb in zip(self.biases, nabla_b)]
+\end{lstlisting}
+Phần lớn công việc được thực hiện bởi dòng
+\begin{lstlisting}
+            delta_nabla_b, delta_nabla_w = self.backprop(x, y)
+\end{lstlisting}
+Dòng này gọi đến một thứ gọi là thuật toán \emph{lan truyền ngược} (backpropagation), một cách nhanh để tính gradient của hàm chi phí. Vì vậy \texttt{update\_\allowbreak{}mini\_\allowbreak{}batch} hoạt động đơn giản bằng cách tính các gradient này cho mọi mẫu huấn luyện trong \texttt{mini\_\allowbreak{}batch}, rồi cập nhật \texttt{self.\allowbreak{}weights} và \texttt{self.\allowbreak{}biases} cho phù hợp.
+
+Tôi sẽ chưa trình bày mã của \texttt{self.\allowbreak{}backprop} ngay bây giờ. Chúng ta sẽ nghiên cứu cách lan truyền ngược hoạt động trong chương tiếp theo, bao gồm cả mã của \texttt{self.\allowbreak{}backprop}. Hiện tại, hãy cứ giả định rằng nó hoạt động như đã nói, trả về gradient thích hợp cho chi phí gắn với mẫu huấn luyện \(x\).
+
+Hãy xem toàn bộ chương trình, bao gồm cả các chuỗi tài liệu (docstring) mà tôi đã lược bỏ ở trên. Ngoài \texttt{self.\allowbreak{}backprop}, chương trình là tự giải thích -- mọi phần việc nặng nhọc đều được thực hiện trong \texttt{self.\allowbreak{}SGD} và \texttt{self.\allowbreak{}update\_\allowbreak{}mini\_\allowbreak{}batch}, mà ta đã thảo luận. Phương thức \texttt{self.\allowbreak{}backprop} sử dụng thêm vài hàm phụ trợ để tính gradient, cụ thể là \texttt{sigmoid\_\allowbreak{}prime}, tính đạo hàm của hàm \(\sigma\), và \texttt{self.\allowbreak{}cost\_\allowbreak{}derivative} , mà tôi sẽ không mô tả ở đây. Bạn có thể nắm được ý chính của chúng (và có lẽ cả chi tiết) chỉ bằng cách xem mã và các chuỗi tài liệu. Chúng ta sẽ xem xét chúng chi tiết trong chương tiếp theo. Lưu ý rằng dù chương trình trông dài, phần lớn mã là các chuỗi tài liệu nhằm giúp mã dễ hiểu. Thực tế, chương trình chỉ chứa 74 dòng mã không tính dòng trống và chú thích. Toàn bộ mã nguồn có thể tìm thấy trên GitHub \href{https://github.com/mnielsen/neural-networks-and-deep-learning/blob/master/src/network.py}{tại đây}.
+\begin{lstlisting}
+"""
+network.py
+~~~~~~~~~~
+
+A module to implement the stochastic gradient descent learning
+algorithm for a feedforward neural network.  Gradients are calculated
+using backpropagation.  Note that I have focused on making the code
+simple, easily readable, and easily modifiable.  It is not optimized,
+and omits many desirable features.
+"""
+
+#### Libraries
+# Standard library {#standard-library}
+import random
+
+# Third-party libraries {#third-party-libraries}
+import numpy as np
+
+class Network(object):
+
+    def __init__(self, sizes):
+        """The list ``sizes`` contains the number of neurons in the
+        respective layers of the network.  For example, if the list
+        was [2, 3, 1] then it would be a three-layer network, with the
+        first layer containing 2 neurons, the second layer 3 neurons,
+        and the third layer 1 neuron.  The biases and weights for the
+        network are initialized randomly, using a Gaussian
+        distribution with mean 0, and variance 1.  Note that the first
+        layer is assumed to be an input layer, and by convention we
+        won't set any biases for those neurons, since biases are only
+        ever used in computing the outputs from later layers."""
+        self.num_layers = len(sizes)
+        self.sizes = sizes
+        self.biases = [np.random.randn(y, 1) for y in sizes[1:]]
+        self.weights = [np.random.randn(y, x)
+                        for x, y in zip(sizes[:-1], sizes[1:])]
+
+    def feedforward(self, a):
+        """Return the output of the network if ``a`` is input."""
+        for b, w in zip(self.biases, self.weights):
+            a = sigmoid(np.dot(w, a)+b)
+        return a
+
+    def SGD(self, training_data, epochs, mini_batch_size, eta,
+            test_data=None):
+        """Train the neural network using mini-batch stochastic
+        gradient descent.  The ``training_data`` is a list of tuples
+        ``(x, y)`` representing the training inputs and the desired
+        outputs.  The other non-optional parameters are
+        self-explanatory.  If ``test_data`` is provided then the
+        network will be evaluated against the test data after each
+        epoch, and partial progress printed out.  This is useful for
+        tracking progress, but slows things down substantially."""
+        if test_data: n_test = len(test_data)
+        n = len(training_data)
+        for j in xrange(epochs):
+            random.shuffle(training_data)
+            mini_batches = [
+                training_data[k:k+mini_batch_size]
+                for k in xrange(0, n, mini_batch_size)]
+            for mini_batch in mini_batches:
+                self.update_mini_batch(mini_batch, eta)
+            if test_data:
+                print "Epoch {0}: {1} / {2}".format(
+                    j, self.evaluate(test_data), n_test)
+            else:
+                print "Epoch {0} complete".format(j)
+
+    def update_mini_batch(self, mini_batch, eta):
+        """Update the network's weights and biases by applying
+        gradient descent using backpropagation to a single mini batch.
+        The ``mini_batch`` is a list of tuples ``(x, y)``, and ``eta``
+        is the learning rate."""
+        nabla_b = [np.zeros(b.shape) for b in self.biases]
+        nabla_w = [np.zeros(w.shape) for w in self.weights]
+        for x, y in mini_batch:
+            delta_nabla_b, delta_nabla_w = self.backprop(x, y)
+            nabla_b = [nb+dnb for nb, dnb in zip(nabla_b, delta_nabla_b)]
+            nabla_w = [nw+dnw for nw, dnw in zip(nabla_w, delta_nabla_w)]
+        self.weights = [w-(eta/len(mini_batch))*nw
+                        for w, nw in zip(self.weights, nabla_w)]
+        self.biases = [b-(eta/len(mini_batch))*nb
+                       for b, nb in zip(self.biases, nabla_b)]
+
+    def backprop(self, x, y):
+        """Return a tuple ``(nabla_b, nabla_w)`` representing the
+        gradient for the cost function C_x.  ``nabla_b`` and
+        ``nabla_w`` are layer-by-layer lists of numpy arrays, similar
+        to ``self.biases`` and ``self.weights``."""
+        nabla_b = [np.zeros(b.shape) for b in self.biases]
+        nabla_w = [np.zeros(w.shape) for w in self.weights]
+        # feedforward
+        activation = x
+        activations = [x] # list to store all the activations, layer by layer
+        zs = [] # list to store all the z vectors, layer by layer
+        for b, w in zip(self.biases, self.weights):
+            z = np.dot(w, activation)+b
+            zs.append(z)
+            activation = sigmoid(z)
+            activations.append(activation)
+        # backward pass
+        delta = self.cost_derivative(activations[-1], y) * \
+            sigmoid_prime(zs[-1])
+        nabla_b[-1] = delta
+        nabla_w[-1] = np.dot(delta, activations[-2].transpose())
+        # Note that the variable l in the loop below is used a little
+        # differently to the notation in Chapter 2 of the book.  Here,
+        # l = 1 means the last layer of neurons, l = 2 is the
+        # second-last layer, and so on.  It's a renumbering of the
+        # scheme in the book, used here to take advantage of the fact
+        # that Python can use negative indices in lists.
+        for l in xrange(2, self.num_layers):
+            z = zs[-l]
+            sp = sigmoid_prime(z)
+            delta = np.dot(self.weights[-l+1].transpose(), delta) * sp
+            nabla_b[-l] = delta
+            nabla_w[-l] = np.dot(delta, activations[-l-1].transpose())
+        return (nabla_b, nabla_w)
+
+    def evaluate(self, test_data):
+        """Return the number of test inputs for which the neural
+        network outputs the correct result. Note that the neural
+        network's output is assumed to be the index of whichever
+        neuron in the final layer has the highest activation."""
+        test_results = [(np.argmax(self.feedforward(x)), y)
+                        for (x, y) in test_data]
+        return sum(int(x == y) for (x, y) in test_results)
+
+    def cost_derivative(self, output_activations, y):
+        """Return the vector of partial derivatives \partial C_x /
+        \partial a for the output activations."""
+        return (output_activations-y)
+
+#### Miscellaneous functions
+def sigmoid(z):
+    """The sigmoid function."""
+    return 1.0/(1.0+np.exp(-z))
+
+def sigmoid_prime(z):
+    """Derivative of the sigmoid function."""
+    return sigmoid(z)*(1-sigmoid(z))
+\end{lstlisting}
+Chương trình nhận dạng chữ số viết tay tốt đến mức nào? Hãy bắt đầu bằng việc nạp dữ liệu MNIST. Tôi sẽ làm điều này bằng một chương trình trợ giúp nhỏ, \texttt{mnist\_\allowbreak{}loader.\allowbreak{}py}, sẽ được mô tả bên dưới. Ta thực thi các lệnh sau trong một Python shell,
+\begin{lstlisting}
+>>> import mnist_loader
+>>> training_data, validation_data, test_data = \
+... mnist_loader.load_data_wrapper()
+\end{lstlisting}
+Tất nhiên, việc này cũng có thể được thực hiện trong một chương trình Python riêng, nhưng nếu bạn đang làm theo thì có lẽ dễ nhất là làm trong Python shell.
+
+Sau khi nạp dữ liệu MNIST, ta sẽ thiết lập một Network với 30 nơ-ron ẩn. Ta làm điều này sau khi import chương trình Python ở trên, có tên là network,
+\begin{lstlisting}
+>>> import network
+>>> net = network.Network([784, 30, 10])
+\end{lstlisting}
+Cuối cùng, ta sẽ dùng hạ gradient ngẫu nhiên để học từ \texttt{training\_\allowbreak{}data} của MNIST trong 30 epoch, với kích thước mini-batch bằng 10 và tốc độ học \(\eta=3.0\),
+\begin{lstlisting}
+>>> net.SGD(training_data, 30, 10, 3.0, test_data=test_data)
+\end{lstlisting}
+Lưu ý rằng nếu bạn chạy mã trong lúc đọc, nó sẽ mất một thời gian để thực thi -- với một máy tính thông thường (vào thời điểm năm 2015), có lẽ sẽ mất vài phút. Tôi khuyên bạn hãy cho chương trình chạy, tiếp tục đọc, và thỉnh thoảng kiểm tra đầu ra của mã. Nếu đang vội, bạn có thể tăng tốc bằng cách giảm số epoch, giảm số nơ-ron ẩn, hoặc chỉ dùng một phần dữ liệu huấn luyện. Lưu ý rằng mã dùng trong sản phẩm thực tế sẽ nhanh hơn rất, rất nhiều: các script Python này nhằm giúp bạn hiểu cách mạng nơ-ron hoạt động, chứ không phải là mã hiệu năng cao! Và tất nhiên, một khi đã huấn luyện xong, mạng có thể chạy thực sự rất nhanh trên hầu hết mọi nền tảng tính toán. Ví dụ, một khi đã học được một bộ trọng số và độ lệch tốt cho mạng, nó có thể dễ dàng được chuyển sang chạy bằng Javascript trong trình duyệt web, hoặc như một ứng dụng gốc trên thiết bị di động. Dù sao đi nữa, đây là một phần bản ghi đầu ra của một lần huấn luyện mạng nơ-ron. Bản ghi cho thấy số ảnh kiểm tra được mạng nơ-ron nhận dạng đúng sau mỗi epoch huấn luyện. Như bạn thấy, chỉ sau một epoch, con số này đã đạt 9,129 trên 10,000, và tiếp tục tăng lên,
+\begin{lstlisting}
+Epoch 0: 9129 / 10000
+Epoch 1: 9295 / 10000
+Epoch 2: 9348 / 10000
+...
+Epoch 27: 9528 / 10000
+Epoch 28: 9542 / 10000
+Epoch 29: 9534 / 10000
+\end{lstlisting}
+Tức là, mạng đã huấn luyện cho ta tỷ lệ phân loại đúng khoảng 95 phần trăm -- đạt đỉnh 95.42 phần trăm (``Epoch 28'')! Đó là kết quả khá đáng khích lệ cho lần thử đầu tiên. Tuy nhiên, tôi nên cảnh báo rằng nếu bạn chạy mã, kết quả của bạn không nhất thiết sẽ giống hệt của tôi, vì chúng ta khởi tạo mạng bằng các trọng số và độ lệch ngẫu nhiên (khác nhau). Để tạo ra các kết quả trong chương này, tôi đã lấy kết quả tốt nhất trong ba lần chạy.
+
+Hãy chạy lại thí nghiệm trên, đổi số nơ-ron ẩn thành 100. Như trước đó, nếu bạn chạy mã trong lúc đọc, xin lưu ý rằng nó mất khá lâu để thực thi (trên máy của tôi, thí nghiệm này mất hàng chục giây cho mỗi epoch huấn luyện), vì vậy hãy khôn ngoan tiếp tục đọc song song trong khi mã chạy.
+\begin{lstlisting}
+>>> net = network.Network([784, 100, 10])
+>>> net.SGD(training_data, 30, 10, 3.0, test_data=test_data)
+\end{lstlisting}
+Quả nhiên, điều này cải thiện kết quả lên 96.59 phần trăm. Ít nhất trong trường hợp này, dùng nhiều nơ-ron ẩn hơn giúp ta có kết quả tốt hơn\footnote{Phản hồi của độc giả cho thấy kết quả của thí nghiệm này dao động khá nhiều, và một số lần huấn luyện cho kết quả tệ hơn đáng kể. Dùng các kỹ thuật được giới thiệu trong chương 3 sẽ giảm đáng kể sự dao động hiệu năng giữa các lần huấn luyện khác nhau của mạng.}.
+
+Tất nhiên, để đạt được những độ chính xác này, tôi phải đưa ra những lựa chọn cụ thể cho số epoch huấn luyện, kích thước mini-batch và tốc độ học \(\eta\). Như đã đề cập ở trên, chúng được gọi là các siêu tham số của mạng nơ-ron, để phân biệt với các tham số (trọng số và độ lệch) mà thuật toán học học được. Nếu chọn siêu tham số kém, ta có thể nhận được kết quả tồi. Ví dụ, giả sử ta đã chọn tốc độ học là \(\eta=0.001\),
+\begin{lstlisting}
+>>> net = network.Network([784, 100, 10])
+>>> net.SGD(training_data, 30, 10, 0.001, test_data=test_data)
+\end{lstlisting}
+Kết quả kém khả quan hơn nhiều,
+\begin{lstlisting}
+Epoch 0: 1139 / 10000
+Epoch 1: 1136 / 10000
+Epoch 2: 1135 / 10000
+...
+Epoch 27: 2101 / 10000
+Epoch 28: 2123 / 10000
+Epoch 29: 2142 / 10000
+\end{lstlisting}
+Tuy nhiên, bạn có thể thấy hiệu năng của mạng đang dần tốt lên theo thời gian. Điều đó gợi ý nên tăng tốc độ học, chẳng hạn lên \(\eta =0.01\). Nếu làm vậy, ta có kết quả tốt hơn, điều này gợi ý nên tăng tốc độ học thêm nữa. (Nếu một thay đổi làm mọi thứ tốt hơn, hãy thử làm nhiều hơn nữa!) Nếu làm điều đó vài lần, cuối cùng ta sẽ có tốc độ học vào khoảng \(\eta=1.0\) (và có lẽ tinh chỉnh lên 3.0), gần với các thí nghiệm trước đó của chúng ta. Vì vậy, dù ban đầu ta đã chọn siêu tham số kém, ít nhất ta cũng có đủ thông tin để cải thiện lựa chọn siêu tham số của mình.
+
+Nói chung, gỡ lỗi một mạng nơ-ron có thể là một thách thức. Điều này đặc biệt đúng khi lựa chọn siêu tham số ban đầu cho kết quả không tốt hơn nhiễu ngẫu nhiên. Giả sử ta thử lại kiến trúc mạng 30 nơ-ron ẩn đã thành công trước đó, nhưng đổi tốc độ học thành \(\eta=100.0\):
+\begin{lstlisting}
+>>> net = network.Network([784, 30, 10])
+>>> net.SGD(training_data, 30, 10, 100.0, test_data=test_data)
+\end{lstlisting}
+Lúc này thực ra ta đã đi quá xa, và tốc độ học quá cao:
+\begin{lstlisting}
+Epoch 0: 1009 / 10000
+Epoch 1: 1009 / 10000
+Epoch 2: 1009 / 10000
+Epoch 3: 1009 / 10000
+...
+Epoch 27: 982 / 10000
+Epoch 28: 982 / 10000
+Epoch 29: 982 / 10000
+\end{lstlisting}
+Giờ hãy hình dung đây là lần đầu tiên ta tiếp cận bài toán này. Tất nhiên, từ các thí nghiệm trước, ta biết điều đúng đắn cần làm là giảm tốc độ học. Nhưng nếu tiếp cận bài toán lần đầu, đầu ra sẽ không có nhiều thông tin để hướng dẫn ta phải làm gì. Ta có thể lo lắng không chỉ về tốc độ học, mà về mọi khía cạnh khác của mạng nơ-ron. Ta có thể tự hỏi liệu mình có khởi tạo các trọng số và độ lệch theo cách khiến mạng khó học? Hoặc có thể ta không có đủ dữ liệu huấn luyện để việc học có ý nghĩa? Có lẽ ta chưa chạy đủ số epoch? Hoặc có thể một mạng nơ-ron với kiến trúc này không thể học nhận dạng chữ số viết tay? Có thể tốc độ học quá thấp? Hoặc, có thể, tốc độ học quá cao? Khi tiếp cận một bài toán lần đầu, bạn không phải lúc nào cũng chắc chắn.
+
+Bài học rút ra từ đây là gỡ lỗi một mạng nơ-ron không hề đơn giản, và cũng như lập trình thông thường, đó là cả một nghệ thuật. Bạn cần học nghệ thuật gỡ lỗi đó để có được kết quả tốt từ mạng nơ-ron. Tổng quát hơn, chúng ta cần phát triển các heuristic để chọn siêu tham số tốt và kiến trúc tốt. Chúng ta sẽ thảo luận kỹ tất cả những điều này xuyên suốt cuốn sách, bao gồm cả cách tôi đã chọn các siêu tham số ở trên.
+\nndlhead{Bài tập}
+\begin{itemize}
+\tightlist
+\item
+  Hãy thử tạo một mạng chỉ có hai tầng -- một tầng đầu vào và một tầng đầu ra, không có tầng ẩn -- với lần lượt 784 và 10 nơ-ron. Huấn luyện mạng bằng hạ gradient ngẫu nhiên. Bạn có thể đạt được độ chính xác phân loại bao nhiêu?
+\end{itemize}
+
+Trước đó, tôi đã bỏ qua chi tiết về cách nạp dữ liệu MNIST. Việc đó khá đơn giản. Để đầy đủ, đây là đoạn mã. Các cấu trúc dữ liệu dùng để lưu dữ liệu MNIST được mô tả trong các chuỗi tài liệu -- đó là những thứ đơn giản, các bộ (tuple) và danh sách các đối tượng ndarray của Numpy (hãy coi chúng là các vectơ nếu bạn chưa quen với ndarray):
+\begin{lstlisting}
+"""
+mnist_loader
+~~~~~~~~~~~~
+
+A library to load the MNIST image data.  For details of the data
+structures that are returned, see the doc strings for ``load_data``
+and ``load_data_wrapper``.  In practice, ``load_data_wrapper`` is the
+function usually called by our neural network code.
+"""
+
+#### Libraries
+# Standard library {#standard-library}
+import cPickle
+import gzip
+
+# Third-party libraries {#third-party-libraries}
+import numpy as np
+
+def load_data():
+    """Return the MNIST data as a tuple containing the training data,
+    the validation data, and the test data.
+
+    The ``training_data`` is returned as a tuple with two entries.
+    The first entry contains the actual training images.  This is a
+    numpy ndarray with 50,000 entries.  Each entry is, in turn, a
+    numpy ndarray with 784 values, representing the 28 * 28 = 784
+    pixels in a single MNIST image.
+
+    The second entry in the ``training_data`` tuple is a numpy ndarray
+    containing 50,000 entries.  Those entries are just the digit
+    values (0...9) for the corresponding images contained in the first
+    entry of the tuple.
+
+    The ``validation_data`` and ``test_data`` are similar, except
+    each contains only 10,000 images.
+
+    This is a nice data format, but for use in neural networks it's
+    helpful to modify the format of the ``training_data`` a little.
+    That's done in the wrapper function ``load_data_wrapper()``, see
+    below.
+    """
+    f = gzip.open('../data/mnist.pkl.gz', 'rb')
+    training_data, validation_data, test_data = cPickle.load(f)
+    f.close()
+    return (training_data, validation_data, test_data)
+
+def load_data_wrapper():
+    """Return a tuple containing ``(training_data, validation_data,
+    test_data)``. Based on ``load_data``, but the format is more
+    convenient for use in our implementation of neural networks.
+
+    In particular, ``training_data`` is a list containing 50,000
+    2-tuples ``(x, y)``.  ``x`` is a 784-dimensional numpy.ndarray
+    containing the input image.  ``y`` is a 10-dimensional
+    numpy.ndarray representing the unit vector corresponding to the
+    correct digit for ``x``.
+
+    ``validation_data`` and ``test_data`` are lists containing 10,000
+    2-tuples ``(x, y)``.  In each case, ``x`` is a 784-dimensional
+    numpy.ndarry containing the input image, and ``y`` is the
+    corresponding classification, i.e., the digit values (integers)
+    corresponding to ``x``.
+
+    Obviously, this means we're using slightly different formats for
+    the training data and the validation / test data.  These formats
+    turn out to be the most convenient for use in our neural network
+    code."""
+    tr_d, va_d, te_d = load_data()
+    training_inputs = [np.reshape(x, (784, 1)) for x in tr_d[0]]
+    training_results = [vectorized_result(y) for y in tr_d[1]]
+    training_data = zip(training_inputs, training_results)
+    validation_inputs = [np.reshape(x, (784, 1)) for x in va_d[0]]
+    validation_data = zip(validation_inputs, va_d[1])
+    test_inputs = [np.reshape(x, (784, 1)) for x in te_d[0]]
+    test_data = zip(test_inputs, te_d[1])
+    return (training_data, validation_data, test_data)
+
+def vectorized_result(j):
+    """Return a 10-dimensional unit vector with a 1.0 in the jth
+    position and zeroes elsewhere.  This is used to convert a digit
+    (0...9) into a corresponding desired output from the neural
+    network."""
+    e = np.zeros((10, 1))
+    e[j] = 1.0
+    return e
+\end{lstlisting}
+Ở trên tôi đã nói rằng chương trình của chúng ta cho kết quả khá tốt. Điều đó có nghĩa là gì? Tốt so với cái gì? Sẽ có ích nếu có một số phép kiểm tra cơ sở (baseline) đơn giản (không dùng mạng nơ-ron) để so sánh, nhằm hiểu thế nào là hoạt động tốt. Tất nhiên, cơ sở đơn giản nhất là đoán ngẫu nhiên chữ số. Cách đó sẽ đúng khoảng mười phần trăm số lần. Chúng ta đang làm tốt hơn nhiều so với vậy!
+
+Còn một cơ sở ít tầm thường hơn thì sao? Hãy thử một ý tưởng cực kỳ đơn giản: ta sẽ xem một ảnh tối đến mức nào. Chẳng hạn, ảnh chữ số 2 thường tối hơn khá nhiều so với ảnh chữ số 1, đơn giản vì có nhiều điểm ảnh bị tô đen hơn, như các ví dụ sau minh họa:
+\nndlimg{figures/pdf/p052-x348.png}{396.8pt}
+Điều này gợi ý dùng dữ liệu huấn luyện để tính độ tối trung bình cho mỗi chữ số 0, 1, 2,\(\ldots\), 9. Khi gặp một ảnh mới, ta tính độ tối của ảnh, rồi đoán đó là chữ số có độ tối trung bình gần nhất. Đây là một quy trình đơn giản và dễ lập trình, nên tôi sẽ không viết mã tường minh -- nếu bạn quan tâm, mã có trong \href{https://github.com/mnielsen/neural-networks-and-deep-learning/blob/master/src/mnist_average_darkness.py}{kho GitHub}. Nhưng đó là một cải thiện lớn so với đoán ngẫu nhiên, nhận đúng 2,225 trên 10,000 ảnh kiểm tra, tức là độ chính xác 22.25 phần trăm.
+
+Không khó để tìm những ý tưởng khác đạt độ chính xác trong khoảng 20 đến 50 phần trăm. Nếu cố gắng hơn một chút, bạn có thể vượt qua mức 50 phần trăm. Nhưng để đạt độ chính xác cao hơn nhiều, sẽ có ích nếu dùng các thuật toán học máy đã được khẳng định. Hãy thử dùng một trong những thuật toán nổi tiếng nhất, \emph{máy vectơ hỗ trợ} (support vector machine) hay \emph{SVM}. Nếu bạn chưa quen với SVM, đừng lo, chúng ta sẽ không cần hiểu chi tiết cách SVM hoạt động. Thay vào đó, ta sẽ dùng một thư viện Python tên là \href{http://scikit-learn.org/stable/}{scikit-learn}, cung cấp một giao diện Python đơn giản tới một thư viện SVM nhanh viết bằng C, có tên là \href{http://www.csie.ntu.edu.tw/~cjlin/libsvm/}{LIBSVM}.
+
+Nếu ta chạy bộ phân loại SVM của scikit-learn với các thiết lập mặc định, nó nhận đúng 9,435 trên 10,000 ảnh kiểm tra. (Mã nguồn có \href{https://github.com/mnielsen/neural-networks-and-deep-learning/blob/master/src/mnist_svm.py}{tại đây}.) Đó là một cải thiện lớn so với cách tiếp cận ngây thơ là phân loại ảnh dựa trên độ tối. Thực vậy, điều đó có nghĩa là SVM hoạt động gần ngang với mạng nơ-ron của chúng ta, chỉ kém một chút. Ở các chương sau, chúng ta sẽ giới thiệu những kỹ thuật mới cho phép cải thiện mạng nơ-ron để chúng hoạt động tốt hơn SVM rất nhiều.
+
+Tuy nhiên, câu chuyện chưa kết thúc ở đó. Kết quả 9,435 trên 10,000 là với các thiết lập mặc định của scikit-learn cho SVM. SVM có một số tham số có thể tinh chỉnh, và ta có thể tìm kiếm các tham số giúp cải thiện hiệu năng ``mặc định'' này. Tôi sẽ không thực hiện tường minh việc tìm kiếm đó, mà thay vào đó giới thiệu bạn \href{http://peekaboo-vision.blogspot.de/2010/09/mnist-for-ever.html}{bài blog} này của Andreas Müller nếu bạn muốn biết thêm. Mueller cho thấy rằng với một chút công sức tối ưu hóa các tham số của SVM, có thể nâng hiệu năng lên trên 98.5 phần trăm độ chính xác. Nói cách khác, một SVM được tinh chỉnh tốt chỉ mắc lỗi khoảng một chữ số trên 70. Như vậy là khá tốt! Liệu mạng nơ-ron có thể làm tốt hơn không?
+
+Thực tế là có. Hiện nay, các mạng nơ-ron được thiết kế tốt vượt trội mọi kỹ thuật khác trong việc giải MNIST, bao gồm cả SVM. Kỷ lục hiện tại (2013) là phân loại đúng 9,979 trên 10,000 ảnh. Kỷ lục này do Li Wan, Matthew Zeiler, Sixin Zhang, Yann LeCun và Rob Fergus thực hiện. Chúng ta sẽ thấy hầu hết các kỹ thuật họ đã dùng ở phần sau của cuốn sách. Ở mức đó, hiệu năng đã gần tương đương con người, và có thể nói là tốt hơn, vì khá nhiều ảnh MNIST khó nhận dạng chắc chắn ngay cả với con người, ví dụ:
+\nndlimg{figures/pdf/p053-x358.png}{627.4pt}
+Tôi tin bạn sẽ đồng ý rằng những ảnh này rất khó phân loại! Với những ảnh như vậy trong tập dữ liệu MNIST, thật đáng chú ý khi mạng nơ-ron có thể phân loại chính xác tất cả trừ 21 trong số 10,000 ảnh kiểm tra. Thông thường, khi lập trình, ta tin rằng giải một bài toán phức tạp như nhận dạng chữ số MNIST đòi hỏi một thuật toán tinh vi. Nhưng ngay cả các mạng nơ-ron trong bài báo của Wan và cộng sự vừa nhắc đến cũng chỉ dùng những thuật toán khá đơn giản, là các biến thể của thuật toán ta đã thấy trong chương này. Toàn bộ sự phức tạp được học một cách tự động từ dữ liệu huấn luyện. Theo một nghĩa nào đó, bài học rút ra từ cả kết quả của chúng ta lẫn kết quả trong những bài báo tinh vi hơn là, với một số bài toán:
+
+thuật toán tinh vi \(\le\) thuật toán học đơn giản + dữ liệu huấn luyện tốt.
+
+\hypertarget{toward-deep-learning}{%
+\section{Hướng tới học sâu}\label{toward-deep-learning}}
+
+Dù mạng nơ-ron của chúng ta cho hiệu năng ấn tượng, hiệu năng đó phần nào vẫn bí ẩn. Các trọng số và độ lệch trong mạng được khám phá một cách tự động. Và điều đó có nghĩa là ta không có ngay một lời giải thích về cách mạng làm được những gì nó làm. Liệu ta có thể tìm ra cách nào đó để hiểu các nguyên lý mà mạng dựa vào để phân loại chữ số viết tay? Và khi có những nguyên lý như vậy, liệu ta có thể làm tốt hơn?
+
+Để đặt những câu hỏi này một cách gay gắt hơn, giả sử vài thập kỷ nữa mạng nơ-ron dẫn đến trí tuệ nhân tạo (AI). Liệu chúng ta có hiểu được những mạng thông minh đó hoạt động như thế nào? Có lẽ các mạng sẽ mờ đục đối với chúng ta, với những trọng số và độ lệch mà ta không hiểu, vì chúng đã được học một cách tự động. Trong những ngày đầu của nghiên cứu AI, người ta hy vọng rằng nỗ lực xây dựng AI cũng sẽ giúp ta hiểu các nguyên lý đằng sau trí thông minh và, có thể, cả cách bộ não con người hoạt động. Nhưng có lẽ kết cục sẽ là chúng ta chẳng hiểu được cả bộ não lẫn cách trí tuệ nhân tạo hoạt động!
+
+Để giải quyết những câu hỏi này, hãy nghĩ lại về cách diễn giải nơ-ron nhân tạo mà tôi đưa ra ở đầu chương, như một phương tiện cân nhắc bằng chứng. Giả sử ta muốn xác định một ảnh có thể hiện khuôn mặt người hay không:
+\nndlimg{figures/pdf/p055-x366.png}{111.6pt}\nndlimg{figures/pdf/p055-x368.png}{169.3pt}\nndlimg{figures/pdf/p055-x370.png}{170.5pt}
+\emph{Nguồn ảnh: 1. Ester Inbar. 2. Không rõ. 3. NASA, ESA, G. Illingworth, D. Magee và P. Oesch (Đại học California, Santa Cruz), R. Bouwens (Đại học Leiden), và nhóm HUDF09.}
+
+Ta có thể giải quyết bài toán này giống như cách đã làm với nhận dạng chữ viết tay -- dùng các điểm ảnh trong ảnh làm đầu vào cho một mạng nơ-ron, với đầu ra của mạng là một nơ-ron duy nhất cho biết hoặc ``Có, đây là khuôn mặt'' hoặc ``Không, đây không phải khuôn mặt''.
+
+Giả sử ta làm vậy, nhưng không dùng thuật toán học. Thay vào đó, ta sẽ thử thiết kế mạng bằng tay, chọn các trọng số và độ lệch thích hợp. Ta có thể làm điều đó như thế nào? Tạm quên hẳn mạng nơ-ron, một heuristic ta có thể dùng là phân rã bài toán thành các bài toán con: ảnh có mắt ở góc trên bên trái không? Có mắt ở góc trên bên phải không? Có mũi ở giữa không? Có miệng ở giữa phía dưới không? Có tóc ở trên không? Và cứ thế.
+
+Nếu câu trả lời cho một vài câu hỏi trong số này là ``có'', hoặc thậm chí chỉ là ``có lẽ có'', thì ta sẽ kết luận rằng ảnh nhiều khả năng là một khuôn mặt. Ngược lại, nếu câu trả lời cho hầu hết các câu hỏi là ``không'', thì ảnh có lẽ không phải là khuôn mặt.
+
+Tất nhiên, đây chỉ là một heuristic sơ lược, và nó có nhiều thiếu sót. Có thể người đó bị hói, nên không có tóc. Có thể ta chỉ thấy được một phần khuôn mặt, hoặc khuôn mặt nghiêng một góc, khiến một số đặc điểm trên khuôn mặt bị che khuất. Dù vậy, heuristic này gợi ý rằng nếu ta có thể giải các bài toán con bằng mạng nơ-ron, thì có lẽ ta có thể xây dựng một mạng nơ-ron phát hiện khuôn mặt bằng cách kết hợp các mạng cho các bài toán con. Đây là một kiến trúc khả dĩ, với các hình chữ nhật biểu thị các mạng con. Lưu ý rằng đây không nhằm là một cách tiếp cận thực tế để giải bài toán phát hiện khuôn mặt; đúng hơn, nó nhằm giúp ta xây dựng trực giác về cách các mạng hoạt động. Đây là kiến trúc đó:
+\nndldiagram{figures/diagrams/p056-x373}{378.8pt}
+Cũng hợp lý khi cho rằng các mạng con có thể được phân rã tiếp. Giả sử ta đang xét câu hỏi: ``Có mắt ở góc trên bên trái không?''. Câu hỏi này có thể được phân rã thành các câu hỏi như: ``Có lông mày không?''; ``Có lông mi không?''; ``Có mống mắt không?''; v.v. Tất nhiên, những câu hỏi này thực ra cũng nên bao gồm thông tin về vị trí -- kiểu như ``Lông mày có ở góc trên bên trái và ở trên mống mắt không?'' -- nhưng hãy giữ cho mọi thứ đơn giản. Mạng trả lời câu hỏi ``Có mắt ở góc trên bên trái không?'' giờ có thể được phân rã:
+\nndldiagram{figures/diagrams/p056-x375}{370.1pt}
+Những câu hỏi đó cũng có thể được chia nhỏ hơn nữa, tiếp tục qua nhiều tầng. Cuối cùng, ta sẽ làm việc với các mạng con trả lời những câu hỏi đơn giản đến mức có thể dễ dàng trả lời ở cấp độ từng điểm ảnh. Chẳng hạn, những câu hỏi đó có thể là về sự có mặt hay vắng mặt của những hình dạng rất đơn giản tại các điểm cụ thể trong ảnh. Những câu hỏi như vậy có thể được trả lời bởi từng nơ-ron đơn lẻ kết nối với các điểm ảnh thô.
+
+Kết quả cuối cùng là một mạng chia nhỏ một câu hỏi rất phức tạp -- ảnh này có thể hiện khuôn mặt hay không -- thành những câu hỏi rất đơn giản có thể trả lời ở cấp độ từng điểm ảnh. Nó làm điều này qua một chuỗi gồm nhiều tầng, với các tầng đầu trả lời những câu hỏi rất đơn giản và cụ thể về ảnh đầu vào, còn các tầng sau xây dựng nên một hệ thống phân cấp các khái niệm ngày càng phức tạp và trừu tượng. Những mạng có kiểu cấu trúc nhiều tầng này -- hai tầng ẩn trở lên -- được gọi là \emph{mạng nơ-ron sâu} (deep neural network).
+
+Tất nhiên, tôi chưa nói cách thực hiện việc phân rã đệ quy thành các mạng con này. Chắc chắn không thực tế khi thiết kế bằng tay các trọng số và độ lệch trong mạng. Thay vào đó, ta muốn dùng các thuật toán học để mạng có thể tự động học các trọng số và độ lệch -- và do đó, cả hệ thống phân cấp khái niệm -- từ dữ liệu huấn luyện. Các nhà nghiên cứu trong những năm 1980 và 1990 đã thử dùng hạ gradient ngẫu nhiên và lan truyền ngược để huấn luyện các mạng sâu. Không may là, ngoại trừ một vài kiến trúc đặc biệt, họ không mấy thành công. Các mạng có học, nhưng rất chậm, và trong thực tế thường quá chậm để có ích.
+
+Từ năm 2006, một tập hợp kỹ thuật đã được phát triển cho phép việc học trong mạng nơ-ron sâu. Những kỹ thuật học sâu này dựa trên hạ gradient ngẫu nhiên và lan truyền ngược, nhưng cũng đưa vào những ý tưởng mới. Các kỹ thuật này đã cho phép huấn luyện những mạng sâu hơn (và lớn hơn) nhiều -- ngày nay người ta thường xuyên huấn luyện các mạng có từ 5 đến 10 tầng ẩn. Và hóa ra những mạng này hoạt động tốt hơn rất nhiều trên nhiều bài toán so với các mạng nơ-ron nông, tức là các mạng chỉ có một tầng ẩn. Lý do, tất nhiên, là khả năng của các mạng sâu trong việc xây dựng một hệ thống phân cấp khái niệm phức tạp. Điều này hơi giống cách các ngôn ngữ lập trình thông thường dùng thiết kế mô-đun và các ý tưởng về trừu tượng hóa để cho phép tạo ra những chương trình máy tính phức tạp. So sánh một mạng sâu với một mạng nông cũng giống như so sánh một ngôn ngữ lập trình có khả năng gọi hàm với một ngôn ngữ bị lược bỏ, không có khả năng gọi hàm. Trừu tượng hóa trong mạng nơ-ron mang một hình thức khác so với trong lập trình thông thường, nhưng nó cũng quan trọng không kém.

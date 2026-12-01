@@ -1,0 +1,53 @@
+@@@ 0
+% ---------------------------------------------------------------- title page
+\begin{titlepage}
+\newgeometry{inner=0.95in, outer=0.8in, top=0.9in, bottom=0.9in}
+\noindent\colorbox{nndlnavy}{\parbox{\dimexpr\linewidth-2\fboxsep}{%
+  \vspace{30pt}\raggedright
+  {\color{white}\sffamily\bfseries\fontsize{34}{40}\selectfont Mạng nơ-ron\\[2pt] và Học sâu\par}
+  \vspace{8pt}
+  {\color{white}\sffamily\large Neural Networks and Deep Learning\par}
+  \vspace{14pt}
+  {\color{white}\sffamily\Large Michael Nielsen\par}
+  \vspace{26pt}}}
+@@@ 2
+\vspace{36pt}
+{\large
+\emph{Mạng nơ-ron và Học sâu} là một cuốn sách trực tuyến miễn phí. Cuốn sách sẽ giúp bạn tìm hiểu về:
+@@@ 4
+\begin{itemize}[leftmargin=1.4em, itemsep=4pt]
+  \item Mạng nơ-ron, một mô hình lập trình tuyệt đẹp lấy cảm hứng từ sinh học, cho phép máy tính học từ dữ liệu quan sát
+  \item Học sâu, một tập hợp kỹ thuật mạnh mẽ để học trong mạng nơ-ron
+\end{itemize}
+@@@ 6
+Mạng nơ-ron và học sâu hiện đang mang lại những giải pháp tốt nhất cho nhiều bài toán trong nhận dạng hình ảnh, nhận dạng giọng nói và xử lý ngôn ngữ tự nhiên. Cuốn sách này sẽ dạy bạn nhiều khái niệm cốt lõi đằng sau mạng nơ-ron và học sâu.
+@@@ 8
+Để biết thêm chi tiết về cách tiếp cận của cuốn sách, xem \hyperlink{what-this-book-is-about}{tại đây}. Hoặc bạn có thể chuyển thẳng đến \hyperlink{chapter-1-using-neural-nets-to-recognize-handwritten-digits}{Chương~1} và bắt đầu.
+\par}
+@@@ 10
+\vfill
+{\sffamily\color{nndlgray}\url{http://neuralnetworksanddeeplearning.com/}\hfill Tháng 10/2018\par}
+\restoregeometry
+\end{titlepage}
+@@@ 12
+% ---------------------------------------------------------------- copyright page
+\thispagestyle{empty}
+\null\vfill
+{\small
+\textbf{Mạng nơ-ron và Học sâu}\\
+Bản dịch tiếng Việt (không chính thức) của \emph{Neural Networks and Deep Learning}\\
+Tác giả: Michael Nielsen
+@@@ 14
+\medskip
+Trong công trình học thuật, vui lòng trích dẫn bản gốc của cuốn sách như sau: Michael A. Nielsen, ``Neural Networks and Deep Learning'', Determination Press, 2015
+@@@ 16
+\medskip
+Bản gốc được cấp phép theo \href{http://creativecommons.org/licenses/by-nc/3.0/deed.en_GB}{Giấy phép Creative Commons Ghi công -- Phi thương mại 3.0 Chưa chuyển đổi (CC BY-NC 3.0 Unported)}. Điều này có nghĩa là bạn được tự do sao chép, chia sẻ và phát triển thêm từ cuốn sách này, nhưng không được bán nó. Nếu bạn quan tâm đến việc sử dụng cho mục đích thương mại, vui lòng \href{mailto:mn@michaelnielsen.org}{liên hệ với tác giả}. Cập nhật lần cuối của bản gốc: Thứ Ba, 2/10/2018, 11:05:11.
+
+\medskip
+Bản dịch này là một tác phẩm phái sinh, được phân phối theo cùng giấy phép CC BY-NC 3.0, với sự ghi công Michael Nielsen là tác giả gốc, đúng như điều kiện tác giả nêu trong phần Câu hỏi thường gặp. Bản dịch không do tác giả thực hiện hay xác nhận; mọi sai sót trong bản dịch thuộc về người dịch.
+@@@ 18
+\medskip
+\textcolor{nndlgray}{Ấn bản LaTeX này được dàn trang từ ấn bản web tháng 10/2018. Hình minh họa là các hình gốc của ấn bản web khi có sẵn (chữ trong các hình ảnh bitmap được giữ nguyên tiếng Anh); các hình tương tác được trình bày dưới dạng đồ thị tĩnh. Mã nguồn được giữ nguyên như bản gốc. Phần thân văn bản dùng phông Gelasio, tiêu đề dùng Liberation Sans, mã nguồn dùng Liberation Mono (tất cả theo Giấy phép SIL Open Font License).}
+\par}
+\cleardoublepage

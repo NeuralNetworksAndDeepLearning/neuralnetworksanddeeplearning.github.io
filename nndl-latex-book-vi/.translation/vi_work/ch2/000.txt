@@ -1,0 +1,81 @@
+@@@ 0
+\hypertarget{chapter-2-how-the-backpropagation-algorithm-works}{%
+\chapter{Thuật toán lan truyền ngược hoạt động như thế nào}\label{chapter-2-how-the-backpropagation-algorithm-works}}
+@@@ 2
+Ở chương trước, chúng ta đã thấy mạng nơ-ron có thể học các trọng số và độ lệch của mình bằng thuật toán hạ gradient như thế nào. Tuy nhiên, phần giải thích của chúng ta còn một lỗ hổng: ta chưa bàn đến cách tính gradient của hàm chi phí. Đó là một lỗ hổng không nhỏ! Trong chương này, tôi sẽ giải thích một thuật toán nhanh để tính những gradient như vậy, một thuật toán được gọi là \emph{lan truyền ngược} (backpropagation).
+@@@ 4
+Thuật toán lan truyền ngược ban đầu được giới thiệu vào những năm 1970, nhưng tầm quan trọng của nó chỉ được đánh giá đầy đủ sau một \href{http://www.nature.com/nature/journal/v323/n6088/pdf/323533a0.pdf}{bài báo} nổi tiếng năm 1986 của David Rumelhart, Geoffrey Hinton và Ronald Williams. Bài báo đó mô tả một số mạng nơ-ron trong đó lan truyền ngược hoạt động nhanh hơn rất nhiều so với các phương pháp học trước đó, giúp có thể dùng mạng nơ-ron để giải những bài toán trước đây không thể giải được. Ngày nay, thuật toán lan truyền ngược là ``con ngựa thồ'' của việc học trong mạng nơ-ron.
+@@@ 6
+Chương này nặng về toán hơn phần còn lại của cuốn sách. Nếu bạn không mê toán, có thể bạn sẽ muốn bỏ qua chương này và coi lan truyền ngược như một hộp đen mà bạn sẵn sàng bỏ qua các chi tiết bên trong. Tại sao phải dành thời gian nghiên cứu những chi tiết đó?
+@@@ 8
+Lý do, tất nhiên, là để hiểu. Cốt lõi của lan truyền ngược là một biểu thức cho đạo hàm riêng \(\partial{}C/\partial{}w\) của hàm chi phí \(C\) theo bất kỳ trọng số \(w\) (hay độ lệch \(b\)) nào trong mạng. Biểu thức này cho ta biết chi phí thay đổi nhanh đến mức nào khi ta thay đổi các trọng số và độ lệch. Và dù biểu thức có phần phức tạp, nó cũng có vẻ đẹp riêng, với mỗi thành phần đều có một cách diễn giải tự nhiên, trực quan. Vì vậy lan truyền ngược không chỉ là một thuật toán học nhanh. Nó thực sự cho ta những hiểu biết chi tiết về việc thay đổi trọng số và độ lệch làm thay đổi hành vi tổng thể của mạng như thế nào. Điều đó rất đáng để nghiên cứu kỹ.
+@@@ 10
+Dù vậy, nếu bạn muốn đọc lướt chương này, hoặc chuyển thẳng sang chương tiếp theo, cũng không sao. Tôi đã viết phần còn lại của cuốn sách sao cho vẫn dễ tiếp cận ngay cả khi bạn coi lan truyền ngược là một hộp đen. Tất nhiên, ở một số chỗ trong phần sau của cuốn sách, tôi có nhắc lại các kết quả từ chương này. Nhưng ở những chỗ đó, bạn vẫn có thể hiểu các kết luận chính, ngay cả khi không theo dõi được toàn bộ lập luận.
+@@@ 12
+\hypertarget{warm-up-a-fast-matrix-based-approach-to-computing-the-output-from-a-neural-network}{%
+\section{Khởi động: một cách nhanh dựa trên ma trận để tính đầu ra của mạng nơ-ron}\label{warm-up-a-fast-matrix-based-approach-to-computing-the-output-from-a-neural-network}}
+@@@ 14
+Trước khi bàn về lan truyền ngược, hãy khởi động với một thuật toán nhanh dựa trên ma trận để tính đầu ra của một mạng nơ-ron. Thực ra chúng ta đã thấy qua thuật toán này ở gần cuối chương trước (mục \protect\hyperlink{implementing-our-network-to-classify-digits}{Cài đặt mạng để phân loại chữ số}), nhưng tôi đã mô tả nó khá nhanh, nên đáng để xem lại chi tiết. Đặc biệt, đây là một cách tốt để làm quen với các ký hiệu dùng trong lan truyền ngược, trong một bối cảnh quen thuộc.
+@@@ 16
+Hãy bắt đầu với một ký hiệu cho phép ta nói đến các trọng số trong mạng một cách không nhập nhằng. Ta sẽ dùng \(w^l_{jk}\) để ký hiệu trọng số của kết nối từ nơ-ron thứ \(k\) ở tầng thứ \((l-1)\) đến nơ-ron thứ \(j\) ở tầng thứ \(l\). Vì vậy, chẳng hạn, sơ đồ dưới đây cho thấy trọng số trên kết nối từ nơ-ron thứ tư ở tầng thứ hai đến nơ-ron thứ hai ở tầng thứ ba của một mạng:
+\nndlimg{figures/pdf/p061-x425.png}{382.5pt}
+Ký hiệu này lúc đầu khá cồng kềnh, và cần một chút công sức để nắm vững. Nhưng với một chút cố gắng, bạn sẽ thấy ký hiệu trở nên dễ dàng và tự nhiên. Một điểm kỳ quặc của ký hiệu này là thứ tự của các chỉ số \(j\) và \(k\). Có thể bạn nghĩ sẽ hợp lý hơn nếu dùng \(j\) cho nơ-ron đầu vào và \(k\) cho nơ-ron đầu ra, chứ không phải ngược lại như cách thực tế đang làm. Tôi sẽ giải thích lý do của điểm kỳ quặc này bên dưới.
+@@@ 18
+Ta dùng ký hiệu tương tự cho các độ lệch và giá trị kích hoạt của mạng. Cụ thể, ta dùng \(b^l_j\) cho độ lệch của nơ-ron thứ \(j\) ở tầng thứ \(l\). Và ta dùng \(a^l_j\) cho giá trị kích hoạt của nơ-ron thứ \(j\) ở tầng thứ \(l\). Sơ đồ sau cho thấy ví dụ về cách dùng các ký hiệu này:
+\nndlimg{figures/pdf/p061-x427.png}{184.8pt}
+Với các ký hiệu này, giá trị kích hoạt \(a^l_j\) của nơ-ron thứ \(j\) ở tầng thứ \(l\) liên hệ với các giá trị kích hoạt ở tầng thứ \((l-1)\) qua phương trình (so sánh với Phương trình \eqref{eq:4} và phần thảo luận xung quanh ở chương trước)
+@@@ 20
+trong đó tổng được lấy trên tất cả các nơ-ron \(k\) ở tầng thứ \((l-1)\). Để viết lại biểu thức này dưới dạng ma trận, ta định nghĩa một \emph{ma trận trọng số} \(w^l\) cho mỗi tầng \(l\). Các phần tử của ma trận trọng số \(w^l\) chính là các trọng số kết nối đến tầng nơ-ron thứ \(l\), tức là phần tử ở hàng thứ \(j\) và cột thứ \(k\) là \(w^l_{jk}\). Tương tự, với mỗi tầng \(l\), ta định nghĩa một \emph{vectơ độ lệch}, \(b^l\). Có lẽ bạn đoán được điều này hoạt động thế nào -- các thành phần của vectơ độ lệch chính là các giá trị \(b^l_j\), mỗi thành phần ứng với một nơ-ron ở tầng thứ \(l\). Và cuối cùng, ta định nghĩa một vectơ kích hoạt \(a^l\) có các thành phần là các giá trị kích hoạt \(a^l_j\).
+@@@ 22
+Thành phần cuối cùng ta cần để viết lại (23) dưới dạng ma trận là ý tưởng vectơ hóa một hàm như \(\sigma\). Chúng ta đã gặp qua vectơ hóa ở chương trước, nhưng xin nhắc lại, ý tưởng là ta muốn áp dụng một hàm như \(\sigma\) cho mọi phần tử của một vectơ \(v\). Ta dùng ký hiệu hiển nhiên \(\sigma(v)\) để chỉ kiểu áp dụng hàm theo từng phần tử này. Tức là, các thành phần của \(\sigma(v)\) chính là \(\sigma(v)_j = \sigma(v_j)\). Ví dụ, nếu ta có hàm \(f(x)=x^2\) thì dạng vectơ hóa của \(f\) có tác dụng
+@@@ 24
+tức là, \(f\) vectơ hóa chỉ đơn giản bình phương mọi phần tử của vectơ.
+@@@ 26
+Với các ký hiệu này, Phương trình \eqref{eq:23} có thể được viết lại dưới dạng vectơ hóa đẹp đẽ và gọn gàng
+@@@ 28
+Biểu thức này cho ta một cách nhìn tổng thể hơn nhiều về việc các giá trị kích hoạt ở một tầng liên hệ với các giá trị kích hoạt ở tầng trước như thế nào: ta chỉ cần áp ma trận trọng số lên các giá trị kích hoạt, rồi cộng vectơ độ lệch, và cuối cùng áp dụng hàm \(\sigma\)\footnote{Nhân tiện, chính biểu thức này là động cơ cho điểm kỳ quặc trong ký hiệu \(w^l_{jk}\) đã nhắc đến trước đó. Nếu dùng \(j\) làm chỉ số cho nơ-ron đầu vào và \(k\) làm chỉ số cho nơ-ron đầu ra, thì ta sẽ phải thay ma trận trọng số trong Phương trình \eqref{eq:25} bằng chuyển vị của ma trận trọng số. Đó là một thay đổi nhỏ nhưng phiền phức, và ta sẽ mất đi sự đơn giản dễ dàng khi nói (và nghĩ) ``áp ma trận trọng số lên các giá trị kích hoạt''.}. Cách nhìn tổng thể đó thường dễ dàng và súc tích hơn (và có ít chỉ số hơn!) so với cách nhìn từng nơ-ron mà ta dùng cho đến giờ. Hãy coi nó như một cách thoát khỏi ``địa ngục chỉ số'', mà vẫn chính xác về những gì đang diễn ra. Biểu thức này cũng hữu ích trong thực tế, vì hầu hết các thư viện ma trận đều cung cấp cách thực hiện nhanh phép nhân ma trận, phép cộng vectơ và vectơ hóa. Thực vậy, mã nguồn (xem \protect\hyperlink{implementing-our-network-to-classify-digits}{Cài đặt mạng để phân loại chữ số}) ở chương trước đã ngầm dùng biểu thức này để tính hành vi của mạng.
+@@@ 30
+Khi dùng Phương trình \eqref{eq:25} để tính \(a^l\), ta tính đại lượng trung gian \(z^l \equiv w^l a^{l-1}+b^l\) trên đường đi. Đại lượng này hóa ra đủ hữu ích để đáng được đặt tên: ta gọi \(z^l\) là đầu vào có trọng số (weighted input) của các nơ-ron ở tầng \(l\). Chúng ta sẽ dùng nhiều đến đầu vào có trọng số \(z^l\) ở phần sau của chương. Phương trình \eqref{eq:25} đôi khi được viết theo đầu vào có trọng số, dưới dạng \(a^l=\sigma(z^l)\). Cũng nên lưu ý rằng \(z^l\) có các thành phần \(z^l_j= \sum_k w^l_{jk} a^{l-1}_k+b^l_j\), tức là \(z^l_j\) chính là đầu vào có trọng số của hàm kích hoạt cho nơ-ron \(j\) ở tầng \(l\).
+@@@ 32
+\hypertarget{the-two-assumptions-we-need-about-the-cost-function}{%
+\section{Hai giả định cần có về hàm chi phí}\label{the-two-assumptions-we-need-about-the-cost-function}}
+@@@ 34
+Mục tiêu của lan truyền ngược là tính các đạo hàm riêng \(\partial{}C/\partial{}w\) và \(\partial{}C/\partial{}b\) của hàm chi phí \(C\) theo bất kỳ trọng số \(w\) hay độ lệch \(b\) nào trong mạng. Để lan truyền ngược hoạt động, ta cần đưa ra hai giả định chính về dạng của hàm chi phí. Tuy nhiên, trước khi phát biểu các giả định đó, sẽ hữu ích nếu có sẵn trong đầu một ví dụ về hàm chi phí. Ta sẽ dùng hàm chi phí bậc hai từ chương trước (xem Phương trình \eqref{eq:6}). Theo ký hiệu của mục trước, chi phí bậc hai có dạng
+@@@ 36
+trong đó: \(n\) là tổng số mẫu huấn luyện; tổng được lấy trên từng mẫu huấn luyện \(x\); \(y=y(x)\) là đầu ra mong muốn tương ứng; \(L\) ký hiệu số tầng của mạng; và \(a^L=a^L(x)\) là vectơ các giá trị kích hoạt đầu ra của mạng khi đầu vào là \(x\).
+@@@ 38
+Được rồi, vậy ta cần đưa ra những giả định nào về hàm chi phí \(C\) để có thể áp dụng lan truyền ngược? Giả định thứ nhất ta cần là hàm chi phí có thể được viết dưới dạng trung bình \(C=\frac1n\sum_xC_x\) của các hàm chi phí \(C_x\) cho từng mẫu huấn luyện \(x\). Điều này đúng với hàm chi phí bậc hai, trong đó chi phí cho một mẫu huấn luyện là \(C_x=\frac12\|y-a^L\|^2\). Giả định này cũng sẽ đúng với tất cả các hàm chi phí khác mà ta sẽ gặp trong cuốn sách này.
+@@@ 40
+Lý do ta cần giả định này là vì điều mà lan truyền ngược thực sự cho phép ta làm là tính các đạo hàm riêng \(\partial{}C_x/\partial{}w\) và \(\partial{}C_x/\partial{}b\) cho một mẫu huấn luyện. Sau đó ta khôi phục \(\partial{}C/\partial{}w\) và \(\partial{}C/\partial{}b\) bằng cách lấy trung bình trên các mẫu huấn luyện. Thực ra, với giả định này, ta sẽ giả sử mẫu huấn luyện \(x\) đã được cố định, và bỏ chỉ số dưới \(x\), viết chi phí \(C_x\) thành \(C\). Cuối cùng ta sẽ đưa \(x\) trở lại, nhưng hiện tại nó chỉ gây phiền phức về ký hiệu nên tốt hơn là để ngầm định.
+@@@ 42
+Giả định thứ hai ta đưa ra về chi phí là nó có thể được viết như một hàm của các đầu ra từ mạng nơ-ron:
+\nndlimg{figures/pdf/p064-x453.png}{305.0pt}
+Ví dụ, hàm chi phí bậc hai thỏa mãn yêu cầu này, vì chi phí bậc hai cho một mẫu huấn luyện \(x\) có thể được viết thành
+@@@ 44
+và do đó là một hàm của các giá trị kích hoạt đầu ra. Tất nhiên, hàm chi phí này cũng phụ thuộc vào đầu ra mong muốn \(y\), và có thể bạn thắc mắc tại sao ta không coi chi phí cũng là một hàm của \(y\). Tuy nhiên, hãy nhớ rằng mẫu huấn luyện đầu vào \(x\) đã cố định, và vì vậy đầu ra \(y\) cũng là một tham số cố định. Đặc biệt, nó không phải là thứ ta có thể thay đổi bằng cách thay đổi trọng số và độ lệch theo bất kỳ cách nào, tức là nó không phải là thứ mạng nơ-ron học. Và vì vậy, hợp lý khi coi \(C\) là một hàm chỉ của các giá trị kích hoạt đầu ra \(a^L\), với \(y\) chỉ là một tham số giúp xác định hàm đó.
+@@@ 46
+\hypertarget{the-hadamard-product-zzimath00675zz}{%
+\section{Tích Hadamard, \(s\odot{}t\)}\label{the-hadamard-product-zzimath00675zz}}
+@@@ 48
+Thuật toán lan truyền ngược dựa trên các phép toán đại số tuyến tính thông dụng -- những thứ như cộng vectơ, nhân vectơ với ma trận, v.v. Nhưng có một phép toán ít phổ biến hơn một chút. Cụ thể, giả sử \(s\) và \(t\) là hai vectơ có cùng số chiều. Khi đó ta dùng \(s\odot{}t\) để ký hiệu tích theo từng phần tử của hai vectơ. Như vậy các thành phần của \(s\odot{}t\) chính là \((s \odot t)_j = s_j t_j\). Ví dụ,
+@@@ 50
+Kiểu nhân theo từng phần tử này đôi khi được gọi là \emph{tích Hadamard} hay \emph{tích Schur}. Ta sẽ gọi nó là tích Hadamard. Các thư viện ma trận tốt thường cung cấp cách tính nhanh tích Hadamard, và điều đó rất tiện lợi khi cài đặt lan truyền ngược.
+@@@ 52
+\hypertarget{the-four-fundamental-equations-behind-backpropagation}{%
+\section{Bốn phương trình nền tảng của lan truyền ngược}\label{the-four-fundamental-equations-behind-backpropagation}}
+@@@ 54
+Lan truyền ngược là việc tìm hiểu xem thay đổi các trọng số và độ lệch trong mạng làm thay đổi hàm chi phí như thế nào. Rốt cuộc, điều này có nghĩa là tính các đạo hàm riêng \(\partial{}C/\partial{}w^l_{jk}\) và \(\partial{}C/\partial{}b^l_j\). Nhưng để tính chúng, trước hết ta đưa vào một đại lượng trung gian, \(\delta^l_j\), mà ta gọi là \emph{sai số} (error) tại nơ-ron thứ \(j\) ở tầng thứ \(l\). Lan truyền ngược sẽ cho ta một quy trình để tính sai số \(\delta^l_j\), rồi liên hệ \(\delta^l_j\) với \(\partial{}C/\partial{}w^l_{jk}\) và \(\partial{}C/\partial{}b^l_j\).
+@@@ 56
+Để hiểu sai số được định nghĩa như thế nào, hãy tưởng tượng có một con quỷ trong mạng nơ-ron của chúng ta:
+\nndlimg{figures/pdf/p065-x459.png}{361.5pt}
+Con quỷ ngồi tại nơ-ron thứ \(j\) ở tầng \(l\). Khi đầu vào đi đến nơ-ron, con quỷ can thiệp vào hoạt động của nơ-ron. Nó thêm một thay đổi nhỏ \(\Delta{}z^l_j\) vào đầu vào có trọng số của nơ-ron, sao cho thay vì cho ra \(\sigma(z^l_j)\), nơ-ron lại cho ra \(\sigma(z^l_j+\Delta{}z^l_j)\). Thay đổi này lan truyền qua các tầng sau trong mạng, cuối cùng khiến chi phí tổng thể thay đổi một lượng \(\frac{\partial{}C}{\partial{}z^l_j}\Delta{}z^l_j\).
+@@@ 58
+Giờ đây, con quỷ này là một con quỷ tốt bụng, và nó đang cố giúp bạn cải thiện chi phí, tức là nó đang cố tìm một \(\Delta{}z^l_j\) làm cho chi phí nhỏ hơn. Giả sử \(\partial{}C/\partial{}z^l_j\) có giá trị lớn (dương hoặc âm). Khi đó con quỷ có thể giảm chi phí khá nhiều bằng cách chọn \(\Delta{}z^l_j\) có dấu ngược với \(\partial{}C/\partial{}z^l_j\). Ngược lại, nếu \(\partial{}C/\partial{}z^l_j\) gần bằng không, thì con quỷ hầu như không thể cải thiện chi phí bằng cách làm nhiễu đầu vào có trọng số \(z^l_j\). Theo những gì con quỷ có thể nhận biết, nơ-ron đã khá gần tối ưu\footnote{Tất nhiên, điều này chỉ đúng với những thay đổi nhỏ \(\Delta{}z^l_j\). Ta sẽ giả định rằng con quỷ bị ràng buộc chỉ được tạo những thay đổi nhỏ như vậy.}. Và vì vậy, theo một nghĩa heuristic, \(\partial{}C/\partial{}z^l_j\) là một thước đo sai số tại nơ-ron.
+@@@ 60
+Lấy cảm hứng từ câu chuyện này, ta định nghĩa sai số \(\delta^l_j\) của nơ-ron \(j\) ở tầng \(l\) là
+@@@ 62
+Theo quy ước thông thường, ta dùng \(\delta{}^l\) để ký hiệu vectơ các sai số gắn với tầng \(l\). Lan truyền ngược sẽ cho ta một cách tính \(\delta{}^l\) cho mọi tầng, rồi liên hệ các sai số đó với những đại lượng ta thực sự quan tâm, \(\partial{}C/\partial{}w^l_{jk}\) và \(\partial{}C/\partial{}b^l_j\).
+@@@ 64
+Có thể bạn thắc mắc tại sao con quỷ lại thay đổi đầu vào có trọng số \(z^l_j\). Chắc hẳn sẽ tự nhiên hơn nếu hình dung con quỷ thay đổi giá trị kích hoạt đầu ra \(a^l_j\), và khi đó ta sẽ dùng \(\frac{\partial{}C}{\partial{}a^l_j}\) làm thước đo sai số. Thực ra, nếu làm vậy, mọi thứ diễn ra khá tương tự như phần thảo luận bên dưới. Nhưng hóa ra nó khiến việc trình bày lan truyền ngược phức tạp hơn một chút về mặt đại số. Vì vậy ta sẽ giữ \(\delta^l_j=\frac{\partial{}C}{\partial{}z^l_j}\) làm thước đo sai số\footnote{Trong các bài toán phân loại như MNIST, thuật ngữ ``sai số'' (error) đôi khi được dùng để chỉ tỷ lệ phân loại sai. Ví dụ, nếu mạng nơ-ron phân loại đúng 96.0 phần trăm các chữ số, thì sai số là 4.0 phần trăm. Rõ ràng nghĩa này khá khác so với các vectơ \(\delta\) của chúng ta. Trong thực tế, bạn sẽ không gặp khó khăn gì khi phân biệt nghĩa nào đang được dùng trong từng trường hợp.}.
+@@@ 66
+\textbf{Kế hoạch tấn công}: Lan truyền ngược được xây dựng xoay quanh bốn phương trình nền tảng. Gộp lại, các phương trình đó cho ta cách tính cả sai số \(\delta{}^l\) lẫn gradient của hàm chi phí. Tôi phát biểu bốn phương trình đó bên dưới. Tuy nhiên, xin lưu ý: bạn đừng kỳ vọng tiếp thu các phương trình ngay tức thì. Kỳ vọng như vậy sẽ dẫn đến thất vọng. Thực tế, các phương trình lan truyền ngược hàm chứa nhiều điều đến mức để hiểu rõ chúng đòi hỏi khá nhiều thời gian và sự kiên nhẫn khi bạn dần dần đi sâu hơn vào các phương trình. Tin tốt là sự kiên nhẫn đó sẽ được đền đáp gấp nhiều lần. Và vì vậy, phần thảo luận trong mục này chỉ là bước khởi đầu, giúp bạn trên con đường hiểu thấu đáo các phương trình.

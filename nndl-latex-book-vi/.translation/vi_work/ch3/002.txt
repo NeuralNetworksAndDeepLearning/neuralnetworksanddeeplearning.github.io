@@ -1,0 +1,86 @@
+@@@ 114
+Còn ý nghĩa trực quan của entropy chéo thì sao? Ta nên suy nghĩ về nó như thế nào? Giải thích sâu về điều này sẽ đưa ta đi xa hơn mức tôi muốn. Tuy nhiên, cũng nên nhắc đến một cách diễn giải chuẩn về entropy chéo xuất phát từ lý thuyết thông tin. Nói đại khái, ý tưởng là entropy chéo là thước đo của sự ngạc nhiên. Cụ thể, nơ-ron của chúng ta đang cố tính hàm \(x\to y=y(x)\). Nhưng thay vào đó, nó tính hàm \(x \to a=a(x)\). Giả sử ta coi a là xác suất ước lượng của nơ-ron rằng \(y\) bằng 1, và \(1-a\) là xác suất ước lượng rằng giá trị đúng của \(y\) là 0. Khi đó entropy chéo đo mức độ ``ngạc nhiên'' trung bình của ta khi biết giá trị thực của \(y\). Ta ít ngạc nhiên nếu đầu ra đúng như ta kỳ vọng, và rất ngạc nhiên nếu đầu ra nằm ngoài dự đoán. Tất nhiên, tôi chưa nói chính xác ``ngạc nhiên'' nghĩa là gì, nên điều này có lẽ nghe như những lời sáo rỗng. Nhưng thực ra có một cách chính xác theo lý thuyết thông tin để nói ngạc nhiên nghĩa là gì. Không may là tôi không biết một bài thảo luận nào ngắn gọn, tốt và tự đầy đủ về chủ đề này có sẵn trên mạng. Nhưng nếu muốn tìm hiểu sâu hơn, Wikipedia có một \href{http://en.wikipedia.org/wiki/Cross_entropy\#Motivation}{bản tóm tắt ngắn} giúp bạn bắt đầu đúng hướng. Và các chi tiết có thể được bổ sung bằng cách tìm hiểu nội dung về bất đẳng thức Kraft trong chương 5 của cuốn sách về lý thuyết thông tin của \href{http://books.google.ca/books?id=VWq5GG6ycxMC}{Cover và Thomas}.
+\nndlhead{Bài toán}
+\begin{itemize}
+\tightlist
+\item
+  Chúng ta đã thảo luận kỹ về sự chậm học có thể xảy ra khi các nơ-ron đầu ra bão hòa, trong các mạng dùng chi phí bậc hai để huấn luyện. Một yếu tố khác có thể cản trở việc học là sự có mặt của số hạng \(x_j\) trong Phương trình \eqref{eq:61}. Vì số hạng này, khi một đầu vào \(x_j\) gần bằng không, trọng số tương ứng \(w_j\) sẽ học chậm. Hãy giải thích tại sao không thể loại bỏ số hạng \(x_j\) bằng một lựa chọn khéo léo cho hàm chi phí.
+\end{itemize}
+@@@ 116
+\hypertarget{softmax}{%
+\subsection{Softmax}\label{softmax}}
+@@@ 118
+Trong chương này, chúng ta chủ yếu dùng chi phí entropy chéo để giải quyết vấn đề chậm học. Tuy nhiên, tôi muốn mô tả ngắn gọn một cách tiếp cận khác cho vấn đề này, dựa trên cái gọi là các tầng nơ-ron \emph{softmax}. Chúng ta sẽ không thực sự dùng tầng softmax trong phần còn lại của chương, vì vậy nếu đang rất vội, bạn có thể chuyển sang mục tiếp theo. Tuy nhiên, softmax vẫn đáng để hiểu, một phần vì bản thân nó thú vị, và một phần vì ta sẽ dùng các tầng softmax ở Chương 6, khi thảo luận về mạng nơ-ron sâu.
+@@@ 120
+Ý tưởng của softmax là định nghĩa một loại tầng đầu ra mới cho mạng nơ-ron. Nó bắt đầu giống như với một tầng sigmoid, bằng cách tạo ra các đầu vào có trọng số\footnote{Khi mô tả softmax, chúng ta sẽ thường xuyên dùng các ký hiệu đã giới thiệu ở chương trước. Bạn có thể muốn xem lại chương đó nếu cần nhớ lại ý nghĩa của các ký hiệu.} \(z^L_j=\sum_kw^L_{jk}a^{L-1}_k+b^L_j\). Tuy nhiên, ta không áp dụng hàm sigmoid để có đầu ra. Thay vào đó, trong một tầng softmax, ta áp dụng cái gọi là hàm softmax lên các \(z^L_j\). Theo hàm này, giá trị kích hoạt \(a^L_j\) của nơ-ron đầu ra thứ \(j\) là
+@@@ 122
+trong đó ở mẫu số ta lấy tổng trên tất cả các nơ-ron đầu ra.
+@@@ 124
+Nếu bạn chưa quen với hàm softmax, Phương trình \eqref{eq:78} có thể trông khá khó hiểu. Chắc chắn không hiển nhiên tại sao ta lại muốn dùng hàm này. Và cũng không hiển nhiên là nó sẽ giúp ta giải quyết vấn đề chậm học. Để hiểu rõ hơn Phương trình \eqref{eq:78}, giả sử ta có một mạng với bốn nơ-ron đầu ra, và bốn đầu vào có trọng số tương ứng, mà ta sẽ ký hiệu là \(z^L_1,z^L_2,z^L_3,\) và \(z^L_4\). Hình \protect\hyperlink{softmax}{Softmax} cho thấy đồ thị của các giá trị kích hoạt đầu ra tương ứng với các đầu vào khác nhau\footnote{Đoạn này được chuyển thể từ một hoạt cảnh trong phiên bản trực tuyến của cuốn sách.}.
+@@@ 126
+\emph{Phương trình \eqref{eq:78} với các giá trị cố định khác nhau của \(z^L_{1,2,3}\) và \(z^L_4\) thay đổi. Chỉ số \(L\) được lược bỏ cho rõ ràng.}
+\nndlfig{figures/latex-edition/ch3/animation_softmax.png}{0.60}
+\emph{Phương trình \eqref{eq:78} với các giá trị cố định khác nhau của \(z^L_{1,2,3}\) và \(z^L_4\) thay đổi. Chỉ số \(L\) được lược bỏ cho rõ ràng.}
+@@@ 128
+Khi tăng \(z^L_4\), bạn sẽ thấy giá trị kích hoạt đầu ra tương ứng, \(a^L_4\), tăng lên, và các giá trị kích hoạt đầu ra khác giảm xuống. Tương tự, nếu giảm \(z^L_4\) thì \(a^L_4\) sẽ giảm, và tất cả các giá trị kích hoạt đầu ra khác sẽ tăng. Thực ra, nếu quan sát kỹ, bạn sẽ thấy trong cả hai trường hợp, tổng thay đổi ở các giá trị kích hoạt khác bù trừ chính xác cho thay đổi ở \(a^L_4\). Lý do là các giá trị kích hoạt đầu ra được bảo đảm luôn có tổng bằng 1, như ta có thể chứng minh bằng Phương trình \eqref{eq:78} và một chút đại số:
+@@@ 130
+Kết quả là nếu \(a^L_4\) tăng, thì các giá trị kích hoạt đầu ra khác phải giảm với cùng tổng lượng, để bảo đảm tổng của tất cả các giá trị kích hoạt vẫn bằng 1. Và tất nhiên, các nhận định tương tự cũng đúng với tất cả các giá trị kích hoạt khác.
+@@@ 132
+Phương trình \eqref{eq:78} cũng hàm ý rằng các giá trị kích hoạt đầu ra đều dương, vì hàm mũ luôn dương. Kết hợp điều này với nhận xét ở đoạn trước, ta thấy đầu ra của tầng softmax là một tập các số dương có tổng bằng 1. Nói cách khác, đầu ra của tầng softmax có thể được coi là một phân phối xác suất.
+@@@ 134
+Việc tầng softmax cho ra một phân phối xác suất là khá dễ chịu. Trong nhiều bài toán, sẽ tiện lợi nếu có thể diễn giải giá trị kích hoạt đầu ra \(a^L_j\) là ước lượng của mạng về xác suất đầu ra đúng là \(j\). Vì vậy, chẳng hạn, trong bài toán phân loại MNIST, ta có thể diễn giải \(a^L_j\) là xác suất ước lượng của mạng rằng chữ số đúng là \(j\).
+@@@ 136
+Ngược lại, nếu tầng đầu ra là một tầng sigmoid, thì chắc chắn ta không thể giả định rằng các giá trị kích hoạt tạo thành một phân phối xác suất. Tôi sẽ không chứng minh tường minh, nhưng hẳn là hợp lý khi cho rằng các giá trị kích hoạt từ một tầng sigmoid nói chung sẽ không tạo thành một phân phối xác suất. Và vì vậy với một tầng đầu ra sigmoid, ta không có một cách diễn giải đơn giản như vậy cho các giá trị kích hoạt đầu ra.
+\nndlhead{Bài tập}
+\begin{itemize}
+\tightlist
+\item
+  Xây dựng một ví dụ cho thấy tường minh rằng trong một mạng có tầng đầu ra sigmoid, các giá trị kích hoạt đầu ra \(a^L_j\) không phải lúc nào cũng có tổng bằng 1.
+\end{itemize}
+@@@ 138
+Chúng ta đang bắt đầu có cảm nhận về hàm softmax và cách các tầng softmax hoạt động. Để điểm lại những gì đã có: các hàm mũ trong Phương trình \eqref{eq:78} bảo đảm rằng mọi giá trị kích hoạt đầu ra đều dương. Và tổng ở mẫu số của Phương trình \eqref{eq:78} bảo đảm rằng các đầu ra softmax có tổng bằng 1. Vì vậy dạng cụ thể đó không còn có vẻ bí ẩn nữa: đúng hơn, đó là một cách tự nhiên để bảo đảm các giá trị kích hoạt đầu ra tạo thành một phân phối xác suất. Bạn có thể coi softmax là một cách co giãn lại các \(z^L_j\), rồi ép chúng lại với nhau để tạo thành một phân phối xác suất.
+\nndlhead{Bài tập}
+\begin{itemize}
+\item
+  \textbf{Tính đơn điệu của softmax} Chứng minh rằng \(\partial a^L_j / \partial z^L_k\) dương nếu \(j=k\) và âm nếu \(j\ne k\). Hệ quả là việc tăng \(z^L_j\) chắc chắn làm tăng giá trị kích hoạt đầu ra tương ứng, \(a^L_j\), và sẽ làm giảm tất cả các giá trị kích hoạt đầu ra khác. Ta đã thấy điều này qua thực nghiệm với các thanh trượt, nhưng đây là một chứng minh chặt chẽ.
+\item
+  \textbf{Tính phi cục bộ của softmax} Một điều hay ở các tầng sigmoid là đầu ra \(a^L_j\) là một hàm của đầu vào có trọng số tương ứng, \(a^L_j=\sigma(z^L_j)\). Hãy giải thích tại sao điều này không đúng với tầng softmax: mỗi giá trị kích hoạt đầu ra \(a^L_j\) phụ thuộc vào tất cả các đầu vào có trọng số.
+\end{itemize}
+\nndlhead{Bài toán}
+\begin{itemize}
+\tightlist
+\item
+  \textbf{Đảo ngược tầng softmax} Giả sử ta có một mạng nơ-ron với tầng đầu ra softmax, và đã biết các giá trị kích hoạt \(a^L_j\). Chứng minh rằng các đầu vào có trọng số tương ứng có dạng \(z^L_j=\ln a^L_j+C\), với một hằng số \(C\) nào đó không phụ thuộc vào \(j\).
+\end{itemize}
+@@@ 140
+\textbf{Vấn đề chậm học:} Giờ đây chúng ta đã khá quen thuộc với các tầng nơ-ron softmax. Nhưng ta chưa thấy tầng softmax giúp giải quyết vấn đề chậm học như thế nào. Để hiểu điều đó, hãy định nghĩa hàm chi phí \emph{log-likelihood} (hàm hợp lý logarit). Ta sẽ dùng \(x\) để ký hiệu một đầu vào huấn luyện của mạng, và \(y\) để ký hiệu đầu ra mong muốn tương ứng. Khi đó chi phí log-likelihood gắn với đầu vào huấn luyện này là
+@@@ 142
+Vì vậy, chẳng hạn, nếu ta đang huấn luyện với các ảnh MNIST và đưa vào một ảnh chữ số 7, thì chi phí log-likelihood là \(-\ln a^L_7\). Để thấy điều này có ý nghĩa trực quan, hãy xét trường hợp mạng đang làm tốt, tức là nó tự tin đầu vào là chữ số 7. Khi đó nó sẽ ước lượng xác suất tương ứng \(a^L_7\) gần bằng 1, và vì vậy chi phí \(-\ln a^L_7\) sẽ nhỏ. Ngược lại, khi mạng làm chưa tốt, xác suất \(a^L_7\) sẽ nhỏ hơn, và chi phí \(-\ln a^L_7\) sẽ lớn hơn. Vì vậy chi phí log-likelihood hoạt động đúng như ta mong đợi ở một hàm chi phí.
+@@@ 144
+Còn vấn đề chậm học thì sao? Để phân tích điều đó, hãy nhớ lại rằng chìa khóa của sự chậm học là hành vi của các đại lượng \(\partial C/\partial w^L_{jk}\) và \(\partial C/\partial b^L_j\). Tôi sẽ không trình bày tường minh phép suy dẫn -- tôi sẽ yêu cầu bạn làm trong các bài toán bên dưới -- nhưng với một chút đại số, bạn có thể chứng minh rằng\footnote{Lưu ý rằng ở đây tôi đang lạm dụng ký hiệu, dùng \(y\) theo cách hơi khác so với đoạn trước. Ở đoạn trước, ta dùng \(y\) để ký hiệu đầu ra mong muốn của mạng -- ví dụ, cho ra ``7'' nếu đầu vào là ảnh chữ số 7. Nhưng trong các phương trình sau đây, tôi dùng \(y\) để ký hiệu vectơ các giá trị kích hoạt đầu ra tương ứng với 7, tức là một vectơ toàn số 0, ngoại trừ số 1 ở vị trí thứ 7.}
+@@@ 146
+\frac{\partial C}{\partial w^L_{jk}}  =  a^{L-1}_k (a^L_j-y_j)\tag{82}\label{eq:82}
+\end{equation}
+Các phương trình này giống với các biểu thức tương tự thu được trong phân tích entropy chéo trước đó. Hãy so sánh, chẳng hạn, Phương trình \eqref{eq:82} với Phương trình \eqref{eq:67}. Đó là cùng một phương trình, dù ở phương trình sau tôi đã lấy trung bình trên các mẫu huấn luyện. Và, giống như trong phân tích trước, các biểu thức này bảo đảm rằng ta sẽ không gặp phải sự chậm học. Thực ra, sẽ hữu ích nếu coi một tầng đầu ra softmax với chi phí log-likelihood là khá giống với một tầng đầu ra sigmoid với chi phí entropy chéo.
+@@@ 148
+Với sự tương đồng này, bạn nên dùng tầng đầu ra sigmoid và entropy chéo, hay tầng đầu ra softmax và log-likelihood? Thực ra, trong nhiều tình huống cả hai cách tiếp cận đều hoạt động tốt. Trong phần còn lại của chương này, chúng ta sẽ dùng tầng đầu ra sigmoid với chi phí entropy chéo. Sau này, ở Chương 6, đôi khi chúng ta sẽ dùng tầng đầu ra softmax với chi phí log-likelihood. Lý do của việc chuyển đổi là để một số mạng sau này của chúng ta giống hơn với các mạng trong một số bài báo học thuật có ảnh hưởng. Nói theo nguyên tắc chung hơn, softmax cộng log-likelihood đáng dùng mỗi khi bạn muốn diễn giải các giá trị kích hoạt đầu ra như xác suất. Đó không phải lúc nào cũng là mối quan tâm, nhưng có thể hữu ích với các bài toán phân loại (như MNIST) gồm các lớp rời nhau.
+\nndlhead{Bài toán}
+\begin{itemize}
+\item
+  Suy ra các Phương trình \eqref{eq:81} và \eqref{eq:82}.
+\item
+  \textbf{Cái tên ``softmax'' từ đâu mà có?} Giả sử ta thay đổi hàm softmax sao cho các giá trị kích hoạt đầu ra được cho bởi
+@@@ 150
+  trong đó \(c\) là một hằng số dương. Lưu ý rằng \(c=1\) ứng với hàm softmax chuẩn. Nhưng nếu dùng một giá trị \(c\) khác, ta được một hàm khác, dù vậy về mặt định tính vẫn khá giống softmax. Cụ thể, chứng minh rằng các giá trị kích hoạt đầu ra tạo thành một phân phối xác suất, giống như softmax thông thường. Giả sử ta cho \(c\) trở nên lớn, tức là \(c\to \infty\). Giá trị giới hạn của các giá trị kích hoạt đầu ra \(a^L_j\) là gì? Sau khi giải bài toán này, bạn sẽ thấy rõ tại sao ta coi hàm với \(c=1\) là một phiên bản ``làm mềm'' của hàm cực đại. Đó là nguồn gốc của thuật ngữ ``softmax'' (cực đại mềm).
+\item
+  \textbf{Lan truyền ngược với softmax và chi phí log-likelihood} Ở chương trước, ta đã suy ra thuật toán lan truyền ngược cho một mạng chứa các tầng sigmoid. Để áp dụng thuật toán cho một mạng có tầng softmax, ta cần tìm một biểu thức cho sai số \(\delta^L_j \equiv \partial C / \partial z^L_j\) ở tầng cuối. Chứng minh rằng một biểu thức phù hợp là:
+@@@ 152
+  Dùng biểu thức này, ta có thể áp dụng thuật toán lan truyền ngược cho một mạng dùng tầng đầu ra softmax và chi phí log-likelihood.
+\end{itemize}
+@@@ 154
+\hypertarget{overfitting-and-regularization}{%
+\section{Quá khớp và chính quy hóa}\label{overfitting-and-regularization}}
+@@@ 156
+Nhà vật lý đoạt giải Nobel Enrico Fermi từng được hỏi ý kiến về một mô hình toán học mà vài đồng nghiệp đề xuất như lời giải cho một bài toán vật lý quan trọng chưa được giải. Mô hình phù hợp rất tốt với thực nghiệm, nhưng Fermi tỏ ra hoài nghi. Ông hỏi có bao nhiêu tham số tự do có thể điều chỉnh trong mô hình. Câu trả lời là ``Bốn''. Fermi đáp\footnote{Câu trích dẫn này lấy từ một bài viết thú vị của \href{http://www.nature.com/nature/journal/v427/n6972/full/427297a.html}{Freeman Dyson}, một trong những người đã đề xuất mô hình sai lầm đó. Có thể tìm thấy một chú voi bốn tham số \href{http://www.johndcook.com/blog/2011/06/21/how-to-fit-an-elephant/}{tại đây}.} : ``Tôi nhớ bạn tôi, Johnny von Neumann, từng nói rằng với bốn tham số tôi có thể khớp được một con voi, và với năm tham số tôi có thể khiến nó ngoe nguẩy cái vòi.''.
+@@@ 158
+Tất nhiên, điểm mấu chốt là các mô hình có số lượng lớn tham số tự do có thể mô tả một phạm vi hiện tượng rộng đến kinh ngạc. Ngay cả khi một mô hình như vậy phù hợp tốt với dữ liệu hiện có, điều đó không khiến nó trở thành một mô hình tốt. Có thể nó chỉ có nghĩa là mô hình có đủ tự do để mô tả gần như bất kỳ tập dữ liệu nào có kích thước như vậy, mà không nắm bắt được hiểu biết thực sự nào về hiện tượng bên dưới. Khi điều đó xảy ra, mô hình sẽ hoạt động tốt với dữ liệu hiện có, nhưng sẽ không tổng quát hóa được cho các tình huống mới. Phép thử thực sự của một mô hình là khả năng đưa ra dự đoán trong những tình huống mà nó chưa từng gặp trước đây.

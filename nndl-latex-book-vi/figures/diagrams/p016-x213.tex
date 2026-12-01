@@ -1,0 +1,14 @@
+\begin{tikzpicture}[nndl]
+\nandgate{80}{60} \nandgate{171}{24} \nandgate{171}{95} \nandgate{263}{60} \nandgate{263}{131}
+\node at (22,24) {$x_1$}; \node at (23,96) {$x_2$};
+\draw (36,18) -- (171,18);  \draw (36,101) -- (171,101);
+\draw (57,18) |- (80,51);   \draw (57,101) |- (80,69);
+\fill (57,18) circle[radius=1.6pt]; \fill (57,101) circle[radius=1.6pt];
+\draw (117,60) -- (140,60);
+\draw (140,32) -- (140,125); \draw (140,32) -- (171,32); \draw (140,87) -- (171,87);
+\draw (140,125) -- (263,125); \draw (140,137) -- (263,137); \draw (140,125) -- (140,137);
+\fill (140,60) circle[radius=1.6pt]; \fill (140,87) circle[radius=1.6pt]; \fill (140,125) circle[radius=1.6pt];
+\draw (208,24) -- (232,24) |- (263,51);  \draw (208,95) -- (232,95) |- (263,69);
+\draw (300,60) -- (361,60) node[right] {tổng: $x_1 \oplus x_2$};
+\draw (301,131) -- (353,131) node[right] {bit nhớ: $x_1x_2$};
+\end{tikzpicture}

@@ -1,0 +1,83 @@
+@@@ 0
+\hypertarget{chapter-3-improving-the-way-neural-networks-learn}{%
+\chapter{Cải thiện cách mạng nơ-ron học}\label{chapter-3-improving-the-way-neural-networks-learn}}
+@@@ 2
+Khi một người chơi golf mới bắt đầu học, họ thường dành phần lớn thời gian để luyện cú swing cơ bản. Chỉ dần dần họ mới phát triển các cú đánh khác, học cách chip, draw và fade bóng, dựa trên và điều chỉnh cú swing cơ bản của mình. Tương tự như vậy, cho đến giờ chúng ta tập trung vào việc hiểu thuật toán lan truyền ngược. Đó là ``cú swing cơ bản'' của chúng ta, nền tảng cho việc học trong phần lớn các công trình về mạng nơ-ron. Trong chương này, tôi giải thích một loạt kỹ thuật có thể dùng để cải tiến cài đặt lan truyền ngược cơ bản của chúng ta, và nhờ đó cải thiện cách mạng của chúng ta học.
+@@@ 4
+Các kỹ thuật chúng ta sẽ phát triển trong chương này bao gồm: một lựa chọn tốt hơn cho hàm chi phí, gọi là \protect\hyperlink{chapter-3-improving-the-way-neural-networks-learn}{hàm chi phí entropy chéo} (cross-entropy); bốn phương pháp được gọi là \protect\hyperlink{overfitting-and-regularization}{``chính quy hóa''} (regularization) (chính quy hóa L1 và L2, dropout, và mở rộng nhân tạo dữ liệu huấn luyện), giúp mạng tổng quát hóa tốt hơn ra ngoài dữ liệu huấn luyện; một phương pháp tốt hơn để \protect\hyperlink{weight-initialization}{khởi tạo các trọng số} của mạng; và một tập các heuristic giúp chọn \protect\hyperlink{how-to-choose-a-neural-networks-hyper-parameters}{siêu tham số tốt cho mạng}. Tôi cũng sẽ điểm qua một số \protect\hyperlink{other-techniques}{kỹ thuật khác} ở mức ít chi tiết hơn. Các phần thảo luận phần lớn độc lập với nhau, vì vậy bạn có thể đọc nhảy cóc nếu muốn. Chúng ta cũng sẽ cài đặt nhiều kỹ thuật trong số này thành \protect\hyperlink{handwriting-recognition-revisited-the-code}{mã chạy được}, và dùng chúng để cải thiện kết quả đạt được trên bài toán phân loại chữ viết tay đã nghiên cứu ở Chương 1.
+@@@ 6
+Tất nhiên, chúng ta chỉ đề cập đến một vài trong số rất, rất nhiều kỹ thuật đã được phát triển cho mạng nơ-ron. Triết lý ở đây là cách tốt nhất để bước vào kho tàng kỹ thuật phong phú đó là nghiên cứu sâu một vài kỹ thuật quan trọng nhất. Nắm vững những kỹ thuật quan trọng đó không chỉ hữu ích tự thân, mà còn giúp bạn hiểu sâu hơn những vấn đề có thể nảy sinh khi dùng mạng nơ-ron. Điều đó sẽ giúp bạn sẵn sàng nhanh chóng tiếp thu các kỹ thuật khác khi cần.
+@@@ 8
+\hypertarget{the-cross-entropy-cost-function}{%
+\section{Hàm chi phí entropy chéo}\label{the-cross-entropy-cost-function}}
+@@@ 10
+Hầu hết chúng ta đều thấy khó chịu khi mắc sai lầm. Không lâu sau khi bắt đầu học piano, tôi có buổi biểu diễn đầu tiên trước khán giả. Tôi đã hồi hộp, và bắt đầu chơi bản nhạc thấp hơn một quãng tám. Tôi bối rối, và không thể chơi tiếp cho đến khi có người chỉ ra lỗi của tôi. Tôi đã rất xấu hổ. Thế nhưng, dù khó chịu, chúng ta cũng học rất nhanh khi sai một cách rõ ràng. Bạn có thể chắc chắn rằng lần sau khi biểu diễn trước khán giả, tôi đã chơi đúng quãng tám! Ngược lại, chúng ta học chậm hơn khi lỗi của mình kém rõ ràng hơn.
+@@@ 12
+Lý tưởng nhất, ta hy vọng và kỳ vọng rằng mạng nơ-ron của mình sẽ học nhanh từ lỗi của chúng. Liệu đó có phải là điều xảy ra trong thực tế? Để trả lời câu hỏi này, hãy xem một ví dụ đơn giản. Ví dụ gồm một nơ-ron chỉ có một đầu vào:
+\nndlimg{figures/pdf/p084-x584.png}{184.1pt}
+Chúng ta sẽ huấn luyện nơ-ron này làm một việc dễ đến mức buồn cười: biến đầu vào 1 thành đầu ra 0. Tất nhiên, đây là một nhiệm vụ tầm thường đến mức ta có thể dễ dàng tìm ra trọng số và độ lệch phù hợp bằng tay, không cần dùng thuật toán học. Tuy nhiên, hóa ra việc dùng hạ gradient để học trọng số và độ lệch lại rất sáng tỏ. Vì vậy hãy xem nơ-ron học như thế nào.
+@@@ 14
+Để cụ thể, tôi sẽ chọn trọng số ban đầu là 0.6 và độ lệch ban đầu là 0.9. Đây là những lựa chọn chung chung dùng làm điểm bắt đầu học, tôi không chọn chúng vì có gì đặc biệt. Đầu ra ban đầu của nơ-ron là 0.82, vì vậy cần học khá nhiều trước khi nơ-ron tiến gần đến đầu ra mong muốn, 0.0.
+@@@ 16
+Hãy nhấn vào ``Run'' ở góc dưới bên phải để xem nơ-ron học được một đầu ra gần 0.0 hơn nhiều như thế nào. Lưu ý rằng đây không phải là một hoạt cảnh được ghi sẵn, trình duyệt của bạn thực sự đang tính gradient, rồi dùng gradient để cập nhật trọng số và độ lệch, và hiển thị kết quả. (Ghi chú của người dịch: trong ấn bản LaTeX này, hoạt cảnh được thể hiện bằng các đồ thị tĩnh.)
+@@@ 18
+Tốc độ học là \(\eta=0.15\), hóa ra đủ chậm để ta có thể theo dõi những gì đang diễn ra, nhưng đủ nhanh để học được đáng kể chỉ trong vài giây. Chi phí là hàm chi phí bậc hai, \(C\), đã được giới thiệu ở Chương 1. Tôi sẽ sớm nhắc lại dạng chính xác của hàm chi phí, nên bạn không cần lục lại định nghĩa. Lưu ý rằng bạn có thể chạy hoạt cảnh nhiều lần bằng cách nhấn lại vào ``Run''.
+\nndlfig{figures/latex-edition/ch3/animation_31.png}{0.75}
+Như bạn thấy, nơ-ron nhanh chóng học được một trọng số và độ lệch làm giảm chi phí, và cho đầu ra của nơ-ron vào khoảng 0.09. Đó chưa hẳn là đầu ra mong muốn, 0.0, nhưng đã khá tốt. Tuy nhiên, giả sử thay vào đó ta chọn cả trọng số ban đầu và độ lệch ban đầu đều bằng 2.0. Trong trường hợp này, đầu ra ban đầu là 0.98, sai rất nhiều. Hãy xem nơ-ron học cách cho đầu ra 0 như thế nào trong trường hợp này.
+\nndlfig{figures/latex-edition/ch3/animation_32.png}{0.75}
+Dù ví dụ này dùng cùng tốc độ học (\(\eta=0.15\)), ta có thể thấy việc học bắt đầu chậm hơn nhiều. Thực vậy, trong khoảng 150 epoch học đầu tiên, các trọng số và độ lệch gần như không thay đổi gì. Sau đó việc học mới bắt đầu tăng tốc và, giống như ví dụ đầu tiên, đầu ra của nơ-ron nhanh chóng tiến gần 0.0.
+@@@ 20
+Hành vi này thật kỳ lạ khi so sánh với cách con người học. Như tôi đã nói ở đầu mục này, chúng ta thường học nhanh nhất khi sai nghiêm trọng về điều gì đó. Nhưng ta vừa thấy rằng nơ-ron nhân tạo của chúng ta gặp rất nhiều khó khăn khi học trong lúc đang sai nghiêm trọng -- khó khăn hơn nhiều so với khi nó chỉ sai một chút. Hơn nữa, hóa ra hành vi này xảy ra không chỉ trong mô hình đơn giản này, mà cả trong các mạng tổng quát hơn. Tại sao việc học lại chậm như vậy? Và liệu ta có thể tìm cách tránh sự chậm lại này?
+@@@ 22
+Để hiểu nguồn gốc của vấn đề, hãy lưu ý rằng nơ-ron của chúng ta học bằng cách thay đổi trọng số và độ lệch với tốc độ được xác định bởi các đạo hàm riêng của hàm chi phí, \(\partial{}C/\partial{}w\) và \(\partial{}C/\partial{}b\). Vì vậy nói ``việc học chậm'' thực ra cũng giống như nói các đạo hàm riêng đó nhỏ. Thách thức là hiểu tại sao chúng nhỏ. Để hiểu điều đó, hãy tính các đạo hàm riêng. Nhớ lại rằng ta đang dùng hàm chi phí bậc hai, theo Phương trình \eqref{eq:6}, được cho bởi
+@@@ 24
+trong đó \(a\) là đầu ra của nơ-ron khi dùng đầu vào huấn luyện \(x=1\), và \(y=0\) là đầu ra mong muốn tương ứng. Để viết biểu thức này tường minh hơn theo trọng số và độ lệch, hãy nhớ lại rằng \(a=\sigma{}(z)\), trong đó \(z=wx+b\). Dùng quy tắc dây chuyền để lấy đạo hàm theo trọng số và độ lệch, ta được
+@@@ 26
+\frac{\partial C}{\partial b}  = (a-y)\sigma'(z) = a \sigma'(z), \tag{56}\label{eq:56}
+\end{equation}
+trong đó tôi đã thay \(x=1\) và \(y=0\). Để hiểu hành vi của các biểu thức này, hãy xem kỹ hơn số hạng \(\sigma{}'(z)\) ở vế phải. Nhớ lại hình dạng của hàm \(\sigma{}\):
+\nndltikz{figures/tikz/ch3-plot01}
+Từ đồ thị này ta có thể thấy rằng khi đầu ra của nơ-ron gần 1, đường cong trở nên rất phẳng, và do đó \(\sigma{}'(z)\) trở nên rất nhỏ. Khi đó các Phương trình \eqref{eq:55} và \eqref{eq:56} cho ta biết \(\partial{}C/\partial{}w\) và \(\partial{}C/\partial{}b\) trở nên rất nhỏ. Đây chính là nguồn gốc của sự chậm học. Hơn nữa, như ta sẽ thấy một chút sau, sự chậm học xảy ra về cơ bản vì cùng một lý do trong các mạng nơ-ron tổng quát hơn, không chỉ trong ví dụ đơn giản mà ta đang thử nghiệm.
+@@@ 28
+\hypertarget{introducing-the-cross-entropy-cost-function}{%
+\subsection{Giới thiệu hàm chi phí entropy chéo}\label{introducing-the-cross-entropy-cost-function}}
+@@@ 30
+Làm thế nào để giải quyết sự chậm học? Hóa ra ta có thể giải quyết vấn đề bằng cách thay chi phí bậc hai bằng một hàm chi phí khác, gọi là entropy chéo. Để hiểu entropy chéo, hãy tạm rời xa mô hình siêu đơn giản của chúng ta một chút. Thay vào đó, giả sử ta đang cố huấn luyện một nơ-ron với nhiều biến đầu vào, \(x_1,x_2,\ldots\), các trọng số tương ứng \(w_1,w_2,\ldots\), và một độ lệch, \(b\):
+\nndlimg{figures/pdf/p086-x591.png}{178.6pt}
+Đầu ra của nơ-ron tất nhiên là \(a=\sigma(z)\), trong đó \(z=\sum_jw_jb_j+b\) là tổng có trọng số của các đầu vào. Ta định nghĩa hàm chi phí entropy chéo cho nơ-ron này bởi
+@@@ 32
+trong đó \(n\) là tổng số mục dữ liệu huấn luyện, tổng được lấy trên tất cả các đầu vào huấn luyện, \(x\), và \(y\) là đầu ra mong muốn tương ứng.
+@@@ 34
+Không hiển nhiên là biểu thức (57) khắc phục được vấn đề chậm học. Thực ra, thẳng thắn mà nói, thậm chí còn không hiển nhiên là gọi nó là một hàm chi phí có hợp lý hay không! Trước khi giải quyết sự chậm học, hãy xem entropy chéo có thể được diễn giải như một hàm chi phí theo nghĩa nào.
+@@@ 36
+Có hai tính chất đặc biệt khiến việc diễn giải entropy chéo như một hàm chi phí là hợp lý. Thứ nhất, nó không âm, tức là \(C>0\). Để thấy điều này, hãy để ý rằng: (a) tất cả các số hạng riêng lẻ trong tổng ở (57) đều âm, vì cả hai logarit đều là logarit của các số nằm trong khoảng từ 0 đến 1; và (b) có một dấu trừ ở phía trước tổng.
+@@@ 38
+Thứ hai, nếu đầu ra thực tế của nơ-ron gần với đầu ra mong muốn với mọi đầu vào huấn luyện \(x\), thì entropy chéo sẽ gần bằng không\footnote{Để chứng minh điều này, tôi cần giả định rằng các đầu ra mong muốn \(y\) đều bằng 0 hoặc 1. Điều này thường đúng khi giải các bài toán phân loại, chẳng hạn, hoặc khi tính các hàm Boole. Để hiểu điều gì xảy ra khi không đưa ra giả định này, hãy xem các bài tập ở cuối mục này.}. Để thấy điều này, giả sử chẳng hạn \(y=0\) và \(a\approx0\) với một đầu vào \(x\) nào đó. Đây là trường hợp nơ-ron đang làm tốt trên đầu vào đó. Ta thấy số hạng thứ nhất trong biểu thức (57) của chi phí triệt tiêu, vì \(y=0\), còn số hạng thứ hai chỉ là \(-\ln(1-a)\approx0\). Phân tích tương tự đúng khi \(y=1\) và \(a\approx1\). Và vì vậy đóng góp vào chi phí sẽ thấp miễn là đầu ra thực tế gần với đầu ra mong muốn.
+@@@ 40
+Tóm lại, entropy chéo là số dương, và tiến về không khi nơ-ron tính đầu ra mong muốn \(y\) ngày càng tốt hơn với mọi đầu vào huấn luyện \(x\). Đây đều là những tính chất mà theo trực giác ta mong đợi ở một hàm chi phí. Thực ra, cả hai tính chất này cũng được thỏa mãn bởi chi phí bậc hai. Vậy đó là tin tốt cho entropy chéo. Nhưng hàm chi phí entropy chéo có ưu điểm là, không giống chi phí bậc hai, nó tránh được vấn đề chậm học. Để thấy điều này, hãy tính đạo hàm riêng của chi phí entropy chéo theo các trọng số. Ta thay \(a=\sigma(z)\) vào (57), và áp dụng quy tắc dây chuyền hai lần, thu được:
+@@@ 42
+Quy đồng mẫu số và rút gọn, biểu thức trở thành:
+@@@ 44
+Dùng định nghĩa của hàm sigmoid, \(\sigma(z)=1/(1+e^{-z})\), cùng một chút biến đổi đại số, ta có thể chứng minh rằng \(\sigma'(z)=\sigma(z)(1-\sigma(z))\). Tôi sẽ yêu cầu bạn kiểm chứng điều này trong một bài tập bên dưới, nhưng hiện tại hãy chấp nhận nó. Ta thấy các số hạng \(\sigma'(z)\) và \(\sigma(z)(1-\sigma(z))\) triệt tiêu nhau trong phương trình ngay phía trên, và nó được rút gọn thành:
+@@@ 46
+Đây là một biểu thức đẹp. Nó cho ta biết tốc độ học của trọng số được điều khiển bởi \(\sigma(z)-y\), tức là bởi sai số ở đầu ra. Sai số càng lớn, nơ-ron học càng nhanh. Đó đúng là điều ta mong đợi theo trực giác. Đặc biệt, nó tránh được sự chậm học gây ra bởi số hạng \(\sigma'(z)\) trong phương trình tương tự cho chi phí bậc hai, Phương trình \eqref{eq:55}. Khi dùng entropy chéo, số hạng \(\sigma'(z)\) bị triệt tiêu, và ta không còn phải lo lắng về việc nó nhỏ nữa. Sự triệt tiêu này là phép màu đặc biệt mà hàm chi phí entropy chéo bảo đảm. Thực ra, đó không hẳn là phép màu. Như ta sẽ thấy sau này, entropy chéo đã được chọn một cách đặc biệt để có đúng tính chất này.
+@@@ 48
+Tương tự, ta có thể tính đạo hàm riêng theo độ lệch. Tôi sẽ không trình bày lại toàn bộ chi tiết, nhưng bạn có thể dễ dàng kiểm chứng rằng
+@@@ 50
+Một lần nữa, điều này tránh được sự chậm học gây ra bởi số hạng \(\sigma'(z)\) trong phương trình tương tự cho chi phí bậc hai, Phương trình \eqref{eq:56}.
+\nndlhead{Bài tập}
+\begin{itemize}
+\tightlist
+\item
+  Kiểm chứng rằng \(\sigma'(z) = \sigma(z)(1-\sigma(z))\)
+\end{itemize}
+@@@ 52
+Hãy quay lại ví dụ đơn giản đã thử nghiệm trước đó, và khám phá điều gì xảy ra khi dùng entropy chéo thay cho chi phí bậc hai. Để định hướng lại, ta sẽ bắt đầu với trường hợp chi phí bậc hai hoạt động tốt, với trọng số ban đầu 0.6 và độ lệch ban đầu 0.9:
+\nndlfig{figures/latex-edition/ch3/animation_33.png}{0.80}
+Không có gì ngạc nhiên, nơ-ron học hoàn toàn tốt trong trường hợp này, giống như trước đó. Và giờ hãy xem trường hợp mà nơ-ron của chúng ta từng bị mắc kẹt, với trọng số và độ lệch đều bắt đầu ở 2.0:
+\nndlfig{figures/latex-edition/ch3/animation_34.png}{0.80}
+Thành công! Lần này nơ-ron học nhanh, đúng như ta hy vọng. Nếu quan sát kỹ, bạn có thể thấy độ dốc của đường cong chi phí ban đầu dốc hơn nhiều so với vùng phẳng ban đầu trên đường cong tương ứng của chi phí bậc hai. Chính độ dốc đó là thứ entropy chéo mang lại cho ta, giúp ta không bị mắc kẹt đúng lúc ta kỳ vọng nơ-ron học nhanh nhất, tức là khi nơ-ron bắt đầu với sai số rất lớn.
+@@@ 54
+Tôi chưa nói tốc độ học nào được dùng trong các ví dụ vừa minh họa. Trước đó, với chi phí bậc hai, ta dùng \(\eta=0.15\). Liệu ta có nên dùng cùng tốc độ học trong các ví dụ mới? Thực ra, khi thay đổi hàm chi phí, không thể nói chính xác dùng ``cùng'' tốc độ học nghĩa là gì; đó là so sánh táo với cam. Với cả hai hàm chi phí, tôi chỉ đơn giản thử nghiệm để tìm một tốc độ học giúp có thể thấy được những gì đang diễn ra. Nếu bạn vẫn tò mò, dù tôi đã nói vậy, thì đây là sự thật: tôi đã dùng \(\eta=0.005\) trong các ví dụ vừa đưa ra.
+@@@ 56
+Bạn có thể phản bác rằng việc thay đổi tốc độ học khiến các đồ thị ở trên trở nên vô nghĩa. Ai quan tâm nơ-ron học nhanh đến mức nào, khi ngay từ đầu lựa chọn tốc độ học của ta đã tùy ý?! Lời phản bác đó đã bỏ lỡ trọng tâm. Trọng tâm của các đồ thị không nằm ở tốc độ học tuyệt đối. Nó nằm ở việc tốc độ học thay đổi như thế nào. Cụ thể, khi dùng chi phí bậc hai, việc học chậm hơn khi nơ-ron sai rõ ràng so với về sau, khi nơ-ron tiến gần đến đầu ra đúng; trong khi với entropy chéo, việc học nhanh hơn khi nơ-ron sai rõ ràng. Những nhận định đó không phụ thuộc vào cách đặt tốc độ học.

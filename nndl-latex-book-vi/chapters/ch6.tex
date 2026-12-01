@@ -1,0 +1,978 @@
+\hypertarget{chapter-6-deep-learning}{%
+\chapter{Học sâu}\label{chapter-6-deep-learning}}
+
+Ở chương trước, chúng ta đã biết rằng các mạng nơ-ron sâu thường khó huấn luyện hơn nhiều so với các mạng nơ-ron nông. Thật đáng tiếc, vì ta có lý do chính đáng để tin rằng nếu huấn luyện được các mạng sâu, chúng sẽ mạnh hơn nhiều so với các mạng nông. Nhưng dù tin tức từ chương trước khá nản lòng, ta sẽ không để nó cản bước. Trong chương này, chúng ta sẽ phát triển các kỹ thuật có thể dùng để huấn luyện mạng sâu, và áp dụng chúng vào thực tế. Chúng ta cũng sẽ nhìn vào bức tranh rộng hơn, điểm qua ngắn gọn những tiến bộ gần đây trong việc dùng mạng sâu cho nhận dạng hình ảnh, nhận dạng giọng nói và các ứng dụng khác. Và chúng ta sẽ có một cái nhìn ngắn, mang tính suy đoán, về tương lai có thể có của mạng nơ-ron và của trí tuệ nhân tạo.
+
+Đây là một chương dài. Để giúp bạn định hướng, hãy cùng đi một vòng tham quan. Các mục chỉ liên kết lỏng lẻo với nhau, vì vậy miễn là bạn có chút hiểu biết cơ bản về mạng nơ-ron, bạn có thể nhảy đến bất kỳ phần nào bạn quan tâm nhất.
+
+Phần chính của chương là giới thiệu một trong những loại mạng sâu được dùng rộng rãi nhất: \protect\hyperlink{introducing-convolutional-networks}{mạng tích chập sâu} (deep convolutional network). Chúng ta sẽ đi qua một ví dụ chi tiết -- kể cả mã nguồn -- về việc dùng mạng tích chập để giải bài toán phân loại chữ số viết tay từ tập dữ liệu MNIST:
+\nndlimg{figures/pdf/p213-x1163.png}{386.3pt}
+Chúng ta sẽ bắt đầu phần trình bày về mạng tích chập với các mạng nông đã dùng để giải bài toán này trước đó trong cuốn sách. Qua nhiều lần lặp, ta sẽ xây dựng các mạng ngày càng mạnh hơn. Trên đường đi, ta sẽ khám phá nhiều kỹ thuật mạnh mẽ: tích chập, gộp (pooling), dùng GPU để huấn luyện nhiều hơn rất nhiều so với các mạng nông trước đây, mở rộng dữ liệu huấn luyện bằng thuật toán (để giảm quá khớp), dùng kỹ thuật dropout (cũng để giảm quá khớp), dùng tổ hợp (ensemble) các mạng, và nhiều kỹ thuật khác. Kết quả sẽ là một hệ thống có hiệu năng gần ngang con người. Trong số 10,000 ảnh kiểm tra MNIST -- những ảnh không được thấy trong quá trình huấn luyện! -- hệ thống của chúng ta sẽ phân loại đúng 9,967 ảnh. Đây là 33 ảnh bị phân loại sai. Lưu ý rằng nhãn đúng nằm ở góc trên bên phải; kết quả phân loại của chương trình nằm ở góc dưới bên phải:
+\nndlimg{figures/pdf/p213-x1164.png}{359.6pt}
+Nhiều ảnh trong số này khó phân loại ngay cả với con người. Ví dụ, hãy xét ảnh thứ ba ở hàng trên cùng. Với tôi, nó trông giống ``9'' hơn là ``8'', vốn là nhãn chính thức. Mạng của chúng ta cũng cho rằng đó là ``9''. Kiểu ``lỗi'' này ít nhất cũng có thể hiểu được, và có lẽ còn đáng khen. Chúng ta kết thúc phần thảo luận về nhận dạng hình ảnh bằng việc điểm qua một số tiến bộ ngoạn mục gần đây trong việc dùng mạng (đặc biệt là mạng tích chập) để nhận dạng hình ảnh.
+
+Phần còn lại của chương thảo luận về học sâu từ một góc nhìn rộng hơn và ít chi tiết hơn. Chúng ta sẽ điểm qua ngắn gọn các mô hình mạng nơ-ron khác, như mạng nơ-ron hồi quy và các đơn vị bộ nhớ dài-ngắn hạn (LSTM), và cách những mô hình đó có thể được áp dụng cho các bài toán nhận dạng giọng nói, xử lý ngôn ngữ tự nhiên và các lĩnh vực khác. Và chúng ta sẽ suy đoán về tương lai của mạng nơ-ron và học sâu, từ những ý tưởng như giao diện người dùng điều khiển bằng ý định, đến vai trò của học sâu trong trí tuệ nhân tạo.
+
+Chương này dựa trên các chương trước của cuốn sách, sử dụng và tích hợp các ý tưởng như lan truyền ngược, chính quy hóa, hàm softmax, v.v. Tuy nhiên, để đọc chương này, bạn không cần đã đọc chi tiết tất cả các chương trước. Dù vậy, đọc Chương 1 về những điều cơ bản của mạng nơ-ron sẽ có ích. Khi dùng các khái niệm từ Chương 2 đến Chương 5, tôi sẽ đưa liên kết để bạn có thể làm quen nếu cần.
+
+Cũng nên lưu ý chương này không phải là gì. Nó không phải là hướng dẫn về các thư viện mạng nơ-ron mới nhất và tốt nhất. Chúng ta cũng sẽ không huấn luyện các mạng sâu với hàng chục tầng để giải các bài toán ở tuyến đầu nghiên cứu. Thay vào đó, trọng tâm là hiểu một số nguyên lý cốt lõi đằng sau mạng nơ-ron sâu, và áp dụng chúng trong bối cảnh đơn giản, dễ hiểu của bài toán MNIST. Nói cách khác: chương này sẽ không đưa bạn đến tận biên giới nghiên cứu. Thay vào đó, mục đích của chương này và các chương trước là tập trung vào những điều cơ bản, và nhờ đó chuẩn bị cho bạn để hiểu được nhiều công trình hiện nay.
+
+\hypertarget{introducing-convolutional-networks}{%
+\section{Giới thiệu mạng tích chập}\label{introducing-convolutional-networks}}
+
+Ở các chương trước, ta đã dạy mạng nơ-ron nhận dạng ảnh chữ số viết tay khá tốt:
+\nndlimg{figures/pdf/p214-x1163.png}{386.3pt}
+Ta đã làm điều này bằng các mạng trong đó các tầng liền kề được kết nối đầy đủ với nhau. Tức là mọi nơ-ron trong mạng đều được kết nối với mọi nơ-ron ở các tầng liền kề:
+\nndlimg{figures/pdf/p215-x1183.png}{347.2pt}
+Cụ thể, với mỗi điểm ảnh trong ảnh đầu vào, ta mã hóa cường độ của điểm ảnh thành giá trị của một nơ-ron tương ứng ở tầng đầu vào. Với các ảnh \(28\times28\) điểm ảnh mà ta đang dùng, điều này có nghĩa là mạng có 784 (\(=28\times28\)) nơ-ron đầu vào. Sau đó ta huấn luyện các trọng số và độ lệch của mạng sao cho đầu ra của mạng -- hy vọng là vậy! -- nhận dạng đúng ảnh đầu vào: `0', `1', `2', \ldots, `8', hoặc `9'.
+
+Các mạng trước đây của chúng ta hoạt động khá tốt: ta đã đạt độ chính xác phân loại trên 98 phần trăm, dùng dữ liệu huấn luyện và kiểm tra từ tập dữ liệu chữ số viết tay MNIST. Nhưng khi ngẫm lại, thật kỳ lạ khi dùng các mạng có tầng kết nối đầy đủ để phân loại hình ảnh. Lý do là kiến trúc mạng như vậy không tính đến cấu trúc không gian của hình ảnh. Chẳng hạn, nó đối xử với các điểm ảnh đầu vào nằm xa nhau và gần nhau hoàn toàn như nhau. Những khái niệm về cấu trúc không gian như vậy thay vào đó phải được suy ra từ dữ liệu huấn luyện. Nhưng nếu thay vì bắt đầu với một kiến trúc mạng như một ``tờ giấy trắng'' (tabula rasa), ta dùng một kiến trúc cố gắng tận dụng cấu trúc không gian thì sao? Trong mục này, tôi mô tả các mạng nơ-ron tích chập\footnote{Nguồn gốc của mạng nơ-ron tích chập có từ những năm 1970. Nhưng bài báo đặt nền móng cho lĩnh vực mạng tích chập hiện đại là bài báo năm 1998, \href{http://yann.lecun.com/exdb/publis/pdf/lecun-98.pdf}{Gradient-based learning applied to document recognition}, của Yann LeCun, Léon Bottou, Yoshua Bengio và Patrick Haffner. LeCun sau đó đã có một \href{https://www.facebook.com/yann.lecun/posts/10152348155137143}{nhận xét} thú vị về thuật ngữ cho mạng tích chập: ``Nguồn cảm hứng thần kinh {[}sinh học{]} trong các mô hình như mạng tích chập là rất mong manh. Đó là lý do tôi gọi chúng là `mạng tích chập' chứ không phải `mạng nơ-ron tích chập', và lý do chúng tôi gọi các nút là `đơn vị' chứ không phải `nơ-ron'\,''. Dù có nhận xét này, mạng tích chập vẫn dùng nhiều ý tưởng giống với các mạng nơ-ron mà ta đã nghiên cứu cho đến giờ: những ý tưởng như lan truyền ngược, hạ gradient, chính quy hóa, các hàm kích hoạt phi tuyến, v.v. Và vì vậy chúng ta sẽ theo thông lệ chung, coi chúng là một loại mạng nơ-ron. Tôi sẽ dùng các thuật ngữ ``mạng nơ-ron tích chập'' và ``mạng tích chập'' thay thế cho nhau. Tôi cũng sẽ dùng các thuật ngữ ``nơ-ron {[}nhân tạo{]}'' và ``đơn vị'' thay thế cho nhau.}. Những mạng này dùng một kiến trúc đặc biệt, đặc biệt thích hợp để phân loại hình ảnh. Dùng kiến trúc này giúp mạng tích chập huấn luyện nhanh. Đến lượt nó, điều này giúp ta huấn luyện các mạng sâu nhiều tầng, vốn rất giỏi phân loại hình ảnh. Ngày nay, các mạng tích chập sâu hoặc một biến thể gần gũi được dùng trong hầu hết các mạng nơ-ron nhận dạng hình ảnh.
+
+Mạng nơ-ron tích chập dùng ba ý tưởng cơ bản: \emph{trường tiếp nhận cục bộ} (local receptive field), \emph{trọng số dùng chung} (shared weights), và \emph{gộp} (pooling). Hãy lần lượt xem từng ý tưởng.
+
+Trường tiếp nhận cục bộ: Trong các tầng kết nối đầy đủ thể hiện trước đó, các đầu vào được vẽ thành một hàng nơ-ron thẳng đứng. Trong mạng tích chập, sẽ hữu ích nếu thay vào đó coi các đầu vào là một hình vuông \(28\times28\) nơ-ron, có giá trị tương ứng với \(28\times28\) cường độ điểm ảnh mà ta dùng làm đầu vào:
+\nndlimg{figures/pdf/p216-x1187.png}{146.3pt}
+Như thường lệ, ta sẽ kết nối các điểm ảnh đầu vào với một tầng nơ-ron ẩn. Nhưng ta sẽ không kết nối mọi điểm ảnh đầu vào với mọi nơ-ron ẩn. Thay vào đó, ta chỉ tạo kết nối trong những vùng nhỏ, cục bộ của ảnh đầu vào.
+
+Chính xác hơn, mỗi nơ-ron ở tầng ẩn thứ nhất sẽ được kết nối với một vùng nhỏ của các nơ-ron đầu vào, chẳng hạn một vùng \(5\times5\), tương ứng với 25 điểm ảnh đầu vào. Vì vậy, với một nơ-ron ẩn cụ thể, ta có thể có các kết nối trông như sau:
+\nndlimg{figures/pdf/p216-x1189.png}{218.9pt}
+Vùng đó trong ảnh đầu vào được gọi là trường tiếp nhận cục bộ của nơ-ron ẩn. Nó là một cửa sổ nhỏ trên các điểm ảnh đầu vào. Mỗi kết nối học một trọng số. Và nơ-ron ẩn cũng học một độ lệch tổng thể. Bạn có thể coi nơ-ron ẩn cụ thể đó đang học cách phân tích trường tiếp nhận cục bộ riêng của nó.
+
+Sau đó ta trượt trường tiếp nhận cục bộ qua toàn bộ ảnh đầu vào. Với mỗi trường tiếp nhận cục bộ, có một nơ-ron ẩn khác nhau ở tầng ẩn thứ nhất. Để minh họa cụ thể, hãy bắt đầu với một trường tiếp nhận cục bộ ở góc trên bên trái:
+\nndlimg{figures/pdf/p217-x1193.png}{311.2pt}
+Rồi ta trượt trường tiếp nhận cục bộ sang phải một điểm ảnh (tức là một nơ-ron), để kết nối với nơ-ron ẩn thứ hai:
+\nndlimg{figures/pdf/p217-x1195.png}{311.2pt}
+Và cứ thế, xây dựng nên tầng ẩn thứ nhất. Lưu ý rằng nếu có một ảnh đầu vào \(28\times28\) và các trường tiếp nhận cục bộ \(5\times5\), thì sẽ có \(24\times24\) nơ-ron ở tầng ẩn. Đó là vì ta chỉ có thể di chuyển trường tiếp nhận cục bộ ngang qua 23 nơ-ron (hoặc xuống 23 nơ-ron), trước khi chạm cạnh phải (hoặc cạnh dưới) của ảnh đầu vào.
+
+Tôi đã minh họa trường tiếp nhận cục bộ được di chuyển mỗi lần một điểm ảnh. Thực ra, đôi khi người ta dùng một độ dài bước trượt (stride) khác. Chẳng hạn, ta có thể di chuyển trường tiếp nhận cục bộ 2 điểm ảnh sang phải (hoặc xuống dưới), khi đó ta nói dùng độ dài bước trượt bằng 2. Trong chương này, ta chủ yếu sẽ giữ độ dài bước trượt bằng 1, nhưng cũng nên biết rằng người ta đôi khi thử nghiệm với các độ dài bước trượt khác nhau\footnote{Như đã làm ở các chương trước, nếu muốn thử các độ dài bước trượt khác nhau, ta có thể dùng dữ liệu kiểm định để chọn ra độ dài bước trượt cho hiệu năng tốt nhất. Để biết thêm chi tiết, xem phần thảo luận trước đó về cách chọn siêu tham số cho mạng nơ-ron. Cách tiếp cận tương tự cũng có thể được dùng để chọn kích thước của trường tiếp nhận cục bộ -- tất nhiên, việc dùng trường tiếp nhận cục bộ \(5\times5\) không có gì đặc biệt. Nói chung, các trường tiếp nhận cục bộ lớn hơn có xu hướng hữu ích khi ảnh đầu vào lớn hơn đáng kể so với các ảnh MNIST \(28\times28\) điểm ảnh.}.
+
+\textbf{Trọng số và độ lệch dùng chung:} Tôi đã nói rằng mỗi nơ-ron ẩn có một độ lệch và \(5\times5\) trọng số kết nối với trường tiếp nhận cục bộ của nó. Điều tôi chưa nhắc đến là ta sẽ dùng cùng các trọng số và độ lệch cho mỗi nơ-ron trong số \(24\times24\) nơ-ron ẩn. Nói cách khác, với nơ-ron ẩn thứ \(j,k\), đầu ra là:
+\begin{equation}
+\sigma\left(b + \sum_{l=0}^4 \sum_{m=0}^4  w_{l,m} a_{j+l, k+m} \right).\tag{125}\label{eq:125}
+\end{equation}
+Ở đây, \(\sigma\) là hàm kích hoạt của nơ-ron -- có thể là hàm sigmoid ta đã dùng ở các chương trước. \(b\) là giá trị dùng chung của độ lệch. \(w_{l,m}\) là một mảng \(5\times5\) các trọng số dùng chung. Và cuối cùng, ta dùng \(a_{x,y}\) để ký hiệu giá trị kích hoạt đầu vào tại vị trí \(x,y\).
+
+Điều này có nghĩa là tất cả các nơ-ron ở tầng ẩn thứ nhất đều phát hiện chính xác cùng một đặc trưng\footnote{Tôi chưa định nghĩa chính xác khái niệm đặc trưng. Một cách không chính thức, hãy coi đặc trưng được một nơ-ron ẩn phát hiện là loại mẫu đầu vào sẽ khiến nơ-ron được kích hoạt: chẳng hạn, nó có thể là một cạnh trong ảnh, hoặc có thể là một loại hình dạng nào đó khác.}, chỉ ở các vị trí khác nhau trong ảnh đầu vào. Để thấy tại sao điều này hợp lý, giả sử các trọng số và độ lệch sao cho nơ-ron ẩn có thể nhận ra, chẳng hạn, một cạnh thẳng đứng trong một trường tiếp nhận cục bộ cụ thể. Khả năng đó nhiều khả năng cũng hữu ích ở những chỗ khác trong ảnh. Và vì vậy, áp dụng cùng một bộ phát hiện đặc trưng ở mọi nơi trong ảnh là hữu ích. Nói theo cách trừu tượng hơn một chút, mạng tích chập thích nghi tốt với tính bất biến tịnh tiến của hình ảnh: dịch chuyển ảnh một con mèo (chẳng hạn) đi một chút, nó vẫn là ảnh một con mèo\footnote{Thực ra, với bài toán phân loại chữ số MNIST mà ta đang nghiên cứu, các ảnh đã được căn giữa và chuẩn hóa kích thước. Vì vậy MNIST có ít tính bất biến tịnh tiến hơn so với các ảnh ``ngoài tự nhiên''. Dù vậy, những đặc trưng như cạnh và góc nhiều khả năng hữu ích trên phần lớn không gian đầu vào.}.
+
+Vì lý do này, đôi khi ta gọi ánh xạ từ tầng đầu vào đến tầng ẩn là một \emph{bản đồ đặc trưng} (feature map). Ta gọi các trọng số xác định bản đồ đặc trưng là \emph{trọng số dùng chung}. Và ta gọi độ lệch xác định bản đồ đặc trưng theo cách này là \emph{độ lệch dùng chung}. Các trọng số và độ lệch dùng chung thường được nói là xác định một \emph{nhân} (kernel) hay \emph{bộ lọc} (filter). Trong các tài liệu, người ta đôi khi dùng các thuật ngữ này theo những cách hơi khác nhau, và vì lý do đó tôi sẽ không chính xác hơn; thay vào đó, ngay sau đây, ta sẽ xem một số ví dụ cụ thể.
+
+Cấu trúc mạng tôi mô tả cho đến giờ chỉ có thể phát hiện một loại đặc trưng cục bộ duy nhất. Để nhận dạng hình ảnh, ta sẽ cần nhiều hơn một bản đồ đặc trưng. Và vì vậy một tầng tích chập hoàn chỉnh gồm nhiều bản đồ đặc trưng khác nhau:
+\nndlimg{figures/pdf/p219-x1205.png}{332.9pt}
+Trong ví dụ được minh họa, có 3 bản đồ đặc trưng. Mỗi bản đồ đặc trưng được xác định bởi một tập \(5\times5\) trọng số dùng chung, và một độ lệch dùng chung duy nhất. Kết quả là mạng có thể phát hiện 3 loại đặc trưng khác nhau, với mỗi đặc trưng có thể được phát hiện trên toàn bộ ảnh.
+
+Tôi chỉ minh họa 3 bản đồ đặc trưng để giữ sơ đồ ở trên đơn giản. Tuy nhiên, trong thực tế, mạng tích chập có thể dùng nhiều hơn (và có thể nhiều hơn rất nhiều) bản đồ đặc trưng. Một trong những mạng tích chập đầu tiên, LeNet-5, đã dùng 6 bản đồ đặc trưng, mỗi bản đồ gắn với một trường tiếp nhận cục bộ \(5\times5\), để nhận dạng chữ số MNIST. Vì vậy ví dụ minh họa ở trên thực ra khá gần với LeNet-5. Trong các ví dụ phát triển ở phần sau của chương, ta sẽ dùng các tầng tích chập với 20 và 40 bản đồ đặc trưng. Hãy xem qua một số đặc trưng được học.\footnote{Các bản đồ đặc trưng được minh họa lấy từ mạng tích chập cuối cùng mà ta huấn luyện, xem ở phần sau.}:
+\nndlimg{figures/pdf/p220-x1211.png}{496.0pt}
+20 ảnh tương ứng với 20 bản đồ đặc trưng (hay bộ lọc, hay nhân) khác nhau. Mỗi bản đồ được biểu diễn thành một ảnh khối \(5\times5\), tương ứng với \(5\times5\) trọng số trong trường tiếp nhận cục bộ. Các khối trắng hơn nghĩa là trọng số nhỏ hơn (thường là âm hơn), nên bản đồ đặc trưng phản ứng ít hơn với các điểm ảnh đầu vào tương ứng. Các khối tối hơn nghĩa là trọng số lớn hơn, nên bản đồ đặc trưng phản ứng mạnh hơn với các điểm ảnh đầu vào tương ứng. Nói rất đại khái, các ảnh trên cho thấy loại đặc trưng mà tầng tích chập phản ứng.
+
+Vậy ta có thể kết luận gì từ các bản đồ đặc trưng này? Rõ ràng ở đây có cấu trúc không gian vượt xa những gì ta kỳ vọng nếu ngẫu nhiên: nhiều đặc trưng có các vùng con sáng và tối rõ ràng. Điều đó cho thấy mạng thực sự đang học những điều liên quan đến cấu trúc không gian. Tuy nhiên, ngoài điều đó ra, khó thấy được các bộ phát hiện đặc trưng này đang học gì. Chắc chắn ta không học (chẳng hạn) các bộ lọc Gabor vốn được dùng trong nhiều cách tiếp cận truyền thống cho nhận dạng hình ảnh. Thực ra, hiện có rất nhiều công trình nhằm hiểu rõ hơn các đặc trưng mà mạng tích chập học được. Nếu muốn theo dõi các công trình đó, tôi đề xuất bắt đầu với bài báo \href{http://arxiv.org/abs/1311.2901}{Visualizing and Understanding Convolutional Networks} của Matthew Zeiler và Rob Fergus (2013).
+
+Một ưu điểm lớn của việc dùng chung trọng số và độ lệch là nó giảm đáng kể số lượng tham số trong mạng tích chập. Với mỗi bản đồ đặc trưng, ta cần \(25=5\times5\) trọng số dùng chung, cộng thêm một độ lệch dùng chung duy nhất. Vì vậy mỗi bản đồ đặc trưng cần 26 tham số. Nếu có 20 bản đồ đặc trưng, tổng cộng là \(20\times26=520\) tham số xác định tầng tích chập. Để so sánh, giả sử ta có một tầng thứ nhất kết nối đầy đủ, với \(784=28\times28\) nơ-ron đầu vào, và một số lượng tương đối khiêm tốn 30 nơ-ron ẩn, như ta đã dùng trong nhiều ví dụ trước đó của cuốn sách. Đó là tổng cộng \(784\times30\) trọng số, cộng thêm 30 độ lệch, tổng cộng 23,550 tham số. Nói cách khác, tầng kết nối đầy đủ sẽ có số tham số nhiều hơn 40 lần so với tầng tích chập.
+
+Tất nhiên, ta không thể thực sự so sánh trực tiếp số lượng tham số, vì hai mô hình khác nhau về bản chất. Nhưng theo trực giác, có vẻ như việc tầng tích chập tận dụng tính bất biến tịnh tiến sẽ giảm số tham số cần thiết để đạt cùng hiệu năng như mô hình kết nối đầy đủ. Đến lượt nó, điều đó sẽ giúp mô hình tích chập huấn luyện nhanh hơn, và cuối cùng sẽ giúp ta xây dựng các mạng sâu dùng tầng tích chập.
+
+Nhân tiện, cái tên tích chập (convolutional) xuất phát từ việc phép toán trong Phương trình \eqref{eq:125} đôi khi được gọi là phép tích chập. Chính xác hơn một chút, người ta đôi khi viết phương trình đó thành \(a^1=\sigma(b+w\ast a^0)\), trong đó \(a^1\) ký hiệu tập các giá trị kích hoạt đầu ra từ một bản đồ đặc trưng, \(a^0\) là tập các giá trị kích hoạt đầu vào, và \(\ast\) được gọi là phép tích chập. Chúng ta sẽ không dùng sâu toán học về tích chập, nên bạn không cần quá bận tâm về mối liên hệ này. Nhưng ít nhất cũng nên biết cái tên từ đâu mà có.
+
+\textbf{Tầng gộp:} Ngoài các tầng tích chập vừa mô tả, mạng nơ-ron tích chập còn chứa các tầng gộp (pooling layer). Tầng gộp thường được dùng ngay sau các tầng tích chập. Việc tầng gộp làm là đơn giản hóa thông tin trong đầu ra từ tầng tích chập.
+
+Chi tiết hơn, một tầng gộp lấy từng bản đồ đặc trưng\footnote{Thuật ngữ ở đây được dùng một cách lỏng lẻo. Cụ thể, tôi dùng ``bản đồ đặc trưng'' không phải để chỉ hàm do tầng tích chập tính, mà là các giá trị kích hoạt của các nơ-ron ẩn đầu ra từ tầng đó. Kiểu lạm dụng thuật ngữ nhẹ như vậy khá phổ biến trong các tài liệu nghiên cứu.} đầu ra từ tầng tích chập và tạo ra một bản đồ đặc trưng cô đọng. Chẳng hạn, mỗi đơn vị trong tầng gộp có thể tóm tắt một vùng (chẳng hạn) \(2\times2\) nơ-ron ở tầng trước. Một ví dụ cụ thể, một quy trình gộp phổ biến được gọi là gộp cực đại (max-pooling). Trong gộp cực đại, một đơn vị gộp chỉ đơn giản cho ra giá trị kích hoạt lớn nhất trong vùng đầu vào \(2\times2\), như minh họa trong sơ đồ sau:
+\nndlimg{figures/pdf/p222-x1217.png}{273.4pt}
+Lưu ý rằng vì có \(24\times24\) nơ-ron đầu ra từ tầng tích chập, sau khi gộp ta có \(12\times12\) nơ-ron.
+
+Như đã nhắc ở trên, tầng tích chập thường có nhiều hơn một bản đồ đặc trưng. Ta áp dụng gộp cực đại cho từng bản đồ đặc trưng riêng biệt. Vì vậy nếu có ba bản đồ đặc trưng, các tầng tích chập và gộp cực đại kết hợp sẽ trông như sau:
+\nndlimg{figures/pdf/p222-x1219.png}{323.0pt}
+Ta có thể coi gộp cực đại là một cách để mạng hỏi xem một đặc trưng cho trước có xuất hiện ở đâu đó trong một vùng của ảnh hay không. Sau đó nó vứt bỏ thông tin vị trí chính xác. Trực giác ở đây là một khi một đặc trưng đã được tìm thấy, vị trí chính xác của nó không quan trọng bằng vị trí tương đối đại khái của nó so với các đặc trưng khác. Một lợi ích lớn là có ít đặc trưng sau khi gộp hơn nhiều, và vì vậy điều này giúp giảm số tham số cần thiết ở các tầng phía sau.
+
+Gộp cực đại không phải là kỹ thuật duy nhất dùng cho việc gộp. Một cách tiếp cận phổ biến khác được gọi là \emph{gộp L2} (L2 pooling). Ở đây, thay vì lấy giá trị kích hoạt lớn nhất của một vùng \(2\times2\) nơ-ron, ta lấy căn bậc hai của tổng bình phương các giá trị kích hoạt trong vùng \(2\times2\). Dù chi tiết khác nhau, trực giác tương tự như gộp cực đại: gộp L2 là một cách cô đọng thông tin từ tầng tích chập. Trong thực tế, cả hai kỹ thuật đều được dùng rộng rãi. Và đôi khi người ta dùng các loại phép gộp khác. Nếu bạn thực sự đang cố tối ưu hiệu năng, bạn có thể dùng dữ liệu kiểm định để so sánh nhiều cách gộp khác nhau, và chọn cách hoạt động tốt nhất. Nhưng ta sẽ không bận tâm về kiểu tối ưu chi tiết đó.
+
+\textbf{Kết hợp tất cả lại:} Giờ ta có thể kết hợp tất cả các ý tưởng này lại để tạo thành một mạng nơ-ron tích chập hoàn chỉnh. Nó tương tự kiến trúc ta vừa xem, nhưng có thêm một tầng gồm 10 nơ-ron đầu ra, tương ứng với 10 giá trị khả dĩ của chữ số MNIST (`0', `1', `2', v.v.):
+\nndlimg{figures/pdf/p223-x1223.png}{360.8pt}
+Mạng bắt đầu với \(28\times28\) nơ-ron đầu vào, được dùng để mã hóa cường độ điểm ảnh của ảnh MNIST. Tiếp theo là một tầng tích chập dùng trường tiếp nhận cục bộ \(5\times5\) và 3 bản đồ đặc trưng. Kết quả là một tầng gồm \(3\times24\times24\) nơ-ron đặc trưng ẩn. Bước tiếp theo là một tầng gộp cực đại, áp dụng cho các vùng \(2\times2\), trên mỗi bản đồ trong 3 bản đồ đặc trưng. Kết quả là một tầng gồm \(3\times12\times12\) nơ-ron đặc trưng ẩn.
+
+Tầng kết nối cuối cùng trong mạng là một tầng kết nối đầy đủ. Tức là tầng này kết nối mọi nơ-ron từ tầng gộp cực đại với mọi nơ-ron trong số 10 nơ-ron đầu ra. Kiến trúc kết nối đầy đủ này giống như ta đã dùng ở các chương trước. Tuy nhiên, lưu ý rằng trong sơ đồ ở trên, để đơn giản, tôi chỉ dùng một mũi tên duy nhất, thay vì vẽ tất cả các kết nối. Tất nhiên, bạn có thể dễ dàng hình dung các kết nối.
+
+Kiến trúc tích chập này khá khác so với các kiến trúc dùng ở các chương trước. Nhưng bức tranh tổng thể tương tự: một mạng gồm nhiều đơn vị đơn giản, có hành vi được xác định bởi các trọng số và độ lệch. Và mục tiêu tổng thể vẫn như cũ: dùng dữ liệu huấn luyện để huấn luyện các trọng số và độ lệch của mạng sao cho mạng phân loại tốt các chữ số đầu vào.
+
+Cụ thể, cũng như trước đó trong cuốn sách, ta sẽ huấn luyện mạng bằng hạ gradient ngẫu nhiên và lan truyền ngược. Phần lớn diễn ra chính xác theo cùng cách như ở các chương trước. Tuy nhiên, ta cần thực hiện vài sửa đổi cho quy trình lan truyền ngược. Lý do là phép suy dẫn lan truyền ngược trước đó dành cho các mạng có tầng kết nối đầy đủ. May mắn thay, việc sửa đổi phép suy dẫn cho các tầng tích chập và gộp cực đại khá đơn giản. Nếu muốn hiểu chi tiết, tôi mời bạn làm bài toán sau. Xin lưu ý rằng bài toán sẽ mất một thời gian để giải, trừ khi bạn đã thực sự thấm nhuần phép suy dẫn lan truyền ngược trước đó (khi đó nó sẽ dễ).
+\nndlhead{Bài toán}
+\begin{itemize}
+\tightlist
+\item
+  Lan truyền ngược trong mạng tích chập: Các phương trình cốt lõi của lan truyền ngược trong một mạng có các tầng kết nối đầy đủ là \eqref{eq:BP1}--\eqref{eq:BP4}. Giả sử ta có một mạng chứa một tầng tích chập, một tầng gộp cực đại, và một tầng đầu ra kết nối đầy đủ, như trong mạng đã thảo luận ở trên. Các phương trình lan truyền ngược được sửa đổi như thế nào?
+\end{itemize}
+
+\hypertarget{convolutional-neural-networks-in-practice}{%
+\section{Mạng nơ-ron tích chập trong thực tế}\label{convolutional-neural-networks-in-practice}}
+
+Giờ ta đã thấy các ý tưởng cốt lõi đằng sau mạng nơ-ron tích chập. Hãy xem chúng hoạt động thế nào trong thực tế, bằng cách cài đặt một số mạng tích chập, và áp dụng chúng cho bài toán phân loại chữ số MNIST. Chương trình ta sẽ dùng có tên \texttt{network3.\allowbreak{}py}, là phiên bản cải tiến của các chương trình \texttt{network.\allowbreak{}py} và \texttt{network2.\allowbreak{}py} đã phát triển ở các chương trước\footnote{Cũng lưu ý rằng \texttt{network3.\allowbreak{}py} tích hợp các ý tưởng từ tài liệu của thư viện Theano về mạng nơ-ron tích chập (đáng chú ý là phần cài đặt LeNet-5), từ phần cài đặt dropout của Misha Denil, và từ Chris Olah.}. Nếu muốn làm theo, mã nguồn \href{https://github.com/mnielsen/neural-networks-and-deep-learning/blob/master/src/network3.py}{có trên GitHub}. Lưu ý rằng ta sẽ đi qua mã của chính \texttt{network3.\allowbreak{}py} trong mục tiếp theo. Trong mục này, ta sẽ dùng \texttt{network3.\allowbreak{}py} như một thư viện để xây dựng các mạng tích chập.
+
+Các chương trình \texttt{network.\allowbreak{}py} và \texttt{network2.\allowbreak{}py} được cài đặt bằng Python và thư viện ma trận Numpy. Những chương trình đó được xây dựng từ các nguyên lý cơ bản, và đi sâu vào các chi tiết của lan truyền ngược, hạ gradient ngẫu nhiên, v.v. Nhưng giờ khi đã hiểu những chi tiết đó, với \texttt{network3.\allowbreak{}py}, ta sẽ dùng một thư viện học máy có tên Theano\footnote{Xem \href{http://www.iro.umontreal.ca/~lisa/pointeurs/theano_scipy2010.pdf}{Theano: A CPU and GPU Math Expression Compiler in Python}, của James Bergstra, Olivier Breuleux, Frederic Bastien, Pascal Lamblin, Ravzan Pascanu, Guillaume Desjardins, Joseph Turian, David Warde-Farley và Yoshua Bengio (2010). Theano cũng là nền tảng của các thư viện mạng nơ-ron phổ biến \href{http://deeplearning.net/software/pylearn2/}{Pylearn2} và \href{http://keras.io/}{Keras}. Các thư viện mạng nơ-ron phổ biến khác vào thời điểm viết sách bao gồm \href{http://caffe.berkeleyvision.org/}{Caffe} và \href{http://torch.ch/}{Torch}.}. Dùng Theano giúp dễ dàng cài đặt lan truyền ngược cho mạng nơ-ron tích chập, vì nó tự động tính tất cả các ánh xạ liên quan. Theano cũng nhanh hơn khá nhiều so với mã trước đây của chúng ta (vốn được viết để dễ hiểu, không phải để chạy nhanh), và điều này giúp việc huấn luyện các mạng phức tạp hơn trở nên khả thi. Đặc biệt, một tính năng tuyệt vời của Theano là nó có thể chạy mã trên CPU hoặc, nếu có, trên GPU. Chạy trên GPU giúp tăng tốc đáng kể, và một lần nữa giúp việc huấn luyện các mạng phức tạp hơn trở nên khả thi.
+
+Nếu muốn làm theo, bạn sẽ cần cài đặt Theano chạy được trên hệ thống của mình. Để cài Theano, hãy làm theo hướng dẫn trên trang chủ của dự án. Các ví dụ sau đây được chạy bằng Theano 0.6\footnote{Khi tôi phát hành chương này, phiên bản hiện tại của Theano đã chuyển sang 0.7. Tôi đã chạy lại các ví dụ trên Theano 0.7 và thu được kết quả cực kỳ giống với những gì báo cáo trong văn bản.}. Một số được chạy trên Mac OS X Yosemite, không có GPU. Một số được chạy trên Ubuntu 14.04, với GPU NVIDIA. Và một số thí nghiệm được chạy trên cả hai. Để \texttt{network3.\allowbreak{}py} chạy được, bạn cần đặt cờ GPU thành True hoặc False (cho phù hợp) trong mã nguồn \texttt{network3.\allowbreak{}py}. Ngoài ra, để Theano chạy được trên GPU, bạn có thể thấy các hướng dẫn ở đây hữu ích. Cũng có những bài hướng dẫn trên mạng, dễ tìm bằng Google, có thể giúp bạn làm cho mọi thứ hoạt động. Nếu không có sẵn GPU tại chỗ, bạn có thể tìm hiểu các spot instance EC2 G2 của Amazon Web Services. Lưu ý rằng ngay cả với GPU, mã sẽ mất một thời gian để chạy. Nhiều thí nghiệm mất từ vài phút đến vài giờ. Trên CPU, các thí nghiệm phức tạp nhất có thể mất nhiều ngày. Như ở các chương trước, tôi đề xuất cho chương trình chạy, tiếp tục đọc, và thỉnh thoảng quay lại kiểm tra đầu ra của mã. Nếu dùng CPU, có thể bạn muốn giảm số epoch huấn luyện cho các thí nghiệm phức tạp hơn, hoặc có lẽ bỏ qua chúng hoàn toàn.
+
+Để có một cơ sở so sánh, ta sẽ bắt đầu với một kiến trúc nông chỉ có một tầng ẩn duy nhất, chứa 100 nơ-ron ẩn. Ta sẽ huấn luyện 60 epoch, dùng tốc độ học \(\eta=0.1\), kích thước mini-batch bằng 10, và không chính quy hóa. Bắt đầu nào\footnote{Mã cho các thí nghiệm trong mục này có trong \href{https://github.com/mnielsen/neural-networks-and-deep-learning/blob/master/src/conv.py}{script này}. Lưu ý rằng mã trong script chỉ đơn giản lặp lại và song hành với phần thảo luận trong mục này.
+
+  Cũng lưu ý rằng trong suốt mục này, tôi đã chỉ định tường minh số epoch huấn luyện. Tôi làm vậy để rõ ràng về cách ta huấn luyện. Trong thực tế, nên dùng dừng sớm, tức là theo dõi độ chính xác trên tập kiểm định, và dừng huấn luyện khi tin chắc rằng độ chính xác kiểm định đã ngừng cải thiện.}:
+\begin{lstlisting}
+>>> import network3
+>>> from network3 import Network
+>>> from network3 import ConvPoolLayer, FullyConnectedLayer, SoftmaxLayer
+>>> training_data, validation_data, test_data = network3.load_data_shared()
+>>> mini_batch_size = 10
+>>> net = Network([
+        FullyConnectedLayer(n_in=784, n_out=100),
+        SoftmaxLayer(n_in=100, n_out=10)], mini_batch_size)
+>>> net.SGD(training_data, 60, mini_batch_size, 0.1,
+            validation_data, test_data)
+\end{lstlisting}
+Tôi đạt độ chính xác phân loại tốt nhất là 97.80 phần trăm. Đây là độ chính xác phân loại trên \texttt{test\_\allowbreak{}data}, được đánh giá tại epoch huấn luyện mà ta có độ chính xác phân loại tốt nhất trên \texttt{validation\_\allowbreak{}data}. Dùng dữ liệu kiểm định để quyết định khi nào đánh giá độ chính xác kiểm tra giúp tránh quá khớp với dữ liệu kiểm tra (xem phần thảo luận trước đó về việc dùng dữ liệu kiểm định). Ta sẽ làm theo cách này ở phần dưới. Kết quả của bạn có thể hơi khác, vì các trọng số và độ lệch của mạng được khởi tạo ngẫu nhiên\footnote{Thực ra, trong thí nghiệm này, tôi đã chạy ba lần riêng biệt để huấn luyện một mạng với kiến trúc này. Sau đó tôi báo cáo độ chính xác kiểm tra tương ứng với độ chính xác kiểm định tốt nhất trong cả ba lần chạy. Dùng nhiều lần chạy giúp giảm dao động kết quả, điều hữu ích khi so sánh nhiều kiến trúc như ta đang làm. Tôi đã làm theo quy trình này ở phần dưới, trừ khi có ghi chú khác. Trong thực tế, nó tạo ra rất ít khác biệt cho kết quả thu được.}.
+
+Độ chính xác 97.80 phần trăm này gần với độ chính xác 98.04 phần trăm đạt được ở Chương 3, khi dùng kiến trúc mạng và siêu tham số học tương tự. Cụ thể, cả hai ví dụ đều dùng một mạng nông, với một tầng ẩn duy nhất chứa 100 nơ-ron ẩn. Cả hai cũng huấn luyện 60 epoch, dùng kích thước mini-batch bằng 10 và tốc độ học \(\eta=0.1\).
+
+Tuy nhiên, mạng trước đó có hai điểm khác. Thứ nhất, ta đã chính quy hóa mạng trước đó để giúp giảm tác động của quá khớp. Chính quy hóa mạng hiện tại có cải thiện độ chính xác, nhưng mức cải thiện chỉ nhỏ, nên ta sẽ tạm gác việc chính quy hóa đến sau. Thứ hai, trong khi tầng cuối của mạng trước dùng kích hoạt sigmoid và hàm chi phí entropy chéo, mạng hiện tại dùng tầng cuối softmax và hàm chi phí log-likelihood. Như đã giải thích ở Chương 3, đây không phải là một thay đổi lớn. Tôi không thực hiện việc chuyển đổi này vì lý do gì đặc biệt sâu xa -- chủ yếu là vì softmax cộng chi phí log-likelihood phổ biến hơn trong các mạng phân loại ảnh hiện đại.
+
+Liệu ta có thể làm tốt hơn các kết quả này bằng một kiến trúc mạng sâu hơn không?
+
+Hãy bắt đầu bằng việc chèn một tầng tích chập ngay ở đầu mạng. Ta sẽ dùng các trường tiếp nhận cục bộ 5 x 5, độ dài bước trượt 1, và 20 bản đồ đặc trưng. Ta cũng sẽ chèn một tầng gộp cực đại, kết hợp các đặc trưng bằng các cửa sổ gộp 2 x 2. Vì vậy kiến trúc mạng tổng thể trông giống kiến trúc đã thảo luận ở mục trước, nhưng có thêm một tầng kết nối đầy đủ:
+\nndlimg{figures/pdf/p226-x1257.png}{341.0pt}
+Trong kiến trúc này, ta có thể coi các tầng tích chập và gộp đang học về cấu trúc không gian cục bộ trong ảnh huấn luyện đầu vào, trong khi tầng kết nối đầy đủ phía sau học ở mức trừu tượng hơn, tích hợp thông tin toàn cục từ toàn bộ ảnh. Đây là một khuôn mẫu phổ biến trong mạng nơ-ron tích chập.
+
+Hãy huấn luyện một mạng như vậy và xem nó hoạt động thế nào\footnote{Ở đây tôi tiếp tục dùng kích thước mini-batch bằng 10. Thực ra, như đã thảo luận trước đó, có thể tăng tốc huấn luyện bằng các mini-batch lớn hơn. Tôi tiếp tục dùng cùng kích thước mini-batch chủ yếu để nhất quán với các thí nghiệm ở các chương trước.}:
+\begin{lstlisting}
+>>> net = Network([
+        ConvPoolLayer(image_shape=(mini_batch_size, 1, 28, 28),
+                      filter_shape=(20, 1, 5, 5),
+                      poolsize=(2, 2)),
+        FullyConnectedLayer(n_in=20*12*12, n_out=100),
+        SoftmaxLayer(n_in=100, n_out=10)], mini_batch_size)
+>>> net.SGD(training_data, 60, mini_batch_size, 0.1,
+            validation_data, test_data)
+\end{lstlisting}
+Điều đó đưa ta đến độ chính xác 98.78 phần trăm, một cải thiện đáng kể so với bất kỳ kết quả nào trước đó. Thực vậy, ta đã giảm tỷ lệ lỗi hơn một phần ba, một cải thiện tuyệt vời.
+
+Khi chỉ định cấu trúc mạng, tôi đã coi các tầng tích chập và gộp là một tầng duy nhất. Việc coi chúng là các tầng riêng biệt hay một tầng duy nhất ở một mức độ nào đó là vấn đề sở thích. \texttt{network3.\allowbreak{}py} coi chúng là một tầng duy nhất vì điều đó giúp mã của \texttt{network3.\allowbreak{}py} gọn hơn một chút. Tuy nhiên, rất dễ sửa \texttt{network3.\allowbreak{}py} để các tầng có thể được chỉ định riêng biệt, nếu muốn.
+\nndlhead{Bài tập}
+\begin{itemize}
+\tightlist
+\item
+  Bạn đạt độ chính xác phân loại bao nhiêu nếu bỏ tầng kết nối đầy đủ, và chỉ dùng tầng tích chập-gộp và tầng softmax? Việc đưa vào tầng kết nối đầy đủ có giúp ích không?
+\end{itemize}
+
+Liệu ta có thể cải thiện độ chính xác phân loại 98.78 phần trăm không?
+
+Hãy thử chèn thêm một tầng tích chập-gộp thứ hai. Ta sẽ chèn nó vào giữa tầng tích chập-gộp hiện có và tầng ẩn kết nối đầy đủ. Một lần nữa, ta sẽ dùng trường tiếp nhận cục bộ \(5\times5\), và gộp trên các vùng \(2\times2\). Hãy xem điều gì xảy ra khi huấn luyện với các siêu tham số tương tự như trước:
+\begin{lstlisting}
+>>> net = Network([
+        ConvPoolLayer(image_shape=(mini_batch_size, 1, 28, 28),
+                      filter_shape=(20, 1, 5, 5),
+                      poolsize=(2, 2)),
+        ConvPoolLayer(image_shape=(mini_batch_size, 20, 12, 12),
+                      filter_shape=(40, 20, 5, 5),
+                      poolsize=(2, 2)),
+        FullyConnectedLayer(n_in=40*4*4, n_out=100),
+        SoftmaxLayer(n_in=100, n_out=10)], mini_batch_size)
+>>> net.SGD(training_data, 60, mini_batch_size, 0.1,
+            validation_data, test_data)
+\end{lstlisting}
+Một lần nữa, ta lại có cải thiện: giờ ta đạt độ chính xác phân loại 99.06 phần trăm!
+
+Có hai câu hỏi tự nhiên cần đặt ra ở thời điểm này. Câu hỏi thứ nhất là: áp dụng một tầng tích chập-gộp thứ hai thì có nghĩa là gì? Thực ra, bạn có thể coi tầng tích chập-gộp thứ hai nhận đầu vào là các ``ảnh'' \(12\times12\), có các ``điểm ảnh'' biểu thị sự có mặt (hay vắng mặt) của những đặc trưng cục bộ cụ thể trong ảnh đầu vào ban đầu. Vì vậy bạn có thể coi tầng này nhận đầu vào là một phiên bản của ảnh đầu vào ban đầu. Phiên bản đó đã được trừu tượng hóa và cô đọng, nhưng vẫn còn nhiều cấu trúc không gian, và vì vậy việc dùng một tầng tích chập-gộp thứ hai là hợp lý.
+
+Đó là một góc nhìn thỏa đáng, nhưng lại nảy sinh câu hỏi thứ hai. Đầu ra từ tầng trước gồm 20 bản đồ đặc trưng riêng biệt, và vì vậy có \(20\times12\times12\) đầu vào cho tầng tích chập-gộp thứ hai. Như thể ta có 20 ảnh riêng biệt làm đầu vào cho tầng tích chập-gộp, chứ không phải một ảnh duy nhất như với tầng tích chập-gộp thứ nhất. Các nơ-ron ở tầng tích chập-gộp thứ hai nên phản ứng với nhiều ảnh đầu vào này như thế nào? Thực ra, ta sẽ cho phép mỗi nơ-ron ở tầng này học từ tất cả \(20\times5\times5\) nơ-ron đầu vào trong trường tiếp nhận cục bộ của nó. Nói một cách không chính thức: các bộ phát hiện đặc trưng ở tầng tích chập-gộp thứ hai có quyền truy cập tất cả các đặc trưng từ tầng trước, nhưng chỉ trong trường tiếp nhận cục bộ cụ thể của chúng\footnote{Vấn đề này lẽ ra đã nảy sinh ở tầng thứ nhất nếu ảnh đầu vào là ảnh màu. Khi đó ta sẽ có 3 đặc trưng đầu vào cho mỗi điểm ảnh, tương ứng với các kênh đỏ, lục và lam trong ảnh đầu vào. Vì vậy ta sẽ cho phép các bộ phát hiện đặc trưng truy cập toàn bộ thông tin màu, nhưng chỉ trong một trường tiếp nhận cục bộ cho trước.}.
+\nndlhead{Bài toán}
+\begin{itemize}
+\tightlist
+\item
+  \textbf{Dùng hàm kích hoạt tanh} Đã vài lần trước đó trong cuốn sách, tôi nhắc đến các lập luận cho rằng hàm tanh có thể là hàm kích hoạt tốt hơn hàm sigmoid. Ta chưa bao giờ làm theo những gợi ý đó, vì ta đã tiến bộ nhiều với sigmoid. Nhưng giờ hãy thử một số thí nghiệm với tanh làm hàm kích hoạt. Hãy thử huấn luyện mạng với kích hoạt tanh ở các tầng tích chập và kết nối đầy đủ\footnote{Lưu ý rằng bạn có thể truyền \texttt{activation\_\allowbreak{}fn=tanh} làm tham số cho các lớp \texttt{ConvPoolLayer} và \texttt{Fully\allowbreak{}Connected\allowbreak{}Layer}.}. Bắt đầu với cùng các siêu tham số như mạng sigmoid, nhưng huấn luyện 20 epoch thay vì 60. Mạng của bạn hoạt động tốt đến đâu? Nếu bạn tiếp tục đến 60 epoch thì sao? Hãy thử vẽ đồ thị độ chính xác kiểm định theo từng epoch cho cả mạng dựa trên tanh lẫn sigmoid, đến tận 60 epoch. Nếu kết quả của bạn tương tự của tôi, bạn sẽ thấy các mạng tanh huấn luyện nhanh hơn một chút, nhưng độ chính xác cuối cùng rất giống nhau. Bạn có thể giải thích tại sao mạng tanh có thể huấn luyện nhanh hơn không? Bạn có thể đạt tốc độ huấn luyện tương tự với sigmoid không, có lẽ bằng cách thay đổi tốc độ học, hoặc thực hiện một phép co giãn nào đó\footnote{Có lẽ bạn sẽ tìm thấy cảm hứng khi nhớ lại rằng \(\sigma(z) = (1+\tanh(z/2))/2\).}? Hãy thử khoảng sáu lần lặp với các siêu tham số học hoặc kiến trúc mạng, tìm cách để tanh có thể vượt trội sigmoid. \emph{Lưu ý: Đây là một bài toán mở. Cá nhân tôi không thấy nhiều lợi thế khi chuyển sang tanh, dù tôi chưa thử nghiệm toàn diện, và có lẽ bạn sẽ tìm ra cách. Dù sao đi nữa, ngay sau đây ta sẽ thấy lợi thế khi chuyển sang hàm kích hoạt tuyến tính chỉnh lưu, và vì vậy ta sẽ không đi sâu hơn vào việc dùng tanh.}
+\end{itemize}
+
+\textbf{Dùng đơn vị tuyến tính chỉnh lưu:} Mạng ta đã phát triển đến thời điểm này thực ra là một biến thể của một trong những mạng được dùng trong bài báo kinh điển năm 1998\footnote{\href{http://yann.lecun.com/exdb/publis/pdf/lecun-98.pdf}{Gradient-based learning applied to document recognition}, của Yann LeCun, Léon Bottou, Yoshua Bengio và Patrick Haffner (1998). Có nhiều khác biệt về chi tiết, nhưng nói chung mạng của chúng ta khá giống các mạng được mô tả trong bài báo.} giới thiệu bài toán MNIST, một mạng có tên LeNet-5. Đó là một nền tảng tốt để thử nghiệm thêm, và để xây dựng sự hiểu biết và trực giác. Đặc biệt, có nhiều cách ta có thể biến đổi mạng nhằm cải thiện kết quả.
+
+Để bắt đầu, hãy thay đổi các nơ-ron sao cho thay vì dùng hàm kích hoạt sigmoid, ta dùng các đơn vị tuyến tính chỉnh lưu. Tức là ta sẽ dùng hàm kích hoạt \(f(z)\equiv\max(0,z)\). Ta sẽ huấn luyện 60 epoch, với tốc độ học \(\eta=0.03\). Tôi cũng thấy dùng một chút chính quy hóa L2 có ích một chút, với tham số chính quy hóa \(\lambda=0.1\):
+\begin{lstlisting}
+>>> from network3 import ReLU
+>>> net = Network([
+        ConvPoolLayer(image_shape=(mini_batch_size, 1, 28, 28),
+                      filter_shape=(20, 1, 5, 5),
+                      poolsize=(2, 2),
+                      activation_fn=ReLU),
+        ConvPoolLayer(image_shape=(mini_batch_size, 20, 12, 12),
+                      filter_shape=(40, 20, 5, 5),
+                      poolsize=(2, 2),
+                      activation_fn=ReLU),
+        FullyConnectedLayer(n_in=40*4*4, n_out=100, activation_fn=ReLU),
+        SoftmaxLayer(n_in=100, n_out=10)], mini_batch_size)
+>>> net.SGD(training_data, 60, mini_batch_size, 0.03,
+            validation_data, test_data, lmbda=0.1)
+\end{lstlisting}
+Tôi đạt độ chính xác phân loại 99.23 phần trăm. Đó là một cải thiện khiêm tốn so với kết quả sigmoid (99.06). Tuy nhiên, qua tất cả các thí nghiệm, tôi thấy các mạng dựa trên đơn vị tuyến tính chỉnh lưu luôn vượt trội các mạng dựa trên hàm kích hoạt sigmoid. Có vẻ như có lợi ích thực sự khi chuyển sang đơn vị tuyến tính chỉnh lưu cho bài toán này.
+
+Điều gì khiến hàm kích hoạt tuyến tính chỉnh lưu tốt hơn các hàm sigmoid hay tanh? Hiện tại, ta còn hiểu kém về câu trả lời cho câu hỏi này. Thực vậy, các đơn vị tuyến tính chỉnh lưu chỉ mới bắt đầu được dùng rộng rãi trong vài năm gần đây. Lý do của việc áp dụng gần đây đó là thực nghiệm: một vài người đã thử đơn vị tuyến tính chỉnh lưu, thường dựa trên linh cảm hoặc các lập luận heuristic\footnote{Một lý lẽ phổ biến là \(\max(0,z)\) không bão hòa trong giới hạn \(z\) lớn, không giống nơ-ron sigmoid, và điều này giúp đơn vị tuyến tính chỉnh lưu tiếp tục học. Lập luận đó ổn trong chừng mực của nó, nhưng khó có thể coi là một lý lẽ chi tiết, mà giống một câu chuyện ``cứ thế mà đúng'' hơn. Lưu ý rằng ta đã thảo luận các vấn đề về bão hòa ở Chương 2.}. Họ đạt kết quả tốt khi phân loại các tập dữ liệu đánh giá chuẩn, và cách làm này lan rộng. Trong một thế giới lý tưởng, ta sẽ có một lý thuyết cho biết nên chọn hàm kích hoạt nào cho ứng dụng nào. Nhưng hiện tại ta còn cách rất xa một thế giới như vậy. Tôi sẽ không hề ngạc nhiên nếu có thể đạt thêm những cải thiện lớn nhờ một lựa chọn hàm kích hoạt còn tốt hơn nữa. Và tôi cũng kỳ vọng rằng trong những thập kỷ tới, một lý thuyết mạnh mẽ về hàm kích hoạt sẽ được phát triển. Hôm nay, ta vẫn phải dựa vào những quy tắc kinh nghiệm và trải nghiệm chưa được hiểu rõ.
+
+Mở rộng dữ liệu huấn luyện: Một cách khác ta có thể hy vọng cải thiện kết quả là mở rộng dữ liệu huấn luyện bằng thuật toán. Một cách đơn giản để mở rộng dữ liệu huấn luyện là dịch chuyển mỗi ảnh huấn luyện đi một điểm ảnh, hoặc lên một điểm ảnh, xuống một điểm ảnh, sang trái một điểm ảnh, hoặc sang phải một điểm ảnh. Ta có thể làm điều này bằng cách chạy chương trình \texttt{expand\_\allowbreak{}mnist.\allowbreak{}py} từ dấu nhắc lệnh\footnote{Mã của \texttt{expand\_\allowbreak{}mnist.\allowbreak{}py} có \href{https://github.com/mnielsen/neural-networks-and-deep-learning/blob/master/src/expand_mnist.py}{tại đây}.}:
+\begin{lstlisting}
+$ python expand_mnist.py
+\end{lstlisting}
+Chạy chương trình này lấy 50,000 ảnh huấn luyện MNIST, và chuẩn bị một tập huấn luyện mở rộng với 250,000 ảnh huấn luyện. Sau đó ta có thể dùng những ảnh huấn luyện đó để huấn luyện mạng. Ta sẽ dùng cùng mạng như trên, với các đơn vị tuyến tính chỉnh lưu. Trong các thí nghiệm ban đầu, tôi đã giảm số epoch huấn luyện -- điều này hợp lý, vì ta đang huấn luyện với lượng dữ liệu gấp 5 lần. Nhưng thực ra, việc mở rộng dữ liệu hóa ra giảm đáng kể tác động của quá khớp. Và vì vậy, sau một số thử nghiệm, cuối cùng tôi quay lại huấn luyện 60 epoch. Dù sao thì, hãy huấn luyện:
+\begin{lstlisting}
+>>> expanded_training_data, _, _ = network3.load_data_shared(
+        "../data/mnist_expanded.pkl.gz")
+>>> net = Network([
+        ConvPoolLayer(image_shape=(mini_batch_size, 1, 28, 28),
+                      filter_shape=(20, 1, 5, 5),
+                      poolsize=(2, 2),
+                      activation_fn=ReLU),
+        ConvPoolLayer(image_shape=(mini_batch_size, 20, 12, 12),
+                      filter_shape=(40, 20, 5, 5),
+                      poolsize=(2, 2),
+                      activation_fn=ReLU),
+        FullyConnectedLayer(n_in=40*4*4, n_out=100, activation_fn=ReLU),
+        SoftmaxLayer(n_in=100, n_out=10)], mini_batch_size)
+>>> net.SGD(expanded_training_data, 60, mini_batch_size, 0.03,
+            validation_data, test_data, lmbda=0.1)
+\end{lstlisting}
+Dùng dữ liệu huấn luyện đã mở rộng, tôi đạt độ chính xác 99.37 phần trăm. Vậy là thay đổi gần như tầm thường này mang lại cải thiện đáng kể về độ chính xác phân loại. Thực vậy, như đã thảo luận trước đó, ý tưởng mở rộng dữ liệu bằng thuật toán này có thể được đẩy xa hơn. Xin nhắc lại một chút về một số kết quả trong phần thảo luận đó: năm 2003, Simard, Steinkraus và Platt\footnote{\href{http://dx.doi.org/10.1109/ICDAR.2003.1227801}{Best Practices for Convolutional Neural Networks Applied to Visual Document Analysis}, của Patrice Simard, Dave Steinkraus và John Platt (2003).} đã nâng hiệu năng MNIST lên 99.6 phần trăm bằng một mạng nơ-ron rất giống mạng của chúng ta, dùng hai tầng tích chập-gộp, theo sau là một tầng ẩn kết nối đầy đủ với 100 nơ-ron. Có vài khác biệt về chi tiết trong kiến trúc của họ -- chẳng hạn, họ không có lợi thế của việc dùng đơn vị tuyến tính chỉnh lưu -- nhưng chìa khóa cho hiệu năng được cải thiện của họ là mở rộng dữ liệu huấn luyện. Họ làm điều này bằng cách xoay, tịnh tiến và làm xiên các ảnh huấn luyện MNIST. Họ cũng phát triển một quy trình ``biến dạng đàn hồi'', một cách mô phỏng những dao động ngẫu nhiên của cơ tay khi một người đang viết. Bằng cách kết hợp tất cả các quy trình này, họ đã tăng đáng kể kích thước hiệu dụng của dữ liệu huấn luyện, và đó là cách họ đạt độ chính xác 99.6 phần trăm.
+\nndlhead{Bài toán}
+\begin{itemize}
+\tightlist
+\item
+  Ý tưởng của các tầng tích chập là hoạt động một cách bất biến trên toàn ảnh. Vì vậy, có thể có vẻ đáng ngạc nhiên khi mạng của chúng ta học được nhiều hơn chỉ nhờ việc tịnh tiến dữ liệu đầu vào. Bạn có thể giải thích tại sao điều này thực ra khá hợp lý không?
+\end{itemize}
+
+\textbf{Chèn thêm một tầng kết nối đầy đủ:} Liệu ta có thể làm tốt hơn nữa không? Một khả năng là dùng chính xác cùng quy trình như trên, nhưng mở rộng kích thước tầng kết nối đầy đủ. Tôi đã thử với 300 và 1,000 nơ-ron, thu được kết quả lần lượt là 99.46 và 99.43 phần trăm. Điều đó thú vị, nhưng không thực sự là một thắng lợi thuyết phục so với kết quả trước đó (99.37 phần trăm).
+
+Còn việc thêm một tầng kết nối đầy đủ nữa thì sao? Hãy thử chèn thêm một tầng kết nối đầy đủ, để ta có hai tầng kết nối đầy đủ với 100 nơ-ron ẩn:
+\begin{lstlisting}
+>>> net = Network([
+        ConvPoolLayer(image_shape=(mini_batch_size, 1, 28, 28),
+                      filter_shape=(20, 1, 5, 5),
+                      poolsize=(2, 2),
+                      activation_fn=ReLU),
+        ConvPoolLayer(image_shape=(mini_batch_size, 20, 12, 12),
+                      filter_shape=(40, 20, 5, 5),
+                      poolsize=(2, 2),
+                      activation_fn=ReLU),
+        FullyConnectedLayer(n_in=40*4*4, n_out=100, activation_fn=ReLU),
+        FullyConnectedLayer(n_in=100, n_out=100, activation_fn=ReLU),
+        SoftmaxLayer(n_in=100, n_out=10)], mini_batch_size)
+>>> net.SGD(expanded_training_data, 60, mini_batch_size, 0.03,
+            validation_data, test_data, lmbda=0.1)
+\end{lstlisting}
+Làm vậy, tôi đạt độ chính xác kiểm tra 99.43 phần trăm. Một lần nữa, mạng mở rộng không giúp được nhiều. Chạy các thí nghiệm tương tự với các tầng kết nối đầy đủ chứa 300 và 1,000 nơ-ron cho kết quả 99.48 và 99.47 phần trăm. Điều đó đáng khích lệ, nhưng vẫn chưa phải là một thắng lợi thực sự quyết định.
+
+Điều gì đang diễn ra ở đây? Liệu có phải các tầng kết nối đầy đủ mở rộng hoặc bổ sung thực sự không giúp ích với MNIST? Hay có thể mạng của chúng ta có khả năng làm tốt hơn, nhưng ta đang học theo cách sai? Chẳng hạn, có lẽ ta có thể dùng các kỹ thuật chính quy hóa mạnh hơn để giảm xu hướng quá khớp. Một khả năng là kỹ thuật dropout đã giới thiệu ở Chương 3. Nhớ lại rằng ý tưởng cơ bản của dropout là loại bỏ ngẫu nhiên từng giá trị kích hoạt riêng lẻ trong khi huấn luyện mạng. Điều này khiến mô hình vững vàng hơn trước việc mất đi từng bằng chứng riêng lẻ, và do đó ít có khả năng dựa vào những đặc điểm riêng cụ thể của dữ liệu huấn luyện. Hãy thử áp dụng dropout cho các tầng kết nối đầy đủ cuối cùng:
+\begin{lstlisting}
+>>> net = Network([
+        ConvPoolLayer(image_shape=(mini_batch_size, 1, 28, 28),
+                      filter_shape=(20, 1, 5, 5),
+                      poolsize=(2, 2),
+                      activation_fn=ReLU),
+        ConvPoolLayer(image_shape=(mini_batch_size, 20, 12, 12),
+                      filter_shape=(40, 20, 5, 5),
+                      poolsize=(2, 2),
+                      activation_fn=ReLU),
+        FullyConnectedLayer(
+            n_in=40*4*4, n_out=1000, activation_fn=ReLU, p_dropout=0.5),
+        FullyConnectedLayer(
+            n_in=1000, n_out=1000, activation_fn=ReLU, p_dropout=0.5),
+        SoftmaxLayer(n_in=1000, n_out=10, p_dropout=0.5)],
+        mini_batch_size)
+>>> net.SGD(expanded_training_data, 40, mini_batch_size, 0.03,
+            validation_data, test_data)
+\end{lstlisting}
+Dùng cách này, ta đạt độ chính xác 99.60 phần trăm, một cải thiện đáng kể so với các kết quả trước, đặc biệt là mốc so sánh chính của chúng ta, mạng với 100 nơ-ron ẩn, nơi ta đạt 99.37 phần trăm.
+
+Có hai thay đổi đáng lưu ý.
+
+Thứ nhất, tôi đã giảm số epoch huấn luyện xuống 40: dropout giảm quá khớp, và vì vậy ta học nhanh hơn.
+
+Thứ hai, các tầng ẩn kết nối đầy đủ có 1,000 nơ-ron, chứ không phải 100 như trước. Tất nhiên, dropout về thực chất loại bỏ nhiều nơ-ron trong khi huấn luyện, nên việc mở rộng phần nào là điều có thể dự đoán. Thực ra, tôi đã thử nghiệm với cả 300 và 1,000 nơ-ron ẩn, và đạt hiệu năng kiểm định tốt hơn (rất ít) với 1,000 nơ-ron ẩn.
+
+\textbf{Dùng tổ hợp các mạng:} Một cách dễ dàng để cải thiện hiệu năng hơn nữa là tạo nhiều mạng nơ-ron, rồi cho chúng bỏ phiếu để xác định cách phân loại tốt nhất. Ví dụ, giả sử ta huấn luyện 5 mạng nơ-ron khác nhau theo công thức ở trên, mỗi mạng đạt độ chính xác gần 99.6 phần trăm. Dù tất cả các mạng có độ chính xác tương tự nhau, chúng rất có thể mắc những lỗi khác nhau, do các cách khởi tạo ngẫu nhiên khác nhau. Hợp lý khi cho rằng việc bỏ phiếu giữa 5 mạng có thể cho kết quả phân loại tốt hơn bất kỳ mạng đơn lẻ nào.
+
+Điều này nghe có vẻ quá tốt để là sự thật, nhưng kiểu tổ hợp này là một thủ thuật phổ biến với cả mạng nơ-ron lẫn các kỹ thuật học máy khác. Và nó thực sự mang lại cải thiện thêm: cuối cùng ta đạt độ chính xác 99.67 phần trăm. Nói cách khác, tổ hợp mạng của chúng ta phân loại đúng tất cả trừ 33 trong số 10,000 ảnh kiểm tra.
+
+Các lỗi còn lại trong tập kiểm tra được hiển thị bên dưới. Nhãn ở góc trên bên phải là nhãn đúng theo dữ liệu MNIST, còn nhãn ở góc dưới bên phải là nhãn do tổ hợp mạng của chúng ta đưa ra:
+\nndlimg{figures/pdf/p233-x1286.png}{359.6pt}
+Rất đáng xem kỹ những ảnh này. Hai chữ số đầu tiên, một chữ số 6 và một chữ số 5, là những lỗi thực sự của tổ hợp mạng. Tuy nhiên, chúng cũng là những lỗi có thể hiểu được, loại lỗi mà con người hoàn toàn có thể mắc phải. Chữ số 6 đó thực sự trông rất giống chữ số 0, và chữ số 5 trông rất giống chữ số 3. Ảnh thứ ba, được cho là chữ số 8, với tôi thực ra trông giống chữ số 9 hơn. Vì vậy ở đây tôi đứng về phía tổ hợp mạng: tôi nghĩ nó đã làm tốt hơn người đã viết chữ số đó ban đầu. Mặt khác, ảnh thứ tư, chữ số 6, có vẻ thực sự bị mạng phân loại sai.
+
+Và cứ thế. Trong hầu hết các trường hợp, lựa chọn của các mạng ít nhất cũng có vẻ hợp lý, và trong một số trường hợp, chúng đã phân loại tốt hơn so với người viết chữ số ban đầu. Nhìn chung, các mạng của chúng ta có hiệu năng xuất sắc, đặc biệt khi bạn xét rằng chúng đã phân loại đúng 9,967 ảnh không được hiển thị. Trong bối cảnh đó, vài lỗi rõ ràng ở đây có vẻ khá dễ hiểu. Ngay cả một người cẩn thận thỉnh thoảng cũng mắc lỗi. Và vì vậy tôi cho rằng chỉ một người cực kỳ cẩn thận và có phương pháp mới có thể làm tốt hơn nhiều. Mạng của chúng ta đang tiến gần đến hiệu năng của con người.
+
+\textbf{Tại sao ta chỉ áp dụng dropout cho các tầng kết nối đầy đủ:} Nếu xem kỹ đoạn mã ở trên, bạn sẽ để ý rằng ta chỉ áp dụng dropout cho phần kết nối đầy đủ của mạng, chứ không cho các tầng tích chập. Về nguyên tắc, ta có thể áp dụng một quy trình tương tự cho các tầng tích chập. Nhưng thực ra không cần thiết: các tầng tích chập có khả năng chống quá khớp sẵn có đáng kể. Lý do là các trọng số dùng chung buộc các bộ lọc tích chập phải học từ toàn bộ ảnh. Điều này khiến chúng ít có khả năng nắm bắt những đặc điểm riêng cục bộ trong dữ liệu huấn luyện. Và vì vậy ít cần áp dụng các bộ chính quy hóa khác, như dropout.
+
+\textbf{Đi xa hơn:} Có thể cải thiện hiệu năng trên MNIST hơn nữa. Rodrigo Benenson đã tổng hợp một trang tóm tắt nhiều thông tin, cho thấy tiến bộ qua các năm, kèm liên kết đến các bài báo. Nhiều bài báo trong số này dùng các mạng tích chập sâu theo hướng tương tự các mạng ta đang dùng. Nếu tìm hiểu các bài báo, bạn sẽ thấy nhiều kỹ thuật thú vị, và có thể bạn sẽ thích cài đặt một số kỹ thuật trong đó. Nếu làm vậy, khôn ngoan là bắt đầu cài đặt với một mạng đơn giản có thể huấn luyện nhanh, điều đó sẽ giúp bạn hiểu nhanh hơn những gì đang diễn ra.
+
+Phần lớn thời gian, tôi sẽ không cố điểm qua các công trình gần đây này. Nhưng tôi không thể cưỡng lại việc tạo một ngoại lệ. Đó là bài báo năm 2010 của Cireşan, Meier, Gambardella và Schmidhuber\footnote{\href{http://arxiv.org/abs/1003.0358}{Deep, Big, Simple Neural Nets Excel on Handwritten Digit Recognition}, của Dan Claudiu Cireşan, Ueli Meier, Luca Maria Gambardella và Jürgen Schmidhuber (2010).}. Điều tôi thích ở bài báo này là sự đơn giản của nó. Mạng là một mạng nơ-ron nhiều tầng, chỉ dùng các tầng kết nối đầy đủ (không có tích chập). Mạng thành công nhất của họ có các tầng ẩn lần lượt chứa 2500, 2000, 1500, 1000 và 500 nơ-ron. Họ dùng các ý tưởng tương tự Simard và cộng sự để mở rộng dữ liệu huấn luyện. Nhưng ngoài điều đó, họ dùng rất ít thủ thuật khác, kể cả không có tầng tích chập: đó là một mạng đơn giản, cơ bản, loại mạng mà với đủ kiên nhẫn có thể đã được huấn luyện từ những năm 1980 (nếu tập dữ liệu MNIST đã tồn tại khi đó), với đủ sức mạnh tính toán. Họ đạt độ chính xác phân loại 99.65 phần trăm, xấp xỉ như của chúng ta. Chìa khóa là dùng một mạng rất lớn, rất sâu, và dùng GPU để tăng tốc huấn luyện. Điều này cho phép họ huấn luyện trong nhiều epoch. Họ cũng tận dụng thời gian huấn luyện dài để giảm dần tốc độ học từ \(10^{-3}\) xuống \(10^{-6}\). Thử đạt được kết quả tương tự bằng một kiến trúc giống của họ là một bài tập thú vị.
+
+\textbf{Tại sao ta có thể huấn luyện được?} Ở chương trước, ta đã thấy có những trở ngại nền tảng đối với việc huấn luyện các mạng nơ-ron sâu nhiều tầng. Cụ thể, ta đã thấy gradient có xu hướng khá bất ổn định: khi đi từ tầng đầu ra về các tầng phía trước, gradient có xu hướng hoặc biến mất (vấn đề gradient biến mất) hoặc bùng nổ (vấn đề gradient bùng nổ). Vì gradient là tín hiệu ta dùng để huấn luyện, điều này gây ra vấn đề.
+
+Vậy làm sao ta đã tránh được những kết quả đó?
+
+Tất nhiên, câu trả lời là ta đã không tránh được những kết quả đó. Thay vào đó, ta đã làm một vài điều giúp ta vẫn tiến lên được. Cụ thể: (1) Dùng các tầng tích chập giảm đáng kể số tham số trong các tầng đó, khiến bài toán học dễ dàng hơn nhiều; (2) Dùng các kỹ thuật chính quy hóa mạnh hơn (đáng chú ý là dropout và các tầng tích chập) để giảm quá khớp, vốn là vấn đề lớn hơn trong các mạng phức tạp hơn; (3) Dùng đơn vị tuyến tính chỉnh lưu thay cho nơ-ron sigmoid để tăng tốc huấn luyện -- về mặt thực nghiệm, thường nhanh hơn 3--5 lần; (4) Dùng GPU và sẵn sàng huấn luyện trong thời gian dài. Cụ thể, trong các thí nghiệm cuối cùng, ta đã huấn luyện 40 epoch với một tập dữ liệu lớn gấp 5 lần dữ liệu huấn luyện MNIST thô. Trước đó trong cuốn sách, ta chủ yếu huấn luyện 30 epoch chỉ với dữ liệu huấn luyện thô. Kết hợp các yếu tố (3) và (4), như thể ta đã huấn luyện lâu hơn trước có lẽ khoảng 30 lần.
+
+Phản ứng của bạn có thể là ``Chỉ thế thôi sao? Đó là tất cả những gì ta phải làm để huấn luyện mạng sâu sao? Vậy thì có gì mà ầm ĩ thế?''
+
+Tất nhiên, ta cũng đã dùng những ý tưởng khác: tận dụng các tập dữ liệu đủ lớn (để giúp tránh quá khớp); dùng hàm chi phí phù hợp (để tránh sự chậm học); dùng cách khởi tạo trọng số tốt (cũng để tránh sự chậm học do nơ-ron bão hòa); mở rộng dữ liệu huấn luyện bằng thuật toán. Ta đã thảo luận những ý tưởng này và các ý tưởng khác ở các chương trước, và phần lớn đã có thể tái sử dụng chúng mà không cần bình luận nhiều trong chương này.
+
+Dù đã nói vậy, đây thực sự là một tập ý tưởng khá đơn giản. Đơn giản, nhưng mạnh mẽ khi được dùng phối hợp với nhau. Bắt đầu với học sâu hóa ra khá dễ dàng!
+
+\textbf{Rốt cuộc thì các mạng này sâu đến mức nào?} Nếu tính các tầng tích chập-gộp là một tầng, kiến trúc cuối cùng của chúng ta có 4 tầng ẩn. Một mạng như vậy có thực sự xứng đáng được gọi là mạng sâu không? Tất nhiên, 4 tầng ẩn là nhiều hơn rất nhiều so với các mạng nông ta đã nghiên cứu trước đó. Phần lớn các mạng đó chỉ có một tầng ẩn duy nhất, hoặc thỉnh thoảng 2 tầng ẩn. Mặt khác, tính đến năm 2015, các mạng sâu tiên tiến nhất đôi khi có hàng chục tầng ẩn. Tôi thỉnh thoảng nghe người ta có thái độ ``sâu hơn người'', cho rằng nếu bạn không bắt kịp ``hàng xóm'' về số tầng ẩn, thì bạn không thực sự đang làm học sâu. Tôi không đồng tình với thái độ này, một phần vì nó biến định nghĩa học sâu thành thứ phụ thuộc vào kết quả nhất thời. Đột phá thực sự trong học sâu là nhận ra rằng hoàn toàn khả thi khi vượt ra ngoài các mạng nông 1 và 2 tầng ẩn vốn thống trị các công trình cho đến giữa những năm 2000. Đó thực sự là một đột phá đáng kể, mở ra việc khám phá những mô hình có khả năng biểu đạt cao hơn nhiều. Nhưng ngoài điều đó, số tầng không phải là mối quan tâm nền tảng chính. Đúng hơn, việc dùng các mạng sâu hơn là một công cụ để giúp đạt được các mục tiêu khác -- như độ chính xác phân loại tốt hơn.
+
+\textbf{Đôi lời về quy trình:} Trong mục này, ta đã chuyển một cách suôn sẻ từ các mạng nông một tầng ẩn sang các mạng tích chập nhiều tầng. Mọi thứ có vẻ thật dễ dàng! Ta thực hiện một thay đổi và, phần lớn thời gian, ta có được cải thiện. Nếu bạn bắt đầu thử nghiệm, tôi có thể bảo đảm mọi thứ sẽ không phải lúc nào cũng suôn sẻ như vậy. Lý do là tôi đã trình bày một câu chuyện đã được ``làm sạch'', bỏ qua nhiều thí nghiệm -- kể cả nhiều thí nghiệm thất bại. Câu chuyện đã được làm sạch này hy vọng sẽ giúp bạn nắm rõ các ý tưởng cơ bản. Nhưng nó cũng có nguy cơ truyền tải một ấn tượng chưa đầy đủ. Để có được một mạng tốt, hoạt động được có thể đòi hỏi rất nhiều thử và sai, và đôi khi cả sự bực bội. Trong thực tế, bạn nên chuẩn bị tinh thần cho khá nhiều thử nghiệm. Để tăng tốc quá trình đó, có thể bạn sẽ thấy hữu ích khi xem lại phần thảo luận ở Chương 3 về cách chọn siêu tham số cho mạng nơ-ron, và có lẽ cũng xem một số tài liệu đọc thêm được gợi ý trong mục đó.
+
+\hypertarget{the-code-for-our-convolutional-networks}{%
+\section{Mã nguồn cho các mạng tích chập của chúng ta}\label{the-code-for-our-convolutional-networks}}
+
+Được rồi, hãy xem mã nguồn của chương trình \texttt{network3.\allowbreak{}py}. Về mặt cấu trúc, nó tương tự \texttt{network2.\allowbreak{}py}, chương trình ta đã phát triển ở Chương 3, dù chi tiết khác nhau do dùng Theano. Ta sẽ bắt đầu bằng việc xem lớp \texttt{Fully\allowbreak{}Connected\allowbreak{}Layer}, tương tự các tầng đã nghiên cứu trước đó trong cuốn sách. Đây là đoạn mã (thảo luận bên dưới)\footnote{Ghi chú thêm vào tháng 11/2016: một số độc giả đã lưu ý rằng ở dòng khởi tạo \texttt{self.\allowbreak{}w}, tôi đặt \texttt{scale=np.\allowbreak{}sqrt(1.\allowbreak{}0/n\_\allowbreak{}out)}, trong khi các lập luận ở Chương 3 gợi ý rằng một cách khởi tạo tốt hơn có thể là \texttt{scale=np.\allowbreak{}sqrt(1.\allowbreak{}0/n\_\allowbreak{}in)}. Đây đơn giản là một sai sót của tôi. Trong một thế giới lý tưởng, tôi sẽ chạy lại tất cả các ví dụ trong chương này với mã đúng. Dù vậy, tôi đã chuyển sang các dự án khác, nên sẽ để nguyên lỗi này.}:
+\begin{lstlisting}
+class FullyConnectedLayer(object):
+
+    def __init__(self, n_in, n_out, activation_fn=sigmoid, p_dropout=0.0):
+        self.n_in = n_in
+        self.n_out = n_out
+        self.activation_fn = activation_fn
+        self.p_dropout = p_dropout
+        # Initialize weights and biases
+        self.w = theano.shared(
+            np.asarray(
+                np.random.normal(
+                    loc=0.0, scale=np.sqrt(1.0/n_out), size=(n_in, n_out)),
+                dtype=theano.config.floatX),
+            name='w', borrow=True)
+        self.b = theano.shared(
+            np.asarray(np.random.normal(loc=0.0, scale=1.0, size=(n_out,)),
+                       dtype=theano.config.floatX),
+            name='b', borrow=True)
+        self.params = [self.w, self.b]
+
+    def set_inpt(self, inpt, inpt_dropout, mini_batch_size):
+        self.inpt = inpt.reshape((mini_batch_size, self.n_in))
+        self.output = self.activation_fn(
+            (1-self.p_dropout)*T.dot(self.inpt, self.w) + self.b)
+        self.y_out = T.argmax(self.output, axis=1)
+        self.inpt_dropout = dropout_layer(
+            inpt_dropout.reshape((mini_batch_size, self.n_in)), self.p_dropout)
+        self.output_dropout = self.activation_fn(
+            T.dot(self.inpt_dropout, self.w) + self.b)
+
+    def accuracy(self, y):
+        "Return the accuracy for the mini-batch."
+        return T.mean(T.eq(y, self.y_out))
+\end{lstlisting}
+Phần lớn phương thức \texttt{\_\allowbreak{}\_\allowbreak{}init\_\allowbreak{}\_\allowbreak{}} là tự giải thích, nhưng vài nhận xét có thể giúp làm rõ đoạn mã. Như thường lệ, ta khởi tạo ngẫu nhiên các trọng số và độ lệch là các biến ngẫu nhiên phân phối chuẩn với độ lệch chuẩn phù hợp. Các dòng thực hiện việc này trông hơi đáng sợ. Tuy nhiên, phần lớn sự phức tạp chỉ là việc nạp các trọng số và độ lệch vào cái mà Theano gọi là biến dùng chung (shared variable). Điều này bảo đảm các biến này có thể được xử lý trên GPU, nếu có. Ta sẽ không đi quá sâu vào chi tiết của điều này. Nếu quan tâm, bạn có thể tìm hiểu tài liệu của Theano. Cũng lưu ý rằng cách khởi tạo trọng số và độ lệch này được thiết kế cho hàm kích hoạt sigmoid (như đã thảo luận trước đó). Lý tưởng nhất, ta sẽ khởi tạo các trọng số và độ lệch hơi khác cho các hàm kích hoạt như tanh và hàm tuyến tính chỉnh lưu. Điều này được thảo luận thêm trong các bài toán bên dưới. Phương thức \texttt{\_\allowbreak{}\_\allowbreak{}init\_\allowbreak{}\_\allowbreak{}} kết thúc bằng \texttt{self.params\ =\ {[}self.w,\ self.b{]}}. Đây là một cách tiện lợi để gói tất cả các tham số có thể học được gắn với tầng. Về sau, phương thức \texttt{Network.\allowbreak{}SGD} sẽ dùng các thuộc tính params để xác định những biến nào trong một thực thể Network có thể học.
+
+Phương thức \texttt{set\_\allowbreak{}inpt} được dùng để đặt đầu vào cho tầng, và tính đầu ra tương ứng. Tôi dùng tên \texttt{inpt} thay vì input vì input là một hàm có sẵn trong Python, và việc can thiệp vào các hàm có sẵn thường gây ra hành vi khó lường và những lỗi khó chẩn đoán. Lưu ý rằng thực ra ta đặt đầu vào theo hai cách riêng biệt: là \texttt{self.\allowbreak{}inpt} và \texttt{self.\allowbreak{}inpt\_\allowbreak{}dropout}. Điều này được làm vì trong khi huấn luyện, ta có thể muốn dùng dropout. Nếu vậy, ta muốn loại bỏ một tỷ lệ \texttt{self.\allowbreak{}p\_\allowbreak{}dropout} các nơ-ron. Đó là điều mà hàm \texttt{dropout\_\allowbreak{}layer} ở dòng áp chót của phương thức \texttt{set\_\allowbreak{}inpt} đang làm. Vì vậy \texttt{self.\allowbreak{}inpt\_\allowbreak{}dropout} và \texttt{self.\allowbreak{}output\_\allowbreak{}dropout} được dùng trong khi huấn luyện, còn self.inpt và self.output được dùng cho mọi mục đích khác, ví dụ đánh giá độ chính xác trên dữ liệu kiểm định và kiểm tra.
+
+Các định nghĩa lớp \texttt{ConvPoolLayer} và \texttt{SoftmaxLayer} tương tự \texttt{Fully\allowbreak{}Connected\allowbreak{}Layer}. Thực vậy, chúng giống nhau đến mức tôi sẽ không trích mã ở đây. Nếu quan tâm, bạn có thể xem toàn bộ mã của \texttt{network3.\allowbreak{}py} ở phần sau của mục này.
+
+Tuy nhiên, có vài khác biệt nhỏ về chi tiết đáng nhắc đến. Hiển nhiên nhất, trong cả \texttt{ConvPoolLayer} lẫn \texttt{SoftmaxLayer}, ta tính các giá trị kích hoạt đầu ra theo cách phù hợp với loại tầng đó. May mắn thay, Theano giúp việc này dễ dàng, cung cấp các phép toán có sẵn để tính tích chập, gộp cực đại và hàm softmax.
+
+Kém hiển nhiên hơn, khi giới thiệu tầng softmax, ta chưa bao giờ thảo luận cách khởi tạo các trọng số và độ lệch. Ở chỗ khác, ta đã lập luận rằng với các tầng sigmoid, ta nên khởi tạo các trọng số bằng các biến ngẫu nhiên phân phối chuẩn được tham số hóa phù hợp. Nhưng lập luận heuristic đó dành riêng cho nơ-ron sigmoid (và, với chút sửa đổi, cho nơ-ron tanh). Tuy nhiên, không có lý do cụ thể nào để lập luận đó áp dụng cho các tầng softmax. Vì vậy không có lý do tiên nghiệm nào để áp dụng lại cách khởi tạo đó. Thay vì làm vậy, tôi sẽ khởi tạo tất cả các trọng số và độ lệch bằng 0. Đây là một quy trình khá tùy biến, nhưng hoạt động đủ tốt trong thực tế.
+
+Được rồi, ta đã xem tất cả các lớp tầng. Còn lớp \texttt{Network} thì sao? Hãy bắt đầu bằng việc xem phương thức \texttt{\_\allowbreak{}\_\allowbreak{}init\_\allowbreak{}\_\allowbreak{}}:
+\begin{lstlisting}
+class Network(object):
+
+    def __init__(self, layers, mini_batch_size):
+        """Takes a list of `layers`, describing the network architecture, and
+        a value for the `mini_batch_size` to be used during training
+        by stochastic gradient descent.
+
+        """
+        self.layers = layers
+        self.mini_batch_size = mini_batch_size
+        self.params = [param for layer in self.layers for param in layer.params]
+        self.x = T.matrix("x")
+        self.y = T.ivector("y")
+        init_layer = self.layers[0]
+        init_layer.set_inpt(self.x, self.x, self.mini_batch_size)
+        for j in xrange(1, len(self.layers)):
+            prev_layer, layer  = self.layers[j-1], self.layers[j]
+            layer.set_inpt(
+                prev_layer.output, prev_layer.output_dropout, self.mini_batch_size)
+        self.output = self.layers[-1].output
+        self.output_dropout = self.layers[-1].output_dropout
+\end{lstlisting}
+Phần lớn đoạn này là tự giải thích, hoặc gần như vậy. Dòng \texttt{self.params\ =\ {[}param\ for\ layer\ in\ ...{]}} gói các tham số của từng tầng vào một danh sách duy nhất. Như đã dự báo ở trên, phương thức \texttt{Network.\allowbreak{}SGD} sẽ dùng \texttt{self.\allowbreak{}params} để xác định những biến nào trong Network có thể học. Các dòng \texttt{self.\allowbreak{}x\ =\ T.\allowbreak{}matrix("x")} và \texttt{self.\allowbreak{}y\ =\ T.\allowbreak{}ivector("y")} định nghĩa các biến ký hiệu Theano có tên \texttt{x} và \texttt{y}. Chúng sẽ được dùng để biểu diễn đầu vào và đầu ra mong muốn của mạng.
+
+Đây không phải là một hướng dẫn về Theano, nên ta sẽ không đi quá sâu vào ý nghĩa của việc đây là các biến ký hiệu\footnote{\href{http://deeplearning.net/software/theano/index.html}{Tài liệu của Theano} cung cấp phần giới thiệu tốt về Theano. Và nếu bị vướng, bạn có thể thấy hữu ích khi xem một trong các hướng dẫn khác có sẵn trên mạng. Chẳng hạn, \href{http://nbviewer.ipython.org/github/craffel/theano-tutorial/blob/master/Theano\%20Tutorial.ipynb}{hướng dẫn này} đề cập nhiều kiến thức cơ bản.}. Nhưng ý tưởng đại khái là chúng biểu diễn các biến toán học, chứ không phải các giá trị cụ thể. Ta có thể làm mọi điều thông thường với những biến như vậy: cộng, trừ và nhân chúng, áp dụng các hàm, v.v. Thực vậy, Theano cung cấp nhiều cách thao tác với các biến ký hiệu như vậy, làm những việc như tích chập, gộp cực đại, v.v. Nhưng thắng lợi lớn là khả năng lấy đạo hàm ký hiệu nhanh, dùng một dạng rất tổng quát của thuật toán lan truyền ngược. Điều này cực kỳ hữu ích để áp dụng hạ gradient ngẫu nhiên cho nhiều kiến trúc mạng khác nhau. Cụ thể, vài dòng mã tiếp theo định nghĩa các đầu ra ký hiệu từ mạng. Ta bắt đầu bằng việc đặt đầu vào cho tầng đầu tiên, với dòng
+\begin{lstlisting}
+        init_layer.set_inpt(self.x, self.x, self.mini_batch_size)
+\end{lstlisting}
+Lưu ý rằng các đầu vào được đặt mỗi lần một mini-batch, đó là lý do có kích thước mini-batch ở đó. Cũng lưu ý rằng ta truyền đầu vào \texttt{self.\allowbreak{}x} hai lần: đó là vì ta có thể dùng mạng theo hai cách khác nhau (có hoặc không có dropout). Vòng lặp for sau đó truyền biến ký hiệu self.x tiến qua các tầng của \texttt{Network}. Điều này cho phép ta định nghĩa các thuộc tính cuối cùng \texttt{output} và \texttt{output\_\allowbreak{}dropout}, biểu diễn bằng ký hiệu đầu ra của \texttt{Network}.
+
+Giờ khi đã hiểu cách một \texttt{Network} được khởi tạo, hãy xem nó được huấn luyện như thế nào, bằng phương thức \texttt{SGD}. Đoạn mã trông dài, nhưng cấu trúc của nó thực ra khá đơn giản. Các bình luận giải thích nằm sau đoạn mã.
+\begin{lstlisting}
+    def SGD(self, training_data, epochs, mini_batch_size, eta,
+            validation_data, test_data, lmbda=0.0):
+        """Train the network using mini-batch stochastic gradient descent."""
+        training_x, training_y = training_data
+        validation_x, validation_y = validation_data
+        test_x, test_y = test_data
+
+        # compute number of minibatches for training, validation and testing
+        num_training_batches = size(training_data)/mini_batch_size
+        num_validation_batches = size(validation_data)/mini_batch_size
+        num_test_batches = size(test_data)/mini_batch_size
+
+        # define the (regularized) cost function, symbolic gradients, and updates
+        l2_norm_squared = sum([(layer.w**2).sum() for layer in self.layers])
+        cost = self.layers[-1].cost(self)+\
+               0.5*lmbda*l2_norm_squared/num_training_batches
+        grads = T.grad(cost, self.params)
+        updates = [(param, param-eta*grad)
+                   for param, grad in zip(self.params, grads)]
+
+        # define functions to train a mini-batch, and to compute the
+        # accuracy in validation and test mini-batches.
+        i = T.lscalar() # mini-batch index
+        train_mb = theano.function(
+            [i], cost, updates=updates,
+            givens={
+                self.x:
+                training_x[i*self.mini_batch_size: (i+1)*self.mini_batch_size],
+                self.y:
+                training_y[i*self.mini_batch_size: (i+1)*self.mini_batch_size]
+            })
+        validate_mb_accuracy = theano.function(
+            [i], self.layers[-1].accuracy(self.y),
+            givens={
+                self.x:
+                validation_x[i*self.mini_batch_size: (i+1)*self.mini_batch_size],
+                self.y:
+                validation_y[i*self.mini_batch_size: (i+1)*self.mini_batch_size]
+            })
+        test_mb_accuracy = theano.function(
+            [i], self.layers[-1].accuracy(self.y),
+            givens={
+                self.x:
+                test_x[i*self.mini_batch_size: (i+1)*self.mini_batch_size],
+                self.y:
+                test_y[i*self.mini_batch_size: (i+1)*self.mini_batch_size]
+            })
+        self.test_mb_predictions = theano.function(
+            [i], self.layers[-1].y_out,
+            givens={
+                self.x:
+                test_x[i*self.mini_batch_size: (i+1)*self.mini_batch_size]
+            })
+        # Do the actual training
+        best_validation_accuracy = 0.0
+        for epoch in xrange(epochs):
+            for minibatch_index in xrange(num_training_batches):
+                iteration = num_training_batches*epoch+minibatch_index
+                if iteration % 1000 == 0:
+                    print("Training mini-batch number {0}".format(iteration))
+                cost_ij = train_mb(minibatch_index)
+                if (iteration+1) % num_training_batches == 0:
+                    validation_accuracy = np.mean(
+                        [validate_mb_accuracy(j) for j in xrange(num_validation_batches)])
+                    print("Epoch {0}: validation accuracy {1:.2%}".format(
+                        epoch, validation_accuracy))
+                    if validation_accuracy >= best_validation_accuracy:
+                        print("This is the best validation accuracy to date.")
+                        best_validation_accuracy = validation_accuracy
+                        best_iteration = iteration
+                        if test_data:
+                            test_accuracy = np.mean(
+                                [test_mb_accuracy(j) for j in xrange(num_test_batches)])
+                            print('The corresponding test accuracy is {0:.2%}'.format(
+                                test_accuracy))
+        print("Finished training network.")
+        print("Best validation accuracy of {0:.2%} obtained at iteration {1}".format(
+            best_validation_accuracy, best_iteration))
+        print("Corresponding test accuracy of {0:.2%}".format(test_accuracy))
+\end{lstlisting}
+Vài dòng đầu khá đơn giản, tách các tập dữ liệu thành các thành phần \(x\) và \(y\), và tính số mini-batch dùng trong mỗi tập dữ liệu. Vài dòng tiếp theo thú vị hơn, và cho thấy phần nào lý do làm việc với Theano thật thú vị. Hãy trích tường minh các dòng đó ở đây:
+\begin{lstlisting}
+        # define the (regularized) cost function, symbolic gradients, and updates
+        l2_norm_squared = sum([(layer.w**2).sum() for layer in self.layers])
+        cost = self.layers[-1].cost(self)+\
+               0.5*lmbda*l2_norm_squared/num_training_batches
+        grads = T.grad(cost, self.params)
+        updates = [(param, param-eta*grad)
+                   for param, grad in zip(self.params, grads)]
+\end{lstlisting}
+Trong các dòng này, ta thiết lập bằng ký hiệu hàm chi phí log-likelihood đã chính quy hóa, tính các đạo hàm tương ứng trong hàm gradient, cũng như các cập nhật tham số tương ứng. Theano cho phép ta làm được tất cả những điều này chỉ trong vài dòng này. Điều duy nhất bị ẩn là việc tính \texttt{cost} có gọi đến phương thức \texttt{cost} của tầng đầu ra; mã đó nằm ở chỗ khác trong \texttt{network3.\allowbreak{}py}. Nhưng dù sao mã đó cũng ngắn và đơn giản. Với tất cả những thứ này đã được định nghĩa, mọi thứ đã sẵn sàng để định nghĩa hàm \texttt{train\_\allowbreak{}mb}, một hàm ký hiệu Theano dùng các cập nhật để cập nhật các tham số của Network, khi cho trước chỉ số một mini-batch. Tương tự, \texttt{validate\_\allowbreak{}mb\_\allowbreak{}accuracy} và \texttt{test\_\allowbreak{}mb\_\allowbreak{}accuracy} tính độ chính xác của Network trên bất kỳ mini-batch dữ liệu kiểm định hay kiểm tra nào. Bằng cách lấy trung bình trên các hàm này, ta sẽ có thể tính độ chính xác trên toàn bộ tập dữ liệu kiểm định và kiểm tra.
+
+Phần còn lại của phương thức \texttt{SGD} là tự giải thích -- ta chỉ đơn giản lặp qua các epoch, liên tục huấn luyện mạng trên các mini-batch dữ liệu huấn luyện, và tính độ chính xác kiểm định và kiểm tra.
+
+Được rồi, giờ ta đã hiểu những phần mã quan trọng nhất trong \texttt{network3.\allowbreak{}py}. Hãy xem qua toàn bộ chương trình. Bạn không cần đọc chi tiết, nhưng có thể bạn sẽ thích lướt qua, và có lẽ đi sâu vào những phần nào khiến bạn tò mò. Tất nhiên, cách tốt nhất để thực sự hiểu nó là sửa đổi nó, thêm tính năng, hoặc tái cấu trúc bất cứ điều gì bạn nghĩ có thể làm thanh lịch hơn. Sau đoạn mã có một số bài toán chứa vài gợi ý khởi đầu về những việc có thể làm. Đây là mã nguồn\footnote{Dùng Theano trên GPU có thể hơi phức tạp. Đặc biệt, rất dễ mắc lỗi kéo dữ liệu ra khỏi GPU, điều có thể làm mọi thứ chậm đi rất nhiều. Tôi đã cố tránh điều này. Dù vậy, chắc chắn mã này có thể được tăng tốc thêm khá nhiều bằng cách tối ưu cẩn thận cấu hình của Theano. Xem tài liệu của Theano để biết thêm chi tiết.}:
+\begin{lstlisting}
+"""network3.py
+~~~~~~~~~~~~~~
+
+A Theano-based program for training and running simple neural
+networks.
+
+Supports several layer types (fully connected, convolutional, max
+pooling, softmax), and activation functions (sigmoid, tanh, and
+rectified linear units, with more easily added).
+
+When run on a CPU, this program is much faster than network.py and
+network2.py.  However, unlike network.py and network2.py it can also
+be run on a GPU, which makes it faster still.
+
+Because the code is based on Theano, the code is different in many
+ways from network.py and network2.py.  However, where possible I have
+tried to maintain consistency with the earlier programs.  In
+particular, the API is similar to network2.py.  Note that I have
+focused on making the code simple, easily readable, and easily
+modifiable.  It is not optimized, and omits many desirable features.
+This program incorporates ideas from the Theano documentation on
+convolutional neural nets (notably,
+http://deeplearning.net/tutorial/lenet.html ), from Misha Denil's
+implementation of dropout (https://github.com/mdenil/dropout ), and
+from Chris Olah (http://colah.github.io ).
+
+Written for Theano 0.6 and 0.7, needs some changes for more recent
+versions of Theano.
+
+"""
+
+#### Libraries
+# Standard library {#standard-library}
+import cPickle
+import gzip
+
+# Third-party libraries {#third-party-libraries}
+import numpy as np
+import theano
+import theano.tensor as T
+from theano.tensor.nnet import conv
+from theano.tensor.nnet import softmax
+from theano.tensor import shared_randomstreams
+from theano.tensor.signal import downsample
+
+# Activation functions for neurons {#activation-functions-for-neurons}
+def linear(z): return z
+def ReLU(z): return T.maximum(0.0, z)
+from theano.tensor.nnet import sigmoid
+from theano.tensor import tanh
+
+
+#### Constants
+GPU = True
+if GPU:
+    print "Trying to run under a GPU.  If this is not desired, then modify "+\
+        "network3.py\nto set the GPU flag to False."
+    try: theano.config.device = 'gpu'
+    except: pass # it's already set
+    theano.config.floatX = 'float32'
+else:
+    print "Running with a CPU.  If this is not desired, then the modify "+\
+        "network3.py to set\nthe GPU flag to True."
+
+#### Load the MNIST data
+def load_data_shared(filename="../data/mnist.pkl.gz"):
+    f = gzip.open(filename, 'rb')
+    training_data, validation_data, test_data = cPickle.load(f)
+    f.close()
+    def shared(data):
+        """Place the data into shared variables.  This allows Theano to copy
+        the data to the GPU, if one is available.
+
+        """
+        shared_x = theano.shared(
+            np.asarray(data[0], dtype=theano.config.floatX), borrow=True)
+        shared_y = theano.shared(
+            np.asarray(data[1], dtype=theano.config.floatX), borrow=True)
+        return shared_x, T.cast(shared_y, "int32")
+    return [shared(training_data), shared(validation_data), shared(test_data)]
+
+#### Main class used to construct and train networks
+class Network(object):
+
+    def __init__(self, layers, mini_batch_size):
+        """Takes a list of `layers`, describing the network architecture, and
+        a value for the `mini_batch_size` to be used during training
+        by stochastic gradient descent.
+
+        """
+        self.layers = layers
+        self.mini_batch_size = mini_batch_size
+        self.params = [param for layer in self.layers for param in layer.params]
+        self.x = T.matrix("x")
+        self.y = T.ivector("y")
+        init_layer = self.layers[0]
+        init_layer.set_inpt(self.x, self.x, self.mini_batch_size)
+        for j in xrange(1, len(self.layers)):
+            prev_layer, layer  = self.layers[j-1], self.layers[j]
+            layer.set_inpt(
+                prev_layer.output, prev_layer.output_dropout, self.mini_batch_size)
+        self.output = self.layers[-1].output
+        self.output_dropout = self.layers[-1].output_dropout
+
+    def SGD(self, training_data, epochs, mini_batch_size, eta,
+            validation_data, test_data, lmbda=0.0):
+        """Train the network using mini-batch stochastic gradient descent."""
+        training_x, training_y = training_data
+        validation_x, validation_y = validation_data
+        test_x, test_y = test_data
+
+        # compute number of minibatches for training, validation and testing
+        num_training_batches = size(training_data)/mini_batch_size
+        num_validation_batches = size(validation_data)/mini_batch_size
+        num_test_batches = size(test_data)/mini_batch_size
+
+        # define the (regularized) cost function, symbolic gradients, and updates
+        l2_norm_squared = sum([(layer.w**2).sum() for layer in self.layers])
+        cost = self.layers[-1].cost(self)+\
+               0.5*lmbda*l2_norm_squared/num_training_batches
+        grads = T.grad(cost, self.params)
+        updates = [(param, param-eta*grad)
+                   for param, grad in zip(self.params, grads)]
+
+        # define functions to train a mini-batch, and to compute the
+        # accuracy in validation and test mini-batches.
+        i = T.lscalar() # mini-batch index
+        train_mb = theano.function(
+            [i], cost, updates=updates,
+            givens={
+                self.x:
+                training_x[i*self.mini_batch_size: (i+1)*self.mini_batch_size],
+                self.y:
+                training_y[i*self.mini_batch_size: (i+1)*self.mini_batch_size]
+            })
+        validate_mb_accuracy = theano.function(
+            [i], self.layers[-1].accuracy(self.y),
+            givens={
+                self.x:
+                validation_x[i*self.mini_batch_size: (i+1)*self.mini_batch_size],
+                self.y:
+                validation_y[i*self.mini_batch_size: (i+1)*self.mini_batch_size]
+            })
+        test_mb_accuracy = theano.function(
+            [i], self.layers[-1].accuracy(self.y),
+            givens={
+                self.x:
+                test_x[i*self.mini_batch_size: (i+1)*self.mini_batch_size],
+                self.y:
+                test_y[i*self.mini_batch_size: (i+1)*self.mini_batch_size]
+            })
+        self.test_mb_predictions = theano.function(
+            [i], self.layers[-1].y_out,
+            givens={
+                self.x:
+                test_x[i*self.mini_batch_size: (i+1)*self.mini_batch_size]
+            })
+        # Do the actual training
+        best_validation_accuracy = 0.0
+        for epoch in xrange(epochs):
+            for minibatch_index in xrange(num_training_batches):
+                iteration = num_training_batches*epoch+minibatch_index
+                if iteration % 1000 == 0:
+                    print("Training mini-batch number {0}".format(iteration))
+                cost_ij = train_mb(minibatch_index)
+                if (iteration+1) % num_training_batches == 0:
+                    validation_accuracy = np.mean(
+                        [validate_mb_accuracy(j) for j in xrange(num_validation_batches)])
+                    print("Epoch {0}: validation accuracy {1:.2%}".format(
+                        epoch, validation_accuracy))
+                    if validation_accuracy >= best_validation_accuracy:
+                        print("This is the best validation accuracy to date.")
+                        best_validation_accuracy = validation_accuracy
+                        best_iteration = iteration
+                        if test_data:
+                            test_accuracy = np.mean(
+                                [test_mb_accuracy(j) for j in xrange(num_test_batches)])
+                            print('The corresponding test accuracy is {0:.2%}'.format(
+                                test_accuracy))
+        print("Finished training network.")
+        print("Best validation accuracy of {0:.2%} obtained at iteration {1}".format(
+            best_validation_accuracy, best_iteration))
+        print("Corresponding test accuracy of {0:.2%}".format(test_accuracy))
+
+#### Define layer types
+
+class ConvPoolLayer(object):
+    """Used to create a combination of a convolutional and a max-pooling
+    layer.  A more sophisticated implementation would separate the
+    two, but for our purposes we'll always use them together, and it
+    simplifies the code, so it makes sense to combine them.
+
+    """
+
+    def __init__(self, filter_shape, image_shape, poolsize=(2, 2),
+                 activation_fn=sigmoid):
+        """`filter_shape` is a tuple of length 4, whose entries are the number
+        of filters, the number of input feature maps, the filter height, and the
+        filter width.
+
+        `image_shape` is a tuple of length 4, whose entries are the
+        mini-batch size, the number of input feature maps, the image
+        height, and the image width.
+
+        `poolsize` is a tuple of length 2, whose entries are the y and
+        x pooling sizes.
+
+        """
+        self.filter_shape = filter_shape
+        self.image_shape = image_shape
+        self.poolsize = poolsize
+        self.activation_fn=activation_fn
+        # initialize weights and biases
+        n_out = (filter_shape[0]*np.prod(filter_shape[2:])/np.prod(poolsize))
+        self.w = theano.shared(
+            np.asarray(
+                np.random.normal(loc=0, scale=np.sqrt(1.0/n_out), size=filter_shape),
+                dtype=theano.config.floatX),
+            borrow=True)
+        self.b = theano.shared(
+            np.asarray(
+                np.random.normal(loc=0, scale=1.0, size=(filter_shape[0],)),
+                dtype=theano.config.floatX),
+            borrow=True)
+        self.params = [self.w, self.b]
+
+    def set_inpt(self, inpt, inpt_dropout, mini_batch_size):
+        self.inpt = inpt.reshape(self.image_shape)
+        conv_out = conv.conv2d(
+            input=self.inpt, filters=self.w, filter_shape=self.filter_shape,
+            image_shape=self.image_shape)
+        pooled_out = downsample.max_pool_2d(
+            input=conv_out, ds=self.poolsize, ignore_border=True)
+        self.output = self.activation_fn(
+            pooled_out + self.b.dimshuffle('x', 0, 'x', 'x'))
+        self.output_dropout = self.output # no dropout in the convolutional layers
+
+class FullyConnectedLayer(object):
+
+    def __init__(self, n_in, n_out, activation_fn=sigmoid, p_dropout=0.0):
+        self.n_in = n_in
+        self.n_out = n_out
+        self.activation_fn = activation_fn
+        self.p_dropout = p_dropout
+        # Initialize weights and biases
+        self.w = theano.shared(
+            np.asarray(
+                np.random.normal(
+                    loc=0.0, scale=np.sqrt(1.0/n_out), size=(n_in, n_out)),
+                dtype=theano.config.floatX),
+            name='w', borrow=True)
+        self.b = theano.shared(
+            np.asarray(np.random.normal(loc=0.0, scale=1.0, size=(n_out,)),
+                       dtype=theano.config.floatX),
+            name='b', borrow=True)
+        self.params = [self.w, self.b]
+
+    def set_inpt(self, inpt, inpt_dropout, mini_batch_size):
+        self.inpt = inpt.reshape((mini_batch_size, self.n_in))
+        self.output = self.activation_fn(
+            (1-self.p_dropout)*T.dot(self.inpt, self.w) + self.b)
+        self.y_out = T.argmax(self.output, axis=1)
+        self.inpt_dropout = dropout_layer(
+            inpt_dropout.reshape((mini_batch_size, self.n_in)), self.p_dropout)
+        self.output_dropout = self.activation_fn(
+            T.dot(self.inpt_dropout, self.w) + self.b)
+
+    def accuracy(self, y):
+        "Return the accuracy for the mini-batch."
+        return T.mean(T.eq(y, self.y_out))
+
+class SoftmaxLayer(object):
+
+    def __init__(self, n_in, n_out, p_dropout=0.0):
+        self.n_in = n_in
+        self.n_out = n_out
+        self.p_dropout = p_dropout
+        # Initialize weights and biases
+        self.w = theano.shared(
+            np.zeros((n_in, n_out), dtype=theano.config.floatX),
+            name='w', borrow=True)
+        self.b = theano.shared(
+            np.zeros((n_out,), dtype=theano.config.floatX),
+            name='b', borrow=True)
+        self.params = [self.w, self.b]
+    def set_inpt(self, inpt, inpt_dropout, mini_batch_size):
+        self.inpt = inpt.reshape((mini_batch_size, self.n_in))
+        self.output = softmax((1-self.p_dropout)*T.dot(self.inpt, self.w) + self.b)
+        self.y_out = T.argmax(self.output, axis=1)
+        self.inpt_dropout = dropout_layer(
+            inpt_dropout.reshape((mini_batch_size, self.n_in)), self.p_dropout)
+        self.output_dropout = softmax(T.dot(self.inpt_dropout, self.w) + self.b)
+
+    def cost(self, net):
+        "Return the log-likelihood cost."
+        return -T.mean(T.log(self.output_dropout)[T.arange(net.y.shape[0]), net.y])
+
+    def accuracy(self, y):
+        "Return the accuracy for the mini-batch."
+        return T.mean(T.eq(y, self.y_out))
+
+
+#### Miscellanea
+def size(data):
+    "Return the size of the dataset `data`."
+    return data[0].get_value(borrow=True).shape[0]
+
+def dropout_layer(layer, p_dropout):
+    srng = shared_randomstreams.RandomStreams(
+        np.random.RandomState(0).randint(999999))
+    mask = srng.binomial(n=1, p=1-p_dropout, size=layer.shape)
+    return layer*T.cast(mask, theano.config.floatX)
+\end{lstlisting}\nndlhead{Problems}
+\begin{itemize}
+\item
+  Hiện tại, phương thức SGD đòi hỏi người dùng phải tự chọn số epoch huấn luyện. Trước đó trong cuốn sách, ta đã thảo luận một cách tự động chọn số epoch huấn luyện, gọi là dừng sớm. Hãy sửa \texttt{network3.\allowbreak{}py} để cài đặt dừng sớm.
+\item
+  Thêm một phương thức cho \texttt{Network} để trả về độ chính xác trên một tập dữ liệu tùy ý.
+\item
+  Sửa phương thức SGD để cho phép tốc độ học \(\eta\) là một hàm của số thứ tự epoch. \emph{Gợi ý: Sau khi làm bài toán này một lúc, bạn có thể thấy hữu ích khi xem phần thảo luận tại \href{https://groups.google.com/forum/\#!topic/theano-users/NQ9NYLvleGc}{liên kết này}.}
+\item
+  Trước đó trong chương, tôi đã mô tả một kỹ thuật mở rộng dữ liệu huấn luyện bằng cách áp dụng các phép xoay (nhỏ), làm xiên và tịnh tiến. Hãy sửa \texttt{network3.\allowbreak{}py} để tích hợp tất cả các kỹ thuật này. \emph{Lưu ý: Trừ khi bạn có lượng bộ nhớ khổng lồ, việc tạo tường minh toàn bộ tập dữ liệu mở rộng là không thực tế. Vì vậy bạn nên cân nhắc các cách tiếp cận thay thế.}
+\item
+  Thêm khả năng nạp và lưu mạng vào \texttt{network3.\allowbreak{}py}.
+\item
+  Một thiếu sót của mã hiện tại là nó cung cấp rất ít công cụ chẩn đoán. Bạn có thể nghĩ ra những công cụ chẩn đoán nào giúp dễ hiểu hơn mức độ quá khớp của một mạng không? Hãy thêm chúng vào.
+\item
+  Ta đã dùng cùng quy trình khởi tạo cho đơn vị tuyến tính chỉnh lưu như cho nơ-ron sigmoid (và tanh). Lập luận của ta cho cách khởi tạo đó là riêng cho hàm sigmoid. Hãy xét một mạng hoàn toàn gồm các đơn vị tuyến tính chỉnh lưu (kể cả đầu ra). Chứng minh rằng việc co giãn tất cả các trọng số trong mạng theo một hệ số không đổi \(c>0\) chỉ đơn giản co giãn các đầu ra theo hệ số \(c^{L-1}\), trong đó \(L\) là số tầng. Điều này thay đổi thế nào nếu tầng cuối là softmax? Bạn nghĩ gì về việc dùng quy trình khởi tạo sigmoid cho các đơn vị tuyến tính chỉnh lưu? Bạn có thể nghĩ ra một quy trình khởi tạo tốt hơn không? \emph{Lưu ý: Đây là một bài toán rất mở, không có câu trả lời đơn giản, độc lập. Dù vậy, việc suy nghĩ về bài toán sẽ giúp bạn hiểu rõ hơn các mạng chứa đơn vị tuyến tính chỉnh lưu.}
+\item
+  Phân tích của ta về vấn đề gradient không ổn định là cho nơ-ron sigmoid. Phân tích thay đổi thế nào với các mạng gồm các đơn vị tuyến tính chỉnh lưu? Bạn có thể nghĩ ra một cách tốt để sửa đổi một mạng như vậy để nó không gặp vấn đề gradient không ổn định không? \emph{Lưu ý: Chữ tốt trong phần thứ hai khiến đây trở thành một bài toán nghiên cứu. Thực ra rất dễ nghĩ ra cách thực hiện những sửa đổi như vậy. Nhưng tôi chưa khảo sát đủ sâu để biết một kỹ thuật thực sự tốt}.
+\end{itemize}
+
+\hypertarget{recent-progress-in-image-recognition}{%
+\section{Những tiến bộ gần đây trong nhận dạng hình ảnh}\label{recent-progress-in-image-recognition}}
+
+Năm 1998, năm MNIST được giới thiệu, phải mất nhiều tuần huấn luyện trên một máy trạm tiên tiến nhất để đạt độ chính xác kém hơn đáng kể so với những gì ta có thể đạt được bằng GPU và chưa đến một giờ huấn luyện. Do đó, MNIST không còn là bài toán đẩy giới hạn của các kỹ thuật hiện có; thay vào đó, tốc độ huấn luyện khiến nó trở thành một bài toán tốt cho mục đích dạy và học. Trong khi đó, trọng tâm nghiên cứu đã chuyển đi, và các công trình hiện đại liên quan đến những bài toán nhận dạng hình ảnh thách thức hơn nhiều. Trong mục này, tôi mô tả ngắn gọn một số công trình gần đây về nhận dạng hình ảnh dùng mạng nơ-ron.
+
+Mục này khác với phần lớn cuốn sách. Xuyên suốt cuốn sách, tôi đã tập trung vào những ý tưởng có khả năng còn giá trị lâu dài -- những ý tưởng như lan truyền ngược, chính quy hóa và mạng tích chập. Tôi đã cố tránh những kết quả đang thịnh hành khi tôi viết, nhưng giá trị lâu dài chưa rõ. Trong khoa học, những kết quả như vậy thường là những thứ phù du, phai nhạt dần và ít có tác động lâu dài. Với điều này, một người hoài nghi có thể nói: ``chà, chắc chắn những tiến bộ gần đây trong nhận dạng hình ảnh là một ví dụ của những thứ phù du như vậy? Hai hay ba năm nữa, mọi thứ sẽ thay đổi. Vậy chắc chắn những kết quả này chỉ đáng quan tâm với vài chuyên gia muốn cạnh tranh ở tuyến đầu tuyệt đối? Bàn về nó làm gì?''
+
+Người hoài nghi như vậy đúng ở chỗ một số chi tiết tinh tế của các bài báo gần đây sẽ dần giảm tầm quan trọng trong mắt mọi người. Dù vậy, vài năm qua đã chứng kiến những cải thiện phi thường khi dùng mạng sâu để giải các nhiệm vụ nhận dạng hình ảnh cực kỳ khó. Hãy tưởng tượng một nhà sử học khoa học viết về thị giác máy tính vào năm 2100. Họ sẽ xác định những năm 2011 đến 2015 (và có lẽ vài năm sau đó) là thời kỳ của những đột phá to lớn, được thúc đẩy bởi các mạng tích chập sâu. Điều đó không có nghĩa là mạng tích chập sâu vẫn sẽ được dùng vào năm 2100, càng không nói đến những ý tưởng chi tiết như dropout, đơn vị tuyến tính chỉnh lưu, v.v. Nhưng nó có nghĩa là một bước chuyển quan trọng đang diễn ra, ngay lúc này, trong lịch sử các ý tưởng. Điều này hơi giống việc chứng kiến khám phá ra nguyên tử, hay phát minh ra kháng sinh: phát minh và khám phá ở tầm vóc lịch sử. Và vì vậy, dù ta sẽ không đi sâu vào chi tiết, cũng đáng để có chút hình dung về những khám phá thú vị đang được thực hiện.
+
+\textbf{Bài báo LRMD năm 2012:} Hãy để tôi bắt đầu với một bài báo năm 2012\footnote{\href{http://research.google.com/pubs/pub38115.html}{Building high-level features using large scale unsupervised learning}, của Quoc Le, Marc'Aurelio Ranzato, Rajat Monga, Matthieu Devin, Kai Chen, Greg Corrado, Jeff Dean và Andrew Ng (2012). Lưu ý rằng kiến trúc chi tiết của mạng dùng trong bài báo khác ở nhiều chi tiết so với các mạng tích chập sâu ta đang nghiên cứu. Tuy nhiên, nói chung LRMD dựa trên nhiều ý tưởng tương tự.} của một nhóm nhà nghiên cứu từ Stanford và Google. Tôi sẽ gọi bài báo này là LRMD, theo họ của bốn tác giả đầu tiên. LRMD đã dùng một mạng nơ-ron để phân loại ảnh từ ImageNet, một bài toán nhận dạng hình ảnh rất thách thức. Dữ liệu ImageNet năm 2011 mà họ dùng gồm 16 triệu ảnh màu đầy đủ, thuộc 20 nghìn danh mục. Các ảnh được thu thập từ mạng mở, và được phân loại bởi các nhân công từ dịch vụ Mechanical Turk của Amazon. Đây là một vài ảnh ImageNet\footnote{Những ảnh này lấy từ tập dữ liệu năm 2014, có thay đổi đôi chút so với năm 2011. Tuy nhiên, về mặt định tính, tập dữ liệu cực kỳ giống nhau. Chi tiết về ImageNet có trong bài báo ImageNet gốc, \href{http://www.image-net.org/papers/imagenet_cvpr09.pdf}{ImageNet: a large-scale hierarchical image database}, của Jia Deng, Wei Dong, Richard Socher, Li-Jia Li, Kai Li và Li Fei-Fei (2009).}:
+\begin{center}\includegraphics[height=0.95in]{figures/pdf/p248-x1347.png}\hfill\includegraphics[height=0.95in]{figures/pdf/p248-x1348.png}\hfill\includegraphics[height=0.95in]{figures/pdf/p248-x1349.png}\hfill\includegraphics[height=0.95in]{figures/pdf/p248-x1350.png}\end{center}
+Các ảnh này lần lượt thuộc các danh mục bào soi gờ (beading plane), nấm thối rễ nâu, sữa đun quá lửa, và giun đũa thông thường. Nếu bạn đang tìm một thử thách, tôi khuyến khích bạn ghé thăm danh sách \href{http://www.image-net.org/synset?wnid=n03489162}{dụng cụ cầm tay} của ImageNet, nơi phân biệt giữa bào soi gờ, bào khối, bào vát cạnh, và khoảng một tá loại bào khác, cùng nhiều danh mục khác. Tôi không biết bạn thế nào, nhưng tôi không thể tự tin phân biệt tất cả các loại dụng cụ này. Đây rõ ràng là một nhiệm vụ nhận dạng hình ảnh thách thức hơn nhiều so với MNIST! Mạng của LRMD đạt độ chính xác đáng nể 15.8 phần trăm trong việc phân loại đúng ảnh ImageNet. Điều đó nghe có vẻ không ấn tượng, nhưng đó là một cải thiện lớn so với kết quả tốt nhất trước đó là 9.3 phần trăm. Bước nhảy đó gợi ý rằng mạng nơ-ron có thể là một cách tiếp cận mạnh mẽ cho các nhiệm vụ nhận dạng hình ảnh rất thách thức, như ImageNet.
+
+\textbf{Bài báo KSH năm 2012:} Tiếp nối công trình của LRMD là một bài báo năm 2012 của Krizhevsky, Sutskever và Hinton (KSH)\footnote{\href{http://www.cs.toronto.edu/~fritz/absps/imagenet.pdf}{ImageNet classification with deep convolutional neural networks}, của Alex Krizhevsky, Ilya Sutskever và Geoffrey E. Hinton (2012).}. KSH đã huấn luyện và kiểm tra một mạng nơ-ron tích chập sâu bằng một tập con hạn chế của dữ liệu ImageNet. Tập con họ dùng đến từ một cuộc thi học máy phổ biến -- Cuộc thi Nhận dạng Thị giác Quy mô lớn ImageNet (ILSVRC). Dùng một tập dữ liệu thi đấu cho họ một cách tốt để so sánh cách tiếp cận của mình với các kỹ thuật hàng đầu khác. Tập huấn luyện ILSVRC-2012 chứa khoảng 1.2 triệu ảnh ImageNet, thuộc 1,000 danh mục. Các tập kiểm định và kiểm tra lần lượt chứa 50,000 và 150,000 ảnh, thuộc cùng 1,000 danh mục đó.
+
+Một khó khăn khi tổ chức cuộc thi ILSVRC là nhiều ảnh ImageNet chứa nhiều đối tượng. Giả sử một ảnh cho thấy một chú chó labrador retriever đang đuổi theo một quả bóng đá. Cái gọi là phân loại ImageNet ``đúng'' của ảnh có thể là labrador retriever. Một thuật toán có nên bị phạt nếu nó gán nhãn ảnh là quả bóng đá không? Vì sự mơ hồ này, một thuật toán được coi là đúng nếu nhãn ImageNet thực tế nằm trong số 5 nhãn mà thuật toán cho là có khả năng nhất. Theo tiêu chí top-5 này, mạng tích chập sâu của KSH đạt độ chính xác 84.7 phần trăm, tốt hơn rất nhiều so với bài dự thi tốt thứ hai, đạt độ chính xác 73.8 phần trăm. Dùng thước đo khắt khe hơn là phải đoán đúng chính xác nhãn, mạng của KSH đạt độ chính xác 63.3 phần trăm.
+
+Rất đáng mô tả ngắn gọn mạng của KSH, vì nó đã truyền cảm hứng cho nhiều công trình sau đó. Như ta sẽ thấy, nó cũng liên quan chặt chẽ đến các mạng ta đã huấn luyện trước đó trong chương này, dù phức tạp hơn. KSH đã dùng một mạng nơ-ron tích chập sâu, được huấn luyện trên hai GPU. Họ dùng hai GPU vì loại GPU cụ thể họ đang dùng (NVIDIA GeForce GTX 580) không có đủ bộ nhớ trên chip để lưu toàn bộ mạng. Vì vậy họ chia mạng thành hai phần, phân bổ trên hai GPU.
+
+Mạng KSH có 7 tầng nơ-ron ẩn. 5 tầng ẩn đầu tiên là các tầng tích chập (một số có gộp cực đại), còn 2 tầng tiếp theo là các tầng kết nối đầy đủ. Tầng đầu ra là một tầng softmax 1,000 đơn vị, tương ứng với 1,000 lớp ảnh. Đây là bản phác thảo của mạng, lấy từ bài báo KSH\footnote{Cảm ơn Ilya Sutskever.}. Các chi tiết được giải thích bên dưới. Lưu ý rằng nhiều tầng được chia thành 2 phần, tương ứng với 2 GPU.
+\nndlimg{figures/pdf/p250-x1355.png}{421.6pt}
+Tầng đầu vào chứa \(3\times224\times224\) nơ-ron, biểu diễn các giá trị RGB cho một ảnh \(224\times224\). Nhớ lại rằng, như đã nhắc trước đó, ImageNet chứa các ảnh có độ phân giải khác nhau. Điều này gây ra vấn đề, vì tầng đầu vào của mạng nơ-ron thường có kích thước cố định. KSH xử lý điều này bằng cách co giãn mỗi ảnh sao cho cạnh ngắn hơn có độ dài 256. Sau đó họ cắt ra một vùng \(256\times256\) ở giữa ảnh đã co giãn. Cuối cùng, KSH trích ngẫu nhiên các ảnh con \(224\times224\) (và các ảnh phản chiếu theo chiều ngang) từ các ảnh \(256\times256\). Họ thực hiện việc cắt ngẫu nhiên này như một cách mở rộng dữ liệu huấn luyện, và nhờ đó giảm quá khớp. Điều này đặc biệt hữu ích trong một mạng lớn như của KSH. Chính các ảnh \(224\times224\) này được dùng làm đầu vào cho mạng. Trong hầu hết các trường hợp, ảnh đã cắt vẫn chứa đối tượng chính của ảnh chưa cắt.
+
+Chuyển sang các tầng ẩn trong mạng của KSH, tầng ẩn thứ nhất là một tầng tích chập, có một bước gộp cực đại. Nó dùng các trường tiếp nhận cục bộ kích thước \(11\times11\), và độ dài bước trượt 4 điểm ảnh. Có tổng cộng 96 bản đồ đặc trưng. Các bản đồ đặc trưng được chia thành hai nhóm, mỗi nhóm 48, với 48 bản đồ đặc trưng đầu tiên nằm trên một GPU, và 48 bản đồ còn lại nằm trên GPU kia. Việc gộp cực đại ở tầng này và các tầng sau được thực hiện trên các vùng \(3\times3\), nhưng các vùng gộp được phép chồng lấn, và chỉ cách nhau 2 điểm ảnh.
+
+Tầng ẩn thứ hai cũng là một tầng tích chập, có một bước gộp cực đại. Nó dùng các trường tiếp nhận cục bộ \(5\times5\), và có tổng cộng 256 bản đồ đặc trưng, chia thành 128 trên mỗi GPU. Lưu ý rằng các bản đồ đặc trưng chỉ dùng 48 kênh đầu vào, chứ không phải toàn bộ 96 đầu ra từ tầng trước (như thường lệ). Đó là vì mỗi bản đồ đặc trưng chỉ dùng đầu vào từ cùng một GPU. Theo nghĩa này, mạng khác với kiến trúc tích chập mà ta đã mô tả trước đó trong chương, dù hiển nhiên ý tưởng cơ bản vẫn như cũ.
+
+Các tầng ẩn thứ ba, thứ tư và thứ năm là các tầng tích chập, nhưng không giống các tầng trước, chúng không có gộp cực đại. Các tham số tương ứng của chúng là: (3) 384 bản đồ đặc trưng, với các trường tiếp nhận cục bộ \(3\times3\), và 256 kênh đầu vào; (4) 384 bản đồ đặc trưng, với các trường tiếp nhận cục bộ \(3\times3\), và 192 kênh đầu vào; và (5) 256 bản đồ đặc trưng, với các trường tiếp nhận cục bộ \(3\times3\), và 192 kênh đầu vào. Lưu ý rằng tầng thứ ba có một số giao tiếp giữa các GPU (như minh họa trong hình) để các bản đồ đặc trưng dùng được cả 256 kênh đầu vào.
+
+Các tầng ẩn thứ sáu và thứ bảy là các tầng kết nối đầy đủ, với 4,096 nơ-ron mỗi tầng.
+
+Tầng đầu ra là một tầng softmax 1,000 đơn vị.
+
+Mạng KSH tận dụng nhiều kỹ thuật. Thay vì dùng hàm kích hoạt sigmoid hay tanh, KSH dùng các đơn vị tuyến tính chỉnh lưu, giúp tăng tốc huấn luyện đáng kể. Mạng của KSH có khoảng 60 triệu tham số được học, và do đó, ngay cả với tập huấn luyện lớn, vẫn dễ bị quá khớp. Để khắc phục điều này, họ mở rộng tập huấn luyện bằng chiến lược cắt ngẫu nhiên đã thảo luận ở trên. Họ cũng xử lý thêm vấn đề quá khớp bằng cách dùng một biến thể của \protect\hyperlink{regularization}{chính quy hóa L2}, và \protect\hyperlink{other-techniques}{dropout}. Bản thân mạng được huấn luyện bằng hạ gradient ngẫu nhiên theo mini-batch \protect\hyperlink{variations-on-stochastic-gradient-descent}{dựa trên quán tính}.
+
+Đó là tổng quan về nhiều ý tưởng cốt lõi trong bài báo KSH. Tôi đã lược bỏ một số chi tiết, mà bạn nên xem trong bài báo. Bạn cũng có thể xem \href{https://code.google.com/p/cuda-convnet/}{cuda-convnet} của Alex Krizhevsky (và các phiên bản kế tiếp), chứa mã cài đặt nhiều ý tưởng trong số này. Một bản cài đặt dựa trên Theano cũng đã được phát triển\footnote{\href{http://arxiv.org/abs/1412.2302}{Theano-based large-scale visual recognition with multiple GPUs}, của Weiguang Ding, Ruoyan Wang, Fei Mao và Graham Taylor (2014).}, với mã có \href{https://github.com/uoguelph-mlrg/theano_alexnet}{tại đây}. Mã này rõ ràng đi theo hướng tương tự như mã được phát triển trong chương này, dù việc dùng nhiều GPU khiến mọi thứ phức tạp hơn đôi chút. Framework mạng nơ-ron Caffe cũng có một phiên bản của mạng KSH, xem \href{http://caffe.berkeleyvision.org/model_zoo.html}{Model Zoo} của họ để biết chi tiết.
+
+\textbf{Cuộc thi ILSVRC năm 2014:} Từ năm 2012, tiến bộ nhanh chóng vẫn tiếp tục. Hãy xét cuộc thi ILSVRC năm 2014. Cũng như năm 2012, nó có một tập huấn luyện gồm 1.2 triệu ảnh, thuộc 1,000 danh mục, và tiêu chí đánh giá là liệu 5 dự đoán hàng đầu có bao gồm danh mục đúng hay không. Đội chiến thắng, chủ yếu ở Google\footnote{\href{http://arxiv.org/abs/1409.4842}{Going deeper with convolutions}, của Christian Szegedy, Wei Liu, Yangqing Jia, Pierre Sermanet, Scott Reed, Dragomir Anguelov, Dumitru Erhan, Vincent Vanhoucke và Andrew Rabinovich (2014).}, đã dùng một mạng tích chập sâu với 22 tầng nơ-ron. Họ gọi mạng của mình là GoogLeNet, để tỏ lòng kính trọng LeNet-5. GoogLeNet đạt độ chính xác top-5 là 93.33 phần trăm, một cải thiện khổng lồ so với đội thắng năm 2013 (\href{http://www.clarifai.com/}{Clarifai}, với 88.3 phần trăm), và đội thắng năm 2012 (KSH, với 84.7 phần trăm).
+
+Độ chính xác 93.33 phần trăm của GoogLeNet tốt đến mức nào? Năm 2014, một nhóm nhà nghiên cứu đã viết một bài báo tổng quan về cuộc thi ILSVRC\footnote{\href{http://arxiv.org/abs/1409.0575}{ImageNet large scale visual recognition challenge}, của Olga Russakovsky, Jia Deng, Hao Su, Jonathan Krause, Sanjeev Satheesh, Sean Ma, Zhiheng Huang, Andrej Karpathy, Aditya Khosla, Michael Bernstein, Alexander C. Berg và Li Fei-Fei (2014).}. Một trong những câu hỏi họ giải quyết là con người làm tốt đến đâu trên ILSVRC. Để làm vậy, họ xây dựng một hệ thống cho phép con người phân loại ảnh ILSVRC. Như một trong các tác giả, Andrej Karpathy, giải thích trong một \href{http://karpathy.github.io/2014/09/02/what-i-learned-from-competing-against-a-convnet-on-imagenet/}{bài blog} nhiều thông tin, rất vất vả mới đưa được hiệu năng của con người lên ngang GoogLeNet:
+
+\ldots nhiệm vụ gán cho ảnh 5 trong số 1000 danh mục nhanh chóng hóa ra cực kỳ thách thức, ngay cả với một số bạn bè trong phòng thí nghiệm, những người đã làm việc với ILSVRC và các lớp của nó một thời gian. Ban đầu chúng tôi nghĩ sẽ đưa nó lên {[}Amazon Mechanical Turk{]}. Rồi chúng tôi nghĩ có thể thuê sinh viên đại học có trả lương. Rồi tôi tổ chức một ``buổi gán nhãn'' với nỗ lực gán nhãn cường độ cao chỉ trong số các (chuyên gia gán nhãn) ở phòng thí nghiệm. Rồi tôi phát triển một giao diện sửa đổi dùng các dự đoán của GoogLeNet để thu hẹp số danh mục từ 1000 xuống chỉ còn khoảng 100. Việc đó vẫn quá khó -- mọi người liên tục bỏ sót danh mục và tỷ lệ lỗi lên đến khoảng 13--15\%. Cuối cùng tôi nhận ra rằng để đạt được mức cạnh tranh gần với GoogLeNet, hiệu quả nhất là tôi tự ngồi xuống và trải qua quá trình huấn luyện dài đằng đẵng đầy khổ sở, rồi đến quá trình gán nhãn cẩn thận sau đó\ldots{} Việc gán nhãn diễn ra với tốc độ khoảng 1 ảnh mỗi phút, nhưng tốc độ này giảm dần theo thời gian\ldots{} Một số ảnh dễ nhận ra, trong khi một số ảnh (chẳng hạn ảnh các giống chó, chim hay khỉ khó phân biệt) có thể đòi hỏi nhiều phút tập trung cao độ. Tôi đã trở nên rất giỏi trong việc nhận diện các giống chó\ldots{} Dựa trên mẫu ảnh tôi đã làm, tỷ lệ lỗi phân loại của GoogLeNet hóa ra là 6.8\%\ldots{} Tỷ lệ lỗi của chính tôi cuối cùng là 5.1\%, tốt hơn khoảng 1.7\%.
+
+Nói cách khác, một chuyên gia con người, làm việc tỉ mỉ, đã phải hết sức nỗ lực mới vượt qua được mạng nơ-ron sâu một cách sát nút. Thực ra, Karpathy cho biết một chuyên gia con người thứ hai, được huấn luyện trên một mẫu ảnh nhỏ hơn, chỉ đạt tỷ lệ lỗi top-5 là 12.0 phần trăm, kém đáng kể so với hiệu năng của GoogLeNet. Khoảng một nửa số lỗi là do chuyên gia ``không nhận ra và không xem xét nhãn đúng như một lựa chọn''.
+
+Đây là những kết quả đáng kinh ngạc. Thực vậy, kể từ công trình này, một số nhóm đã báo cáo các hệ thống có tỷ lệ lỗi top-5 thực sự tốt hơn 5.1\%. Điều này đôi khi được truyền thông đưa tin là các hệ thống có thị giác tốt hơn con người. Dù các kết quả thực sự thú vị, có nhiều lưu ý khiến việc coi các hệ thống này có thị giác tốt hơn con người là gây hiểu lầm. Cuộc thi ILSVRC về nhiều mặt là một bài toán khá hạn chế -- ảnh thu thập từ web mở không nhất thiết đại diện cho các ảnh gặp trong ứng dụng! Và tất nhiên, tiêu chí top-5 khá nhân tạo. Chúng ta vẫn còn cách rất xa việc giải quyết bài toán nhận dạng hình ảnh, hay rộng hơn là thị giác máy tính. Dù vậy, thật cực kỳ đáng khích lệ khi thấy nhiều tiến bộ như vậy trên một bài toán thách thức đến thế, chỉ trong vài năm.
+
+\textbf{Các hoạt động khác:} Tôi đã tập trung vào ImageNet, nhưng có rất nhiều hoạt động khác dùng mạng nơ-ron để nhận dạng hình ảnh. Hãy để tôi mô tả ngắn gọn vài kết quả gần đây thú vị, chỉ để bạn cảm nhận được một số công trình hiện nay.
+
+Một tập kết quả thực tiễn đáng khích lệ đến từ một nhóm ở Google, đã áp dụng mạng tích chập sâu cho bài toán nhận dạng số nhà trong ảnh Street View của Google\footnote{\href{http://arxiv.org/abs/1312.6082}{Multi-digit Number Recognition from Street View Imagery using Deep Convolutional Neural Networks}, của Ian J. Goodfellow, Yaroslav Bulatov, Julian Ibarz, Sacha Arnoud và Vinay Shet (2013).}. Trong bài báo, họ cho biết đã phát hiện và tự động phiên âm gần 100 triệu số nhà với độ chính xác tương đương một người vận hành. Hệ thống rất nhanh: nó đã phiên âm toàn bộ ảnh số nhà của Street View ở Pháp trong chưa đầy một giờ! Họ nói: ``Có được tập dữ liệu mới này đã nâng cao đáng kể chất lượng mã hóa địa lý của Google Maps ở một số quốc gia, đặc biệt là những nước chưa có các nguồn mã hóa địa lý tốt khác.'' Và họ còn đưa ra một tuyên bố rộng hơn: ``Chúng tôi tin rằng với mô hình này, chúng tôi đã giải quyết được bài toán {[}nhận dạng ký tự quang học{]} cho các chuỗi {[}ký tự{]} ngắn trong nhiều ứng dụng.''
+
+Có lẽ tôi đã tạo ấn tượng rằng tất cả chỉ là một chuỗi kết quả đáng khích lệ. Tất nhiên, một số công trình thú vị nhất lại báo cáo về những điều nền tảng mà ta chưa hiểu. Chẳng hạn, một bài báo năm 2013\footnote{\href{http://arxiv.org/abs/1312.6199}{Intriguing properties of neural networks}, của Christian Szegedy, Wojciech Zaremba, Ilya Sutskever, Joan Bruna, Dumitru Erhan, Ian Goodfellow và Rob Fergus (2013)} đã chỉ ra rằng các mạng sâu có thể mắc phải những thứ về thực chất là các điểm mù. Hãy xét các hàng ảnh bên dưới. Bên trái là một ảnh ImageNet được mạng của họ phân loại đúng. Bên phải là một ảnh bị nhiễu nhẹ (phần nhiễu nằm ở giữa) bị mạng phân loại \emph{sai}. Các tác giả nhận thấy rằng có những ảnh ``đối kháng'' (adversarial) như vậy cho mọi ảnh mẫu, chứ không chỉ một vài ảnh đặc biệt.
+\nndlimg{figures/pdf/p254-x1379.png}{279.0pt}
+Đây là một kết quả đáng lo ngại. Bài báo dùng một mạng dựa trên cùng mã nguồn với mạng của KSH -- tức là đúng loại mạng đang ngày càng được dùng rộng rãi. Dù những mạng nơ-ron như vậy về nguyên tắc tính các hàm liên tục, những kết quả như thế này cho thấy trong thực tế chúng có thể tính các hàm gần như gián đoạn. Tệ hơn, chúng sẽ gián đoạn theo những cách trái với trực giác của ta về hành vi hợp lý. Điều đó đáng lo ngại. Hơn nữa, vẫn chưa hiểu rõ điều gì gây ra sự gián đoạn: có phải do hàm mất mát? Do các hàm kích hoạt được dùng? Do kiến trúc mạng? Hay điều gì khác? Ta vẫn chưa biết.
+
+Tuy nhiên, những kết quả này không hẳn tệ như nghe có vẻ. Dù những ảnh đối kháng như vậy phổ biến, chúng cũng ít có khả năng xảy ra trong thực tế. Như bài báo ghi nhận:
+
+Sự tồn tại của các mẫu âm đối kháng có vẻ mâu thuẫn với khả năng đạt hiệu năng tổng quát hóa cao của mạng. Thực vậy, nếu mạng có thể tổng quát hóa tốt, làm sao nó lại bị nhầm lẫn bởi những mẫu âm đối kháng này, vốn không thể phân biệt được với các mẫu thông thường? Lời giải thích là tập các mẫu âm đối kháng có xác suất cực kỳ thấp, và do đó không bao giờ (hoặc hiếm khi) được quan sát thấy trong tập kiểm tra, nhưng nó lại dày đặc (giống như các số hữu tỷ), và vì vậy được tìm thấy gần như cạnh mọi mẫu kiểm tra.
+
+Dù vậy, thật đáng lo khi ta hiểu mạng nơ-ron kém đến mức kiểu kết quả này lại là một khám phá gần đây. Tất nhiên, một lợi ích lớn của các kết quả này là chúng đã thúc đẩy nhiều công trình tiếp nối. Ví dụ, một bài báo gần đây\footnote{\href{http://arxiv.org/abs/1412.1897}{Deep Neural Networks are Easily Fooled: High Confidence Predictions for Unrecognizable Images}, của Anh Nguyen, Jason Yosinski và Jeff Clune (2014).} chỉ ra rằng với một mạng đã huấn luyện, có thể tạo ra những ảnh mà với con người trông như nhiễu trắng, nhưng mạng lại phân loại là thuộc một danh mục đã biết với độ tin cậy rất cao. Đây là một minh chứng khác cho thấy ta còn một chặng đường dài để hiểu mạng nơ-ron và việc dùng chúng trong nhận dạng hình ảnh.
+
+Bất chấp những kết quả như vậy, bức tranh tổng thể vẫn đáng khích lệ. Ta đang thấy những tiến bộ nhanh chóng trên các bộ đánh giá cực kỳ khó, như ImageNet. Ta cũng đang thấy những tiến bộ nhanh chóng trong việc giải các bài toán thực tế, như nhận dạng số nhà trong StreetView. Nhưng dù điều này đáng khích lệ, chỉ thấy cải thiện trên các bộ đánh giá, hay thậm chí trên các ứng dụng thực tế, là chưa đủ. Có những hiện tượng nền tảng mà ta vẫn hiểu kém, như sự tồn tại của các ảnh đối kháng. Khi những vấn đề nền tảng như vậy vẫn đang được phát hiện (chưa nói đến được giải quyết), thì còn quá sớm để nói rằng ta sắp giải quyết được bài toán nhận dạng hình ảnh. Đồng thời, những vấn đề như vậy là động lực thú vị cho các công trình tiếp theo.
+
+\hypertarget{other-approaches-to-deep-neural-nets}{%
+\section{Các cách tiếp cận khác cho mạng nơ-ron sâu}\label{other-approaches-to-deep-neural-nets}}
+
+Xuyên suốt cuốn sách, chúng ta tập trung vào một bài toán duy nhất: phân loại chữ số MNIST. Đó là một bài toán ``ngon lành'' đã buộc ta phải hiểu nhiều ý tưởng mạnh mẽ: hạ gradient ngẫu nhiên, lan truyền ngược, mạng tích chập, chính quy hóa, và nhiều hơn nữa. Nhưng đó cũng là một bài toán hẹp. Nếu đọc các tài liệu về mạng nơ-ron, bạn sẽ gặp nhiều ý tưởng mà ta chưa thảo luận: mạng nơ-ron hồi quy, máy Boltzmann, mô hình sinh, học chuyển giao, học tăng cường, và cứ thế, mãi mãi \ldots{} không dứt! Mạng nơ-ron là một lĩnh vực mênh mông. Tuy nhiên, nhiều ý tưởng quan trọng là biến thể của các ý tưởng ta đã thảo luận, và có thể hiểu được với một chút cố gắng. Trong mục này, tôi đưa ra một cái nhìn thoáng qua về những chân trời chưa được khám phá này. Phần thảo luận không chi tiết, cũng không toàn diện -- làm vậy sẽ khiến cuốn sách dài ra rất nhiều. Thay vào đó, nó mang tính ấn tượng, một nỗ lực gợi lên sự phong phú về khái niệm của lĩnh vực, và liên hệ một số điều phong phú đó với những gì ta đã thấy. Trong mục này, tôi sẽ đưa vài liên kết đến các nguồn khác, như những lối vào để tìm hiểu thêm. Tất nhiên, nhiều liên kết trong số này sẽ sớm lỗi thời, và có thể bạn muốn tìm các tài liệu gần đây hơn. Dù vậy, tôi kỳ vọng nhiều ý tưởng nền tảng sẽ còn giá trị lâu dài.
+
+\textbf{Mạng nơ-ron hồi quy (RNN):} Trong các mạng truyền thẳng ta đang dùng, có một đầu vào duy nhất xác định hoàn toàn các giá trị kích hoạt của tất cả các nơ-ron qua các tầng còn lại. Đó là một bức tranh rất tĩnh: mọi thứ trong mạng đều cố định, với một vẻ đông cứng, kết tinh. Nhưng giả sử ta cho phép các phần tử trong mạng liên tục thay đổi một cách động. Chẳng hạn, hành vi của các nơ-ron ẩn có thể không chỉ được xác định bởi các giá trị kích hoạt ở các tầng ẩn trước đó, mà còn bởi các giá trị kích hoạt tại các thời điểm trước đó. Thực vậy, giá trị kích hoạt của một nơ-ron có thể được xác định một phần bởi chính giá trị kích hoạt của nó tại một thời điểm trước đó. Chắc chắn đó không phải là điều xảy ra trong một mạng truyền thẳng. Hoặc có lẽ các giá trị kích hoạt của nơ-ron ẩn và nơ-ron đầu ra sẽ không chỉ được xác định bởi đầu vào hiện tại của mạng, mà còn bởi các đầu vào trước đó.
+
+Các mạng nơ-ron có kiểu hành vi thay đổi theo thời gian này được gọi là \emph{mạng nơ-ron hồi quy} (recurrent neural network) hay \emph{RNN}. Có nhiều cách khác nhau để hình thức hóa bằng toán học mô tả không chính thức về mạng hồi quy ở đoạn trước. Bạn có thể cảm nhận được một số mô hình toán học này bằng cách lướt qua bài viết Wikipedia về RNN. Khi tôi viết, trang đó liệt kê không dưới 13 mô hình khác nhau. Nhưng gác các chi tiết toán học sang một bên, ý tưởng chung là RNN là các mạng nơ-ron trong đó có một khái niệm nào đó về sự thay đổi động theo thời gian. Và, không có gì ngạc nhiên, chúng đặc biệt hữu ích trong việc phân tích dữ liệu hoặc các quá trình thay đổi theo thời gian. Những dữ liệu và quá trình như vậy xuất hiện tự nhiên trong các bài toán như giọng nói hay ngôn ngữ tự nhiên, chẳng hạn.
+
+Một cách RNN đang được dùng hiện nay là kết nối mạng nơ-ron chặt chẽ hơn với những cách suy nghĩ truyền thống về thuật toán, những cách suy nghĩ dựa trên các khái niệm như máy Turing và các ngôn ngữ lập trình (thông thường). Một \href{http://arxiv.org/abs/1410.4615}{bài báo năm 2014} đã phát triển một RNN có thể nhận đầu vào là mô tả từng ký tự của một chương trình Python (rất, rất đơn giản!), và dùng mô tả đó để dự đoán đầu ra. Một cách không chính thức, mạng đang học cách ``hiểu'' một số chương trình Python nhất định. Một \href{http://arxiv.org/abs/1410.5401}{bài báo thứ hai}, cũng từ năm 2014, đã dùng RNN làm điểm khởi đầu để phát triển cái họ gọi là máy Turing nơ-ron (NTM). Đây là một máy tính phổ quát có toàn bộ cấu trúc có thể được huấn luyện bằng hạ gradient. Họ đã huấn luyện NTM để suy ra thuật toán cho một số bài toán đơn giản, như sắp xếp và sao chép.
+
+Ở thời điểm hiện tại, đây là những mô hình đơn giản cực kỳ. Học cách thực thi chương trình Python \texttt{print(398345+42598)} không biến một mạng thành một trình thông dịch Python hoàn chỉnh! Chưa rõ có thể đẩy các ý tưởng này đi xa đến đâu. Dù vậy, các kết quả rất hấp dẫn. Trong lịch sử, mạng nơ-ron đã làm tốt các bài toán nhận dạng mẫu mà các cách tiếp cận thuật toán thông thường gặp khó khăn. Ngược lại, các cách tiếp cận thuật toán thông thường giỏi giải các bài toán mà mạng nơ-ron không giỏi lắm. Ngày nay không ai cài đặt một máy chủ web hay một chương trình cơ sở dữ liệu bằng mạng nơ-ron! Sẽ thật tuyệt nếu phát triển được những mô hình thống nhất tích hợp điểm mạnh của cả mạng nơ-ron lẫn các cách tiếp cận thuật toán truyền thống hơn. RNN và các ý tưởng lấy cảm hứng từ RNN có thể giúp ta làm điều đó.
+
+RNN cũng đã được dùng trong những năm gần đây để giải quyết nhiều bài toán khác. Chúng đặc biệt hữu ích trong nhận dạng giọng nói. Chẳng hạn, các cách tiếp cận dựa trên RNN đã \href{http://arxiv.org/abs/1303.5778}{lập kỷ lục về độ chính xác nhận dạng âm vị}. Chúng cũng được dùng để phát triển \href{http://www.fit.vutbr.cz/~imikolov/rnnlm/thesis.pdf}{các mô hình cải tiến về ngôn ngữ người ta dùng khi nói}. Các mô hình ngôn ngữ tốt hơn giúp phân biệt những câu nói mà nếu không sẽ nghe giống nhau. Chẳng hạn, một mô hình ngôn ngữ tốt sẽ cho ta biết ``to infinity and beyond'' có khả năng xảy ra cao hơn nhiều so với ``two infinity and beyond'', dù hai cụm từ nghe giống hệt nhau. RNN đã được dùng để lập kỷ lục mới cho một số bộ đánh giá ngôn ngữ.
+
+Nhân tiện, công trình này là một phần của việc sử dụng rộng rãi hơn các loại mạng nơ-ron sâu, không chỉ RNN, trong nhận dạng giọng nói. Chẳng hạn, một cách tiếp cận dựa trên mạng sâu đã đạt \href{http://arxiv.org/abs/1309.1501}{kết quả xuất sắc trong nhận dạng giọng nói liên tục với vốn từ vựng lớn}. Và một hệ thống khác dựa trên mạng sâu đã được triển khai trong hệ điều hành Android của Google (về các công trình kỹ thuật liên quan, xem \href{http://research.google.com/pubs/VincentVanhoucke.html}{các bài báo 2012--2015 của Vincent Vanhoucke}).
+
+Tôi đã nói một chút về những gì RNN có thể làm, nhưng chưa nói nhiều về cách chúng hoạt động. Có lẽ bạn sẽ không ngạc nhiên khi biết rằng nhiều ý tưởng dùng trong mạng truyền thẳng cũng có thể được dùng trong RNN. Đặc biệt, ta có thể huấn luyện RNN bằng những sửa đổi đơn giản cho hạ gradient và lan truyền ngược. Nhiều ý tưởng khác dùng trong mạng truyền thẳng, từ các kỹ thuật chính quy hóa đến tích chập đến các hàm kích hoạt và hàm chi phí được dùng, cũng hữu ích trong mạng hồi quy. Và vì vậy nhiều kỹ thuật ta đã phát triển trong cuốn sách có thể được điều chỉnh để dùng với RNN.
+
+\textbf{Đơn vị bộ nhớ dài-ngắn hạn (LSTM):} Một thách thức ảnh hưởng đến RNN là các mô hình ban đầu hóa ra rất khó huấn luyện, thậm chí khó hơn các mạng truyền thẳng sâu. Lý do là vấn đề gradient không ổn định đã thảo luận ở Chương 5. Nhớ lại rằng biểu hiện thông thường của vấn đề này là gradient ngày càng nhỏ đi khi được lan truyền ngược qua các tầng. Điều này khiến việc học ở các tầng phía trước cực kỳ chậm. Vấn đề thực ra còn tệ hơn trong RNN, vì gradient không chỉ được lan truyền ngược qua các tầng, mà còn được lan truyền ngược qua thời gian. Nếu mạng chạy trong thời gian dài, điều đó có thể khiến gradient cực kỳ bất ổn định và khó học từ đó. May mắn thay, có thể đưa một ý tưởng gọi là đơn vị bộ nhớ dài-ngắn hạn (long short-term memory, LSTM) vào RNN. Các đơn vị này được \href{http://dx.doi.org/10.1162/neco.1997.9.8.1735}{Hochreiter và Schmidhuber giới thiệu năm 1997} với mục đích rõ ràng là giúp giải quyết vấn đề gradient không ổn định. LSTM giúp dễ dàng hơn nhiều trong việc đạt kết quả tốt khi huấn luyện RNN, và nhiều bài báo gần đây (bao gồm nhiều bài tôi đã dẫn liên kết ở trên) sử dụng LSTM hoặc các ý tưởng liên quan.
+
+\textbf{Mạng niềm tin sâu, mô hình sinh và máy Boltzmann:} Sự quan tâm hiện đại đến học sâu bắt đầu năm 2006, với các bài báo giải thích cách huấn luyện một loại mạng nơ-ron gọi là \emph{mạng niềm tin sâu} (deep belief network, DBN)\footnote{Xem \href{http://www.cs.toronto.edu/~hinton/absps/fastnc.pdf}{A fast learning algorithm for deep belief nets}, của Geoffrey Hinton, Simon Osindero và Yee-Whye Teh (2006), cũng như công trình liên quan trong \href{http://www.sciencemag.org/content/313/5786/504.short}{Reducing the dimensionality of data with neural networks}, của Geoffrey Hinton và Ruslan Salakhutdinov (2006).}. DBN đã có ảnh hưởng trong vài năm, nhưng sau đó độ phổ biến giảm dần, trong khi các mô hình như mạng truyền thẳng và mạng nơ-ron hồi quy trở nên thịnh hành. Dù vậy, DBN có một số tính chất khiến chúng thú vị.
+
+Một lý do khiến DBN thú vị là chúng là ví dụ của cái gọi là mô hình sinh (generative model). Trong một mạng truyền thẳng, ta chỉ định các giá trị kích hoạt đầu vào, và chúng xác định các giá trị kích hoạt của các nơ-ron đặc trưng ở phía sau trong mạng. Một \emph{mô hình sinh} như DBN có thể được dùng theo cách tương tự, nhưng cũng có thể chỉ định giá trị của một số nơ-ron đặc trưng rồi ``chạy mạng ngược lại'', sinh ra các giá trị cho các giá trị kích hoạt đầu vào. Cụ thể hơn, một DBN được huấn luyện trên ảnh chữ số viết tay (có tiềm năng, và với chút cẩn thận) cũng có thể được dùng để sinh ra các ảnh trông giống chữ số viết tay. Nói cách khác, theo một nghĩa nào đó, DBN sẽ đang học cách viết. Ở điểm này, một mô hình sinh rất giống bộ não con người: nó không chỉ đọc được chữ số, mà còn viết được chúng. Theo câu nói đáng nhớ của Geoffrey Hinton, \href{http://www.sciencedirect.com/science/article/pii/S0079612306650346}{để nhận ra hình dạng, trước hết hãy học cách sinh ra hình ảnh}.
+
+Lý do thứ hai khiến DBN thú vị là chúng có thể học không giám sát và bán giám sát. Chẳng hạn, khi được huấn luyện với dữ liệu ảnh, DBN có thể học các đặc trưng hữu ích để hiểu các ảnh khác, ngay cả khi các ảnh huấn luyện không có nhãn. Và khả năng học không giám sát cực kỳ thú vị, cả vì những lý do khoa học nền tảng lẫn -- nếu có thể làm cho nó hoạt động đủ tốt -- cho các ứng dụng thực tế.
+
+Với những đặc điểm hấp dẫn này, tại sao DBN lại giảm độ phổ biến như các mô hình học sâu? Một phần lý do là các mô hình như mạng truyền thẳng và mạng hồi quy đã đạt được nhiều kết quả ngoạn mục, như những đột phá của chúng trên các bộ đánh giá nhận dạng hình ảnh và giọng nói. Không có gì ngạc nhiên và hoàn toàn đúng đắn khi giờ đây có rất nhiều sự chú ý dành cho các mô hình này. Tuy nhiên, có một hệ quả đáng tiếc. Thị trường ý tưởng thường hoạt động theo kiểu ``kẻ thắng lấy tất'', với gần như mọi sự chú ý dành cho trào lưu nhất thời trong bất kỳ lĩnh vực nào. Người ta có thể thấy cực kỳ khó làm việc với những ý tưởng tạm thời không hợp thời, ngay cả khi những ý tưởng đó rõ ràng có giá trị lâu dài thực sự. Ý kiến cá nhân của tôi là DBN và các mô hình sinh khác có lẽ xứng đáng được chú ý nhiều hơn hiện nay. Và tôi sẽ không ngạc nhiên nếu một ngày nào đó DBN hoặc một mô hình liên quan vượt qua các mô hình đang thịnh hành hiện nay. Để được giới thiệu về DBN, xem \href{http://www.scholarpedia.org/article/Deep_belief_networks}{bài tổng quan này}. Tôi cũng thấy \href{http://www.cs.toronto.edu/~hinton/absps/guideTR.pdf}{bài viết này} hữu ích. Nó không chủ yếu nói về mạng niềm tin sâu, nhưng chứa nhiều thông tin hữu ích về máy Boltzmann hạn chế, vốn là một thành phần then chốt của DBN.
+
+\textbf{Các ý tưởng khác:} Còn điều gì khác đang diễn ra trong mạng nơ-ron và học sâu? Vâng, có rất nhiều công trình hấp dẫn khác. Các lĩnh vực nghiên cứu sôi động bao gồm dùng mạng nơ-ron cho \href{http://machinelearning.org/archive/icml2008/papers/391.pdf}{xử lý ngôn ngữ tự nhiên} (xem thêm \href{http://arxiv.org/abs/1103.0398}{bài tổng quan nhiều thông tin này}), \href{http://neuralnetworksanddeeplearning.com/assets/MachineTranslation.pdf}{dịch máy}, cũng như những ứng dụng có lẽ đáng ngạc nhiên hơn như \href{http://yann.lecun.com/exdb/publis/pdf/humphrey-jiis-13.pdf}{tin học âm nhạc}. Tất nhiên, còn nhiều lĩnh vực khác nữa. Trong nhiều trường hợp, sau khi đọc cuốn sách này, bạn sẽ có thể bắt đầu theo dõi các công trình gần đây, dù (tất nhiên) bạn sẽ cần bổ sung những lỗ hổng về kiến thức nền được giả định.
+
+Hãy để tôi kết thúc mục này bằng việc nhắc đến một bài báo đặc biệt thú vị. Nó kết hợp mạng tích chập sâu với một kỹ thuật gọi là học tăng cường (reinforcement learning) để học cách \href{http://www.cs.toronto.edu/~vmnih/docs/dqn.pdf}{chơi trò chơi điện tử} giỏi (xem thêm \href{http://www.nature.com/nature/journal/v518/n7540/abs/nature14236.html}{công trình tiếp nối này}). Ý tưởng là dùng mạng tích chập để đơn giản hóa dữ liệu điểm ảnh từ màn hình trò chơi, biến nó thành một tập đặc trưng đơn giản hơn, có thể được dùng để quyết định hành động nào cần thực hiện: ``đi sang trái'', ``đi xuống'', ``bắn'', v.v. Điều đặc biệt thú vị là một mạng duy nhất đã học cách chơi khá giỏi bảy trò chơi điện tử cổ điển khác nhau, vượt trội các chuyên gia con người ở ba trò. Nghe thì có vẻ như một màn trình diễn, và chắc chắn bài báo đã được quảng bá tốt, với tiêu đề ``Playing Atari with reinforcement learning''. Nhưng nhìn xa hơn lớp vỏ hào nhoáng, hãy xét rằng hệ thống này nhận dữ liệu điểm ảnh thô -- nó thậm chí không biết luật chơi! -- và từ dữ liệu đó học cách ra quyết định chất lượng cao trong nhiều môi trường rất khác nhau và rất đối kháng, mỗi môi trường có tập luật phức tạp riêng. Điều đó khá tuyệt.
+
+\hypertarget{on-the-future-of-neural-networks}{%
+\section{Về tương lai của mạng nơ-ron}\label{on-the-future-of-neural-networks}}
+
+Giao diện người dùng điều khiển bằng ý định: Có một câu chuyện cười cũ trong đó một giáo sư thiếu kiên nhẫn nói với một sinh viên đang bối rối: ``đừng nghe những gì tôi nói; hãy nghe những gì tôi \emph{muốn nói}''. Trong lịch sử, máy tính thường giống như cậu sinh viên bối rối, mù mờ về ý người dùng muốn nói. Nhưng điều này đang thay đổi. Tôi vẫn nhớ sự ngạc nhiên của mình lần đầu tiên gõ sai chính tả một truy vấn tìm kiếm trên Google, rồi Google hỏi ``Có phải bạn muốn tìm {[}truy vấn đã sửa{]}?'' và đưa ra các kết quả tìm kiếm tương ứng. CEO của Google, Larry Page, \href{http://googleblog.blogspot.ca/2012/08/building-search-engine-of-future-one.html}{từng mô tả công cụ tìm kiếm hoàn hảo là công cụ hiểu chính xác {[}truy vấn của bạn{]} có nghĩa là gì và trả lại cho bạn chính xác những gì bạn muốn}.
+
+Đây là tầm nhìn về một \emph{giao diện người dùng điều khiển bằng ý định} (intention-driven user interface). Trong tầm nhìn này, thay vì phản hồi các truy vấn theo nghĩa đen của người dùng, việc tìm kiếm sẽ dùng học máy để tiếp nhận đầu vào mơ hồ của người dùng, nhận ra chính xác ý họ muốn nói, và hành động dựa trên những hiểu biết đó.
+
+Ý tưởng giao diện điều khiển bằng ý định có thể được áp dụng rộng hơn nhiều so với tìm kiếm. Trong vài thập kỷ tới, hàng nghìn công ty sẽ xây dựng các sản phẩm dùng học máy để tạo ra những giao diện người dùng có thể chấp nhận sự thiếu chính xác, đồng thời nhận ra và hành động theo ý định thực sự của người dùng. Ta đã thấy những ví dụ ban đầu của các giao diện điều khiển bằng ý định như vậy: Siri của Apple; Wolfram Alpha; Watson của IBM; các hệ thống có thể \href{http://arxiv.org/abs/1411.4555}{chú thích ảnh và video}; và nhiều hơn nữa.
+
+Phần lớn các sản phẩm này sẽ thất bại. Thiết kế giao diện người dùng đầy cảm hứng là việc khó, và tôi cho rằng nhiều công ty sẽ lấy công nghệ học máy mạnh mẽ và dùng nó để xây dựng những giao diện người dùng nhạt nhẽo. Học máy tốt nhất thế giới cũng chẳng giúp được gì nếu ý tưởng giao diện người dùng của bạn tồi tệ. Nhưng sẽ còn lại một số sản phẩm thành công. Theo thời gian, điều đó sẽ tạo ra thay đổi sâu sắc trong cách ta tương tác với máy tính. Cách đây không lâu -- chẳng hạn năm 2005 -- người dùng coi việc cần sự chính xác trong hầu hết các tương tác với máy tính là điều hiển nhiên. Thực vậy, hiểu biết về máy tính ở mức độ lớn có nghĩa là thấm nhuần ý tưởng rằng máy tính cực kỳ hiểu theo nghĩa đen; chỉ một dấu chấm phẩy đặt sai chỗ cũng có thể thay đổi hoàn toàn bản chất của một tương tác với máy tính. Nhưng trong vài thập kỷ tới, tôi kỳ vọng ta sẽ phát triển nhiều giao diện người dùng điều khiển bằng ý định thành công, và điều đó sẽ thay đổi đáng kể những gì ta kỳ vọng khi tương tác với máy tính.
+
+\textbf{Học máy, khoa học dữ liệu và vòng tròn đổi mới tích cực:} Tất nhiên, học máy không chỉ được dùng để xây dựng các giao diện điều khiển bằng ý định. Một ứng dụng đáng chú ý khác là trong khoa học dữ liệu, nơi học máy được dùng để tìm những ``ẩn số đã biết'' ẩn trong dữ liệu. Đây đã là một lĩnh vực thịnh hành, và nhiều điều đã được viết về nó, nên tôi sẽ không nói nhiều. Nhưng tôi muốn nhắc đến một hệ quả của trào lưu này mà không thường được nhận xét: về lâu dài, có thể đột phá lớn nhất trong học máy sẽ không phải là bất kỳ đột phá khái niệm đơn lẻ nào. Thay vào đó, đột phá lớn nhất sẽ là việc nghiên cứu học máy trở nên sinh lời, thông qua các ứng dụng vào khoa học dữ liệu và các lĩnh vực khác. Nếu một công ty có thể đầu tư 1 đô la vào nghiên cứu học máy và thu về 1 đô la 10 xu khá nhanh, thì rất nhiều tiền cuối cùng sẽ đổ vào nghiên cứu học máy. Nói cách khác, học máy là một động cơ thúc đẩy việc tạo ra một số thị trường mới lớn và các lĩnh vực tăng trưởng trong công nghệ. Kết quả sẽ là những đội ngũ lớn gồm những người có chuyên môn sâu, và có quyền tiếp cận các nguồn lực phi thường. Điều đó sẽ đẩy học máy tiến xa hơn nữa, tạo ra thêm nhiều thị trường và cơ hội, một vòng tròn đổi mới tích cực.
+
+\textbf{Vai trò của mạng nơ-ron và học sâu:} Tôi đã nói chung chung về học máy như một nguồn tạo ra những cơ hội mới cho công nghệ. Vai trò cụ thể của mạng nơ-ron và học sâu trong tất cả những điều này sẽ là gì?
+
+Để trả lời câu hỏi, sẽ hữu ích nếu nhìn lại lịch sử. Vào những năm 1980, có rất nhiều hào hứng và lạc quan về mạng nơ-ron, đặc biệt sau khi lan truyền ngược được biết đến rộng rãi. Sự hào hứng đó phai nhạt, và vào những năm 1990, cây gậy tiếp sức của học máy được chuyển sang các kỹ thuật khác, như máy vectơ hỗ trợ. Ngày nay, mạng nơ-ron lại đang ở đỉnh cao, lập đủ loại kỷ lục, đánh bại mọi đối thủ trên nhiều bài toán. Nhưng ai dám nói rằng ngày mai sẽ không có một cách tiếp cận mới nào đó được phát triển, lại quét sạch mạng nơ-ron một lần nữa? Hoặc có lẽ tiến bộ với mạng nơ-ron sẽ trì trệ, và không có gì ngay lập tức xuất hiện để thay thế chúng?
+
+Vì lý do này, suy nghĩ rộng về tương lai của học máy dễ hơn nhiều so với suy nghĩ riêng về mạng nơ-ron. Một phần của vấn đề là ta hiểu mạng nơ-ron quá kém. Tại sao mạng nơ-ron có thể tổng quát hóa tốt như vậy? Làm sao chúng tránh được quá khớp tốt như vậy, với số lượng tham số rất lớn mà chúng học? Tại sao hạ gradient ngẫu nhiên lại hoạt động tốt như vậy? Mạng nơ-ron sẽ hoạt động tốt đến đâu khi các tập dữ liệu được mở rộng quy mô? Chẳng hạn, nếu ImageNet được mở rộng lên 10 lần, hiệu năng của mạng nơ-ron sẽ cải thiện nhiều hơn hay ít hơn so với các kỹ thuật học máy khác? Đây đều là những câu hỏi đơn giản, nền tảng. Và hiện tại, ta hiểu câu trả lời cho những câu hỏi này rất kém. Trong khi tình hình còn như vậy, rất khó nói mạng nơ-ron sẽ đóng vai trò gì trong tương lai của học máy.
+
+Tôi sẽ đưa ra một dự đoán: tôi tin rằng học sâu sẽ tồn tại lâu dài. Khả năng học các hệ thống phân cấp khái niệm, xây dựng nhiều tầng trừu tượng, có vẻ là nền tảng để hiểu được thế giới. Điều này không có nghĩa là các hệ thống học sâu của ngày mai sẽ không khác hẳn so với ngày nay. Ta có thể thấy những thay đổi lớn trong các đơn vị cấu thành được dùng, trong kiến trúc, hay trong các thuật toán học. Những thay đổi đó có thể lớn đến mức ta không còn coi các hệ thống thu được là mạng nơ-ron nữa. Nhưng chúng vẫn sẽ đang thực hiện học sâu.
+
+\textbf{Liệu mạng nơ-ron và học sâu có sớm dẫn đến trí tuệ nhân tạo?} Trong cuốn sách này, chúng ta đã tập trung vào việc dùng mạng nơ-ron để thực hiện các nhiệm vụ cụ thể, như phân loại hình ảnh. Hãy mở rộng tham vọng của mình, và hỏi: còn những chiếc máy tính có khả năng tư duy đa mục đích thì sao? Liệu mạng nơ-ron và học sâu có thể giúp ta giải quyết bài toán trí tuệ nhân tạo (AI) (tổng quát) không? Và nếu có, với tiến bộ nhanh chóng gần đây của học sâu, liệu ta có thể kỳ vọng AI tổng quát sớm xuất hiện không?
+
+Giải quyết những câu hỏi này một cách toàn diện sẽ cần cả một cuốn sách riêng. Thay vào đó, hãy để tôi đưa ra một nhận xét. Nó dựa trên một ý tưởng được gọi là \href{http://en.wikipedia.org/wiki/Conway\%27s_law}{định luật Conway}:
+
+Bất kỳ tổ chức nào thiết kế một hệ thống\ldots{} chắc chắn sẽ tạo ra một thiết kế có cấu trúc là bản sao của cấu trúc giao tiếp của tổ chức đó.
+
+Vì vậy, chẳng hạn, định luật Conway gợi ý rằng thiết kế của một chiếc máy bay Boeing 747 sẽ phản chiếu cấu trúc tổ chức mở rộng của Boeing và các nhà thầu của hãng vào thời điểm 747 được thiết kế. Hoặc lấy một ví dụ đơn giản, cụ thể, hãy xét một công ty đang xây dựng một ứng dụng phần mềm phức tạp. Nếu bảng điều khiển của ứng dụng được dự kiến tích hợp với một thuật toán học máy nào đó, thì người xây dựng bảng điều khiển tốt nhất nên trao đổi với chuyên gia học máy của công ty. Định luật Conway chỉ đơn giản là nhận xét đó, được phóng lớn.
+
+Khi lần đầu nghe về định luật Conway, nhiều người phản ứng hoặc ``Chà, chẳng phải điều đó tầm thường và hiển nhiên sao?'' hoặc ``Chẳng phải điều đó sai sao?'' Hãy để tôi bắt đầu với phản bác rằng nó sai. Như một ví dụ cho phản bác này, hãy xét câu hỏi: phòng kế toán của Boeing xuất hiện ở đâu trong thiết kế của 747? Còn bộ phận vệ sinh của họ thì sao? Bộ phận phục vụ ăn uống nội bộ? Và câu trả lời là những bộ phận này của tổ chức có lẽ không xuất hiện tường minh ở bất kỳ đâu trong 747. Vì vậy ta nên hiểu định luật Conway là chỉ đề cập đến những bộ phận của tổ chức liên quan tường minh đến thiết kế và kỹ thuật.
+
+Còn phản bác kia, rằng định luật Conway tầm thường và hiển nhiên thì sao? Điều đó có thể đúng, nhưng tôi không nghĩ vậy, vì các tổ chức quá thường xuyên hành động mà bỏ qua định luật Conway. Các đội xây dựng sản phẩm mới thường phình to với những nhân sự ``di sản'', hoặc ngược lại, thiếu một người có chuyên môn then chốt nào đó. Hãy nghĩ đến tất cả những sản phẩm có các tính năng rắc rối vô dụng. Hoặc nghĩ đến tất cả những sản phẩm có những thiếu sót lớn hiển nhiên -- ví dụ, một giao diện người dùng tồi tệ. Các vấn đề thuộc cả hai loại thường do sự không khớp giữa đội ngũ cần thiết để tạo ra một sản phẩm tốt và đội ngũ thực sự được tập hợp. Định luật Conway có thể hiển nhiên, nhưng điều đó không có nghĩa là người ta không thường xuyên phớt lờ nó.
+
+Định luật Conway áp dụng cho việc thiết kế và chế tạo các hệ thống mà ta bắt đầu với sự hiểu biết khá tốt về các thành phần cấu thành có thể có, và cách xây dựng chúng. Nó không thể áp dụng trực tiếp cho việc phát triển trí tuệ nhân tạo, vì AI (chưa) phải là một bài toán như vậy: ta không biết các thành phần cấu thành là gì. Thực vậy, ta thậm chí không chắc nên đặt ra những câu hỏi cơ bản nào. Nói cách khác, ở thời điểm này, AI là bài toán khoa học nhiều hơn là bài toán kỹ thuật. Hãy tưởng tượng bắt đầu thiết kế 747 mà không biết về động cơ phản lực hay các nguyên lý khí động học. Bạn sẽ không biết nên tuyển những loại chuyên gia nào vào tổ chức của mình. Như Wernher von Braun đã nói, ``nghiên cứu cơ bản là điều tôi đang làm khi tôi không biết mình đang làm gì''. Liệu có một phiên bản của định luật Conway áp dụng cho các bài toán thiên về khoa học hơn là kỹ thuật?
+
+Để hiểu câu hỏi này, hãy xét lịch sử y học. Trong những ngày đầu, y học là lĩnh vực của những người hành nghề như Galen và Hippocrates, những người nghiên cứu toàn bộ cơ thể. Nhưng khi kiến thức của chúng ta tăng lên, người ta buộc phải chuyên môn hóa. Ta đã khám phá ra nhiều ý tưởng mới sâu sắc\footnote{Xin lỗi vì dùng quá nhiều nghĩa cho chữ ``sâu''. Tôi sẽ không định nghĩa chính xác ``ý tưởng sâu sắc'', nhưng nói lỏng lẻo, tôi muốn nói loại ý tưởng làm nền tảng cho cả một lĩnh vực nghiên cứu phong phú. Thuật toán lan truyền ngược và thuyết vi trùng gây bệnh đều là những ví dụ tốt.}: hãy nghĩ đến những điều như thuyết vi trùng gây bệnh chẳng hạn, hay sự hiểu biết về cách kháng thể hoạt động, hay sự hiểu biết rằng tim, phổi, tĩnh mạch và động mạch tạo thành một hệ tim mạch hoàn chỉnh. Những hiểu biết sâu sắc như vậy đã tạo nền tảng cho các phân ngành như dịch tễ học, miễn dịch học, và cụm các lĩnh vực liên kết với nhau xoay quanh hệ tim mạch. Và vì vậy cấu trúc tri thức của chúng ta đã định hình cấu trúc xã hội của y học. Điều này đặc biệt nổi bật trong trường hợp miễn dịch học: nhận ra rằng hệ miễn dịch tồn tại và là một hệ thống đáng nghiên cứu là một hiểu biết cực kỳ không tầm thường. Vậy là ta có cả một lĩnh vực y học -- với các chuyên gia, hội nghị, thậm chí cả giải thưởng, v.v. -- được tổ chức xoay quanh một thứ không chỉ vô hình, mà có thể nói còn không phải là một thực thể riêng biệt.
+
+Đây là một khuôn mẫu phổ biến đã lặp lại trong nhiều ngành khoa học lâu đời: không chỉ y học, mà cả vật lý, toán học, hóa học và các ngành khác. Các lĩnh vực bắt đầu như một khối thống nhất, chỉ với một vài ý tưởng sâu sắc. Các chuyên gia ban đầu có thể nắm vững tất cả những ý tưởng đó. Nhưng theo thời gian, tính thống nhất đó thay đổi. Ta khám phá ra nhiều ý tưởng mới sâu sắc, quá nhiều để bất kỳ một người nào thực sự nắm vững. Kết quả là cấu trúc xã hội của lĩnh vực tự tổ chức lại và phân chia xoay quanh những ý tưởng đó. Thay vì một khối thống nhất, ta có những lĩnh vực trong lĩnh vực trong lĩnh vực, một cấu trúc xã hội phức tạp, đệ quy, tự tham chiếu, với cách tổ chức phản chiếu các mối liên hệ giữa những hiểu biết sâu sắc nhất của ta. \emph{Và vì vậy cấu trúc tri thức của chúng ta định hình tổ chức xã hội của khoa học. Nhưng đến lượt nó, hình dạng xã hội đó lại ràng buộc và góp phần xác định những gì ta có thể khám phá.} Đây là phiên bản khoa học của định luật Conway.
+
+Vậy điều này liên quan gì đến học sâu hay AI?
+
+Vâng, từ những ngày đầu của AI, đã có những cuộc tranh luận về nó, một bên nói ``Này, sẽ không khó đến thế đâu, chúng ta có {[}vũ khí siêu đặc biệt{]} trong tay'', bị phản bác bởi ``{[}vũ khí siêu đặc biệt{]} sẽ không đủ đâu''. Học sâu là vũ khí siêu đặc biệt mới nhất mà tôi nghe được dùng trong những cuộc tranh luận như vậy\footnote{Thú vị là thường không phải bởi các chuyên gia hàng đầu về học sâu, những người khá dè dặt. Xem, chẳng hạn, \href{https://www.facebook.com/yann.lecun/posts/10152348155137143}{bài viết sâu sắc} này của Yann LeCun. Đây là một điểm khác biệt so với nhiều phiên bản trước đó của cuộc tranh luận.}; các phiên bản trước đó của cuộc tranh luận đã dùng logic, hay Prolog, hay hệ chuyên gia, hay bất kỳ kỹ thuật mạnh nhất nào của thời đó. Vấn đề với những lập luận như vậy là chúng không cho bạn bất kỳ cách tốt nào để nói một ``vũ khí siêu đặc biệt'' ứng viên nào đó mạnh đến mức nào. Tất nhiên, ta vừa dành cả một chương để điểm qua bằng chứng rằng học sâu có thể giải các bài toán cực kỳ thách thức. Nó chắc chắn trông rất thú vị và hứa hẹn. Nhưng điều đó cũng đúng với các hệ thống như Prolog hay Eurisko hay hệ chuyên gia vào thời của chúng. Và vì vậy, chỉ riêng việc một tập ý tưởng trông rất hứa hẹn không có nhiều ý nghĩa. Làm sao ta biết học sâu có thực sự khác với những ý tưởng trước đó hay không? Có cách nào đo lường một tập ý tưởng mạnh mẽ và hứa hẹn đến mức nào không? Định luật Conway gợi ý rằng, như một thước đo thay thế thô sơ và heuristic, ta có thể đánh giá độ phức tạp của cấu trúc xã hội gắn với những ý tưởng đó.
+
+Vậy có hai câu hỏi cần đặt ra. Thứ nhất, theo thước đo độ phức tạp xã hội này, tập ý tưởng gắn với học sâu mạnh đến mức nào? Thứ hai, ta sẽ cần một lý thuyết mạnh đến mức nào để có thể xây dựng một trí tuệ nhân tạo tổng quát?
+
+Về câu hỏi thứ nhất: khi nhìn vào học sâu ngày nay, nó là một lĩnh vực thú vị, phát triển nhanh, nhưng cũng tương đối thống nhất thành một khối. Có một vài ý tưởng sâu sắc, và một vài hội nghị chính, với sự chồng lấn đáng kể giữa một số hội nghị. Và có hết bài báo này đến bài báo khác tận dụng cùng một tập ý tưởng cơ bản: dùng hạ gradient ngẫu nhiên (hoặc một biến thể gần) để tối ưu một hàm chi phí. Thật tuyệt vời khi những ý tưởng đó thành công đến vậy. Nhưng điều ta chưa thấy là nhiều phân ngành phát triển tốt, mỗi phân ngành khám phá tập ý tưởng sâu sắc riêng của mình, đẩy học sâu theo nhiều hướng. Và vì vậy, theo thước đo độ phức tạp xã hội, học sâu, xin thứ lỗi cho cách chơi chữ, vẫn là một lĩnh vực khá ``nông''. Một người vẫn có thể nắm vững hầu hết những ý tưởng sâu sắc nhất trong lĩnh vực.
+
+Về câu hỏi thứ hai: sẽ cần một tập ý tưởng phức tạp và mạnh mẽ đến mức nào để có được AI? Tất nhiên, câu trả lời cho câu hỏi này là: không ai biết chắc. Nhưng trong phần phụ lục, tôi xem xét một số bằng chứng hiện có về câu hỏi này. Tôi kết luận rằng, ngay cả khá lạc quan, sẽ cần rất, rất nhiều ý tưởng sâu sắc để xây dựng một AI. Và vì vậy định luật Conway gợi ý rằng để đạt đến điểm đó, ta tất yếu sẽ thấy sự xuất hiện của nhiều ngành liên quan lẫn nhau, với một cấu trúc phức tạp và đáng ngạc nhiên phản chiếu cấu trúc trong những hiểu biết sâu sắc nhất của ta. Ta chưa thấy cấu trúc xã hội phong phú này trong việc sử dụng mạng nơ-ron và học sâu. Và vì vậy, tôi tin rằng ta còn cách vài thập kỷ (ít nhất) nữa mới có thể dùng học sâu để phát triển AI tổng quát.
+
+Tôi đã bỏ nhiều công sức để xây dựng một lập luận mang tính thăm dò, có lẽ có vẻ khá hiển nhiên, và có kết luận không dứt khoát. Điều này chắc chắn sẽ khiến những người khao khát sự chắc chắn thất vọng. Đọc trên mạng, tôi thấy nhiều người lớn tiếng khẳng định những quan điểm rất dứt khoát, rất kiên định về AI, thường dựa trên lập luận mỏng manh và bằng chứng không tồn tại. Ý kiến thẳng thắn của tôi là: còn quá sớm để nói. Như câu chuyện cười cũ, nếu bạn hỏi một nhà khoa học rằng một khám phá nào đó còn bao xa và họ nói ``10 năm'' (hoặc hơn), điều họ muốn nói là ``Tôi chẳng biết''. AI, cũng như nhiệt hạch có kiểm soát và một vài công nghệ khác, đã ``còn 10 năm nữa'' trong hơn 60 năm qua. Mặt khác, điều chắc chắn ta có trong học sâu là một kỹ thuật mạnh mẽ mà giới hạn của nó chưa được tìm ra, và nhiều bài toán nền tảng còn bỏ ngỏ. Đó là một cơ hội sáng tạo đầy hứng khởi.

@@ -1,0 +1,62 @@
+@@@ 0
+\hypertarget{chapter-1-using-neural-nets-to-recognize-handwritten-digits}{%
+\chapter{Dùng mạng nơ-ron để nhận dạng chữ số viết tay}\label{chapter-1-using-neural-nets-to-recognize-handwritten-digits}}
+@@@ 2
+Hệ thống thị giác của con người là một trong những kỳ quan của thế giới. Hãy xem xét chuỗi chữ số viết tay sau đây:
+\nndlimg{figures/pdf/p010-x162.png}{386.3pt}
+Hầu hết mọi người đều nhận ra những chữ số này là 504192 mà không tốn chút công sức nào. Sự dễ dàng đó thật đánh lừa. Ở mỗi bán cầu não, con người có một vỏ não thị giác sơ cấp, còn gọi là V\(_1\), chứa 140 triệu nơ-ron với hàng chục tỷ kết nối giữa chúng. Thế nhưng thị giác của con người không chỉ cần đến V\(_1\), mà còn cả một chuỗi các vùng vỏ não thị giác -- V\(_2\), V\(_3\), V\(_4\) và V\(_5\) -- thực hiện các bước xử lý hình ảnh ngày càng phức tạp. Chúng ta mang trong đầu một siêu máy tính, được tiến hóa tinh chỉnh qua hàng trăm triệu năm, và thích nghi tuyệt vời để hiểu thế giới thị giác. Nhận dạng chữ số viết tay không hề dễ. Đúng hơn là con người chúng ta giỏi một cách phi thường, đáng kinh ngạc trong việc hiểu những gì đôi mắt cho ta thấy. Nhưng gần như toàn bộ công việc đó diễn ra trong vô thức. Vì vậy chúng ta thường không nhận ra hệ thị giác của mình đang giải quyết một bài toán khó đến mức nào.
+@@@ 4
+Độ khó của việc nhận dạng mẫu bằng thị giác trở nên rõ ràng nếu bạn thử viết một chương trình máy tính để nhận dạng những chữ số như trên. Điều có vẻ dễ dàng khi chính chúng ta làm bỗng trở nên cực kỳ khó khăn. Những trực giác đơn giản về cách chúng ta nhận dạng hình dạng -- ``chữ số 9 có một vòng tròn ở trên và một nét thẳng đứng ở phía dưới bên phải'' -- hóa ra không đơn giản chút nào khi diễn đạt bằng thuật toán. Khi bạn cố gắng làm cho những quy tắc như vậy trở nên chính xác, bạn sẽ nhanh chóng bị lạc trong một mớ hỗn độn các ngoại lệ, điều kiện kèm theo và trường hợp đặc biệt. Có vẻ như vô vọng.
+@@@ 6
+Mạng nơ-ron tiếp cận bài toán theo một cách khác. Ý tưởng là lấy một số lượng lớn chữ số viết tay, gọi là các mẫu huấn luyện,
+\nndlimg{figures/pdf/p011-x165.png}{158.1pt}
+rồi phát triển một hệ thống có thể học từ những mẫu huấn luyện đó. Nói cách khác, mạng nơ-ron dùng các mẫu để tự động suy ra các quy tắc nhận dạng chữ số viết tay. Hơn nữa, bằng cách tăng số lượng mẫu huấn luyện, mạng có thể học được nhiều hơn về chữ viết tay, và nhờ đó cải thiện độ chính xác. Vì vậy, dù ở trên tôi chỉ đưa ra 100 chữ số huấn luyện, có lẽ chúng ta có thể xây dựng một bộ nhận dạng chữ viết tay tốt hơn bằng cách dùng hàng nghìn, thậm chí hàng triệu hay hàng tỷ mẫu huấn luyện.
+@@@ 8
+Trong chương này, chúng ta sẽ viết một chương trình máy tính cài đặt một mạng nơ-ron học cách nhận dạng chữ số viết tay. Chương trình chỉ dài 74 dòng và không dùng thư viện mạng nơ-ron đặc biệt nào. Nhưng chương trình ngắn này có thể nhận dạng chữ số với độ chính xác trên 96 phần trăm, mà không cần sự can thiệp của con người. Hơn nữa, ở các chương sau, chúng ta sẽ phát triển những ý tưởng có thể nâng độ chính xác lên trên 99 phần trăm. Thực tế, các mạng nơ-ron thương mại tốt nhất hiện nay giỏi đến mức được các ngân hàng dùng để xử lý séc và các bưu điện dùng để nhận dạng địa chỉ.
+@@@ 10
+Chúng ta tập trung vào nhận dạng chữ viết tay vì đó là một bài toán mẫu tuyệt vời để tìm hiểu về mạng nơ-ron nói chung. Là một bài toán mẫu, nó nằm đúng ``điểm ngọt'': nó đủ thách thức -- nhận dạng chữ số viết tay không phải là chuyện nhỏ -- nhưng không khó đến mức đòi hỏi một lời giải cực kỳ phức tạp hay sức mạnh tính toán khổng lồ. Hơn nữa, đó là một cách tuyệt vời để phát triển các kỹ thuật nâng cao hơn, chẳng hạn như học sâu. Vì vậy, xuyên suốt cuốn sách, chúng ta sẽ nhiều lần quay lại bài toán nhận dạng chữ viết tay. Ở phần sau của cuốn sách, chúng ta sẽ thảo luận cách áp dụng những ý tưởng này cho các bài toán khác trong thị giác máy tính, cũng như trong nhận dạng giọng nói, xử lý ngôn ngữ tự nhiên và các lĩnh vực khác.
+@@@ 12
+Tất nhiên, nếu mục đích của chương chỉ là viết một chương trình máy tính nhận dạng chữ số viết tay, thì chương này sẽ ngắn hơn nhiều! Nhưng trên đường đi, chúng ta sẽ phát triển nhiều ý tưởng then chốt về mạng nơ-ron, bao gồm hai loại nơ-ron nhân tạo quan trọng (perceptron và nơ-ron sigmoid), và thuật toán học chuẩn cho mạng nơ-ron, gọi là hạ gradient ngẫu nhiên (stochastic gradient descent). Xuyên suốt, tôi tập trung giải thích \emph{tại sao} mọi thứ được làm theo cách như vậy, và xây dựng trực giác của bạn về mạng nơ-ron. Điều đó đòi hỏi một cuộc thảo luận dài hơn so với việc tôi chỉ trình bày cơ chế cơ bản của những gì đang diễn ra, nhưng nó đáng giá vì sự hiểu biết sâu sắc hơn mà bạn sẽ đạt được. Trong số những thành quả đó, đến cuối chương chúng ta sẽ có thể hiểu học sâu là gì và vì sao nó quan trọng.
+@@@ 14
+\hypertarget{perceptrons}{%
+\section{Perceptron}\label{perceptrons}}
+@@@ 16
+Mạng nơ-ron là gì? Để bắt đầu, tôi sẽ giải thích một loại nơ-ron nhân tạo gọi là \emph{perceptron}. Perceptron được nhà khoa học Frank Rosenblatt \href{http://books.google.ca/books/about/Principles_of_neurodynamics.html?id=7FhRAAAAMAAJ}{phát triển} vào những năm 1950 và 1960, lấy cảm hứng từ \href{http://scholar.google.ca/scholar?cluster=4035975255085082870}{công trình} trước đó của Warren McCulloch và Walter Pitts. Ngày nay, người ta thường dùng các mô hình nơ-ron nhân tạo khác hơn -- trong cuốn sách này, và trong nhiều công trình hiện đại về mạng nơ-ron, mô hình nơ-ron chính được dùng là \emph{nơ-ron sigmoid}. Chúng ta sẽ sớm đến với nơ-ron sigmoid. Nhưng để hiểu tại sao nơ-ron sigmoid được định nghĩa như vậy, rất đáng dành thời gian để trước hết hiểu perceptron.
+@@@ 18
+Vậy perceptron hoạt động như thế nào? Một perceptron nhận vào nhiều đầu vào nhị phân, \(x_1, x_2, \ldots\), và tạo ra một đầu ra nhị phân duy nhất:
+\nndldiagram{figures/diagrams/p012-x187}{173.6pt}
+Trong ví dụ trên, perceptron có ba đầu vào, \(x_1\), \(x_2\), \(x_3\). Nói chung, nó có thể có nhiều hơn hoặc ít hơn. Rosenblatt đề xuất một quy tắc đơn giản để tính đầu ra. Ông đưa vào các \emph{trọng số} (weight), \(w_1\),\(w_2\), \(\ldots\), là các số thực biểu thị tầm quan trọng của từng đầu vào tương ứng đối với đầu ra. Đầu ra của nơ-ron, 0 hoặc 1, được xác định bởi việc tổng có trọng số \(\sum_j w_jx_j\) nhỏ hơn hay lớn hơn một \emph{giá trị ngưỡng} (threshold) nào đó. Giống như các trọng số, ngưỡng là một số thực và là một tham số của nơ-ron. Diễn đạt bằng ngôn ngữ đại số chính xác hơn:
+@@@ 20
+Đó là tất cả những gì về cách một perceptron hoạt động!
+@@@ 22
+Đó là mô hình toán học cơ bản. Bạn có thể hình dung perceptron là một thiết bị đưa ra quyết định bằng cách cân nhắc các bằng chứng. Hãy để tôi đưa ra một ví dụ. Đó không phải là một ví dụ thực tế lắm, nhưng nó dễ hiểu, và chúng ta sẽ sớm đến với những ví dụ thực tế hơn. Giả sử cuối tuần sắp đến, và bạn nghe nói sẽ có một lễ hội phô mai trong thành phố. Bạn thích phô mai và đang cân nhắc có nên đi lễ hội hay không. Bạn có thể đưa ra quyết định bằng cách cân nhắc ba yếu tố:
+@@@ 24
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\item
+  Thời tiết có đẹp không?
+\item
+  Bạn trai hoặc bạn gái của bạn có muốn đi cùng không?
+\item
+  Lễ hội có ở gần phương tiện giao thông công cộng không? (Bạn không có xe hơi).
+\end{enumerate}
+@@@ 26
+Chúng ta có thể biểu diễn ba yếu tố này bằng các biến nhị phân tương ứng \(x_1\), \(x_2\) và \(x_3\). Chẳng hạn, ta có \(x_1=1\) nếu thời tiết đẹp, và \(x_1=0\) nếu thời tiết xấu. Tương tự, \(x_2=1\) nếu bạn trai hoặc bạn gái của bạn muốn đi, và \(x_2=0\) nếu không. Và cũng tương tự như vậy với \(x_3\) và phương tiện công cộng.
+@@@ 28
+Bây giờ, giả sử bạn cực kỳ mê phô mai, đến mức sẵn sàng đi lễ hội ngay cả khi bạn trai hoặc bạn gái không hứng thú và lễ hội khó đi đến. Nhưng có lẽ bạn thực sự ghét thời tiết xấu, và không đời nào bạn đi lễ hội nếu trời xấu. Bạn có thể dùng perceptron để mô hình hóa kiểu ra quyết định này. Một cách làm là chọn trọng số \(w_1=6\) cho thời tiết, và \(w_2=2\) và \(w_3=2\) cho các điều kiện còn lại. Giá trị \(w_1\) lớn hơn cho thấy thời tiết rất quan trọng đối với bạn, quan trọng hơn nhiều so với việc bạn trai hoặc bạn gái có đi cùng hay không, hay việc có gần phương tiện công cộng hay không. Cuối cùng, giả sử bạn chọn ngưỡng bằng 5 cho perceptron. Với những lựa chọn này, perceptron hiện thực hóa đúng mô hình ra quyết định mong muốn, cho đầu ra 1 mỗi khi thời tiết đẹp và 0 mỗi khi thời tiết xấu. Việc bạn trai hoặc bạn gái có muốn đi hay không, hay phương tiện công cộng có ở gần hay không, đều không ảnh hưởng gì đến đầu ra.
+@@@ 30
+Bằng cách thay đổi các trọng số và ngưỡng, chúng ta có thể có được những mô hình ra quyết định khác nhau. Ví dụ, giả sử thay vào đó ta chọn ngưỡng bằng 3. Khi đó perceptron sẽ quyết định rằng bạn nên đi lễ hội mỗi khi thời tiết đẹp, hoặc khi lễ hội vừa ở gần phương tiện công cộng vừa có bạn trai hoặc bạn gái sẵn lòng đi cùng. Nói cách khác, đó sẽ là một mô hình ra quyết định khác. Hạ thấp ngưỡng có nghĩa là bạn sẵn lòng đi lễ hội hơn.
+@@@ 32
+Rõ ràng, perceptron không phải là một mô hình hoàn chỉnh về cách con người ra quyết định! Nhưng điều mà ví dụ minh họa là cách một perceptron có thể cân nhắc các loại bằng chứng khác nhau để đưa ra quyết định. Và có vẻ hợp lý khi cho rằng một mạng perceptron phức tạp có thể đưa ra những quyết định khá tinh tế:
+\nndldiagram{figures/diagrams/p014-x203}{334.8pt}
+Trong mạng này, cột perceptron đầu tiên -- cái mà chúng ta sẽ gọi là \emph{tầng} (layer) perceptron thứ nhất -- đưa ra ba quyết định rất đơn giản bằng cách cân nhắc các bằng chứng đầu vào. Còn các perceptron ở tầng thứ hai thì sao? Mỗi perceptron đó đưa ra quyết định bằng cách cân nhắc kết quả từ tầng ra quyết định thứ nhất. Bằng cách này, một perceptron ở tầng thứ hai có thể đưa ra quyết định ở mức độ phức tạp và trừu tượng hơn so với các perceptron ở tầng thứ nhất. Và các quyết định còn phức tạp hơn nữa có thể được đưa ra bởi perceptron ở tầng thứ ba. Theo cách này, một mạng perceptron nhiều tầng có thể tham gia vào việc ra quyết định tinh vi.
+@@@ 34
+Nhân tiện, khi định nghĩa perceptron tôi đã nói rằng một perceptron chỉ có một đầu ra duy nhất. Trong mạng trên, các perceptron trông như có nhiều đầu ra. Thực ra, chúng vẫn chỉ có một đầu ra. Nhiều mũi tên đầu ra chỉ là một cách tiện lợi để cho thấy đầu ra của một perceptron đang được dùng làm đầu vào cho nhiều perceptron khác. Cách này đỡ rườm rà hơn so với việc vẽ một đường đầu ra duy nhất rồi tách nhánh.
+@@@ 36
+Hãy đơn giản hóa cách chúng ta mô tả perceptron. Điều kiện \(\sum_j w_jx_j>\)ngưỡng khá cồng kềnh, và chúng ta có thể thực hiện hai thay đổi về ký hiệu để đơn giản hóa nó. Thay đổi thứ nhất là viết \(\sum_j w_jx_j\) dưới dạng tích vô hướng, \(w\cdot x = \sum_j w_jx_j\), trong đó \(w\) và \(x\) là các vectơ có thành phần lần lượt là các trọng số và các đầu vào. Thay đổi thứ hai là chuyển ngưỡng sang vế bên kia của bất đẳng thức, và thay nó bằng cái được gọi là \emph{độ lệch} (bias) của perceptron, b\(\equiv-\)ngưỡng. Dùng độ lệch thay cho ngưỡng, quy tắc của perceptron có thể được viết lại:
+@@@ 38
+Bạn có thể coi độ lệch là thước đo mức độ dễ dàng để perceptron cho đầu ra bằng 1. Hay nói theo ngôn ngữ sinh học hơn, độ lệch là thước đo mức độ dễ dàng để perceptron \emph{phát xung} (fire). Với một perceptron có độ lệch rất lớn, nó cực kỳ dễ cho đầu ra bằng 1. Nhưng nếu độ lệch là một số âm rất lớn, thì perceptron khó cho đầu ra bằng 1. Rõ ràng, việc đưa vào độ lệch chỉ là một thay đổi nhỏ trong cách chúng ta mô tả perceptron, nhưng sau này chúng ta sẽ thấy nó dẫn đến những đơn giản hóa thêm về ký hiệu. Vì lý do đó, trong phần còn lại của cuốn sách, chúng ta sẽ không dùng ngưỡng nữa mà luôn dùng độ lệch.
+@@@ 40
+Tôi đã mô tả perceptron như một phương pháp cân nhắc bằng chứng để đưa ra quyết định. Một cách khác để dùng perceptron là tính các hàm logic sơ cấp mà chúng ta thường coi là nền tảng của tính toán, những hàm như AND, OR và NAND. Ví dụ, giả sử chúng ta có một perceptron với hai đầu vào, mỗi đầu vào có trọng số --2, và độ lệch tổng thể bằng 3. Đây là perceptron của chúng ta:
+\nndldiagram{figures/diagrams/p015-x209}{155.0pt}
+Khi đó, ta thấy đầu vào 00 cho đầu ra 1, vì \((-2)\ast0+(-2)\ast0+3=3\) là số dương. Ở đây, tôi đưa vào ký hiệu \(\ast\) để thể hiện rõ các phép nhân. Các phép tính tương tự cho thấy các đầu vào 01 và 10 cho đầu ra 1. Nhưng đầu vào 11 cho đầu ra 0, vì \((-2)\ast1+(-2)\ast1+3=-1\) là số âm. Và như vậy perceptron của chúng ta hiện thực một cổng NAND!
