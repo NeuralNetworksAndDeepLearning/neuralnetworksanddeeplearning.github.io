@@ -1,6 +1,0 @@
-\begin{tikzpicture}
-	\begin{axis}[axis lines=middle,width=0.6\linewidth,height=0.5\linewidth,ymin=-2.05,ymax=2.25,scaled y ticks = false,y tick label style={/pgf/number format/fixed},xmin=-0.05,xmax=1.05, xtick={0,1}]
-	\addplot[blue,domain=0:1,samples=101]{4*(-0.3 + 0.4*x*x + 0.3*x*sin(15*deg(x)) + 0.05*cos(50*deg(x))) };
-	\node[anchor=north,align=center] at (axis cs: 0.5,2) {$\sigma^{-1}\circ f(x)$};
-	\end{axis}
-	\end{tikzpicture}

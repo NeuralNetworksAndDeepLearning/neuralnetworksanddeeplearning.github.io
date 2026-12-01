@@ -1,5 +1,0 @@
-\begin{tikzpicture}[declare function = {step(\x,\s,\h)=0.5*\h*(sign(\x-\s)+1);}]
-		\begin{axis}[width=0.4\linewidth,height=0.4\linewidth,align=center,title={Weighted output from hidden layer},axis x line=middle,axis y line=middle,xtick={0,0.4,0.6,1},xticklabels={0,$s_1$,$s_2$,1},ytick={0,0.6,1,1.8},yticklabels={0,$w_1$,1,$w_1+w_2$},xmax=1.15,ymax=2.15,ymin=-0.15,xlabel={$x$}]
-		\addplot[blue!90!red,domain=0:1,samples=201]{step(x,0.4,0.6)+step(x,0.6,1.2)};
-		\end{axis}
-	\end{tikzpicture}
