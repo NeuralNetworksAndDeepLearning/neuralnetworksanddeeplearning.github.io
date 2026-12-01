@@ -1,6 +1,24 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-    <url>
-        <loc>https://neuralnetworksanddeeplearning.github.io/</loc>
-    </url>
+
+  <url>
+    <loc>https://neuralnetworksanddeeplearning.github.io/</loc>
+    <priority>1.0</priority>
+  </url>
+
+  <url>
+    <loc>https://neuralnetworksanddeeplearning.github.io/Mang-no-ron-va-Hoc-sau.html</loc>
+    <priority>0.8</priority>
+  </url>
+
+  <url>
+    <loc>https://neuralnetworksanddeeplearning.github.io/Nyurarunettowaku-to-shinso-gakushu.html</loc>
+    <priority>0.8</priority>
+  </url>
+
+  <url>
+    <loc>https://neuralnetworksanddeeplearning.github.io/Shenjing-wangluo-yu-shendu-xuexi.html</loc>
+    <priority>0.8</priority>
+  </url>
+
 </urlset>
