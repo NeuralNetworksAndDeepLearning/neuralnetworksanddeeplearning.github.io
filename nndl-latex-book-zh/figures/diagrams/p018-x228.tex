@@ -1,0 +1,32 @@
+\begin{tikzpicture}[nndl]
+\node[neuron=19] (i0) at (20,79) {};
+\node[neuron=19] (i1) at (20,164) {};
+\node[neuron=19] (i2) at (20,249) {};
+\node[neuron=19] (h0) at (133,79) {};
+\node[neuron=19] (h1) at (133,136) {};
+\node[neuron=19] (h2) at (133,193) {};
+\node[neuron=19] (h3) at (133,249) {};
+\node[neuron] (o) at (247,164) {};
+\draw[->] (i0) -- (h0);
+\draw[->] (i0) -- (h1);
+\draw[->] (i0) -- (h2);
+\draw[->] (i0) -- (h3);
+\draw[->] (i1) -- (h0);
+\draw[->] (i1) -- (h1);
+\draw[->] (i1) -- (h2);
+\draw[->] (i1) -- (h3);
+\draw[->] (i2) -- (h0);
+\draw[->] (i2) -- (h1);
+\draw[->] (i2) -- (h2);
+\draw[->] (i2) -- (h3);
+\draw[->] (h0) -- (o);
+\draw[->] (h1) -- (o);
+\draw[->] (h2) -- (o);
+\draw[->] (h3) -- (o);
+
+\draw[->] (o) -- (330,164) node[right] {输出$+\Delta$输出};
+\node at (233,16) {任何权重（或偏置）上的微小改变};
+\node at (233,37) {引起输出的微小改变};
+\node (w) at (77,51) {$w+\Delta w$};
+\draw[->] (w.east) -- (455,51) -- (455,150);
+\end{tikzpicture}

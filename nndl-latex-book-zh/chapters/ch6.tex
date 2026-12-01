@@ -1,0 +1,978 @@
+\hypertarget{chapter-6-deep-learning}{%
+\chapter{深度学习}\label{chapter-6-deep-learning}}
+
+在上一章中，我们了解到深度神经网络通常比浅层神经网络更难训练。这很不幸，因为我们有充分的理由相信，如果能够训练深度网络，它们会比浅层网络强大得多。但尽管上一章的消息令人沮丧，我们不会因此止步。在本章中，我们将发展可以用来训练深度网络的技术，并在实践中应用它们。我们还将着眼于更广阔的图景，简要回顾近期使用深度网络进行图像识别、语音识别和其他应用的进展。我们还将对神经网络以及人工智能的未来做一个简短的推测性展望。
+
+这一章很长。为了帮助你浏览，我们先来做一个导览。各节之间的联系比较松散，所以只要你对神经网络有一些基本的了解，就可以跳到你最感兴趣的部分。
+
+本章的主要部分是介绍最广泛使用的深度网络类型之一：\protect\hyperlink{introducing-convolutional-networks}{深度卷积网络}。我们将通过一个详细的例子——包括代码等一切——来使用卷积网络解决对 MNIST 数据集中的手写数字进行分类的问题：
+\nndlimg{figures/pdf/p213-x1163.png}{386.3pt}
+我们将从本书前面用来解决这个问题的浅层网络开始介绍卷积网络。通过多次迭代，我们将构建出越来越强大的网络。在这个过程中，我们将探索许多强大的技术：卷积、池化、使用 GPU 进行比浅层网络多得多的训练、通过算法扩展训练数据（以减轻过拟合）、使用弃权技术（同样为了减轻过拟合）、使用网络的集成，以及其他技术。最终的结果是一个接近人类水平的系统。在 10,000 幅 MNIST 测试图像——训练期间没有见过的图像！——中，我们的系统将正确分类 9,967 幅。下面是被错误分类的 33 幅图像。注意，正确的分类在右上角；我们程序的分类在右下角：
+\nndlimg{figures/pdf/p213-x1164.png}{359.6pt}
+其中许多图像即使对人类来说也很难分类。例如，考虑第一行的第三幅图像。在我看来，它更像“9”而不是“8”，而“8”是官方的分类。我们的网络也认为它是“9”。这种“错误”至少是可以理解的，甚至可能是值得称赞的。我们将以回顾近期使用网络（特别是卷积网络）进行图像识别的一些惊人进展，来结束对图像识别的讨论。
+
+本章的其余部分从更宽泛、不那么细致的角度讨论深度学习。我们将简要回顾其他的神经网络模型，例如循环神经网络和长短期记忆单元，以及这些模型如何应用于语音识别、自然语言处理和其他领域的问题。我们还将推测神经网络和深度学习的未来，从意图驱动的用户界面这样的想法，到深度学习在人工智能中的作用。
+
+本章建立在本书前面各章的基础上，使用并整合了反向传播、正则化、softmax 函数等思想。不过，要阅读本章，你并不需要详细学习过前面所有的章节。但读过第 1 章关于神经网络基础的内容会有帮助。当我使用第 2 章到第 5 章中的概念时，我会提供链接，以便你在必要时熟悉一下。
+
+值得指出本章不是什么。它不是关于最新、最好的神经网络库的教程。我们也不会去训练几十层的深度网络来解决最前沿的问题。相反，重点在于理解深度神经网络背后的一些核心原理，并在 MNIST 问题这个简单易懂的背景下应用它们。换句话说：本章不会把你直接带到最前沿。相反，本章和前面各章的目的是专注于基础，从而让你做好准备去理解当前的大量工作。
+
+\hypertarget{introducing-convolutional-networks}{%
+\section{介绍卷积网络}\label{introducing-convolutional-networks}}
+
+在前面的章节中，我们教会了神经网络能够相当好地识别手写数字的图像：
+\nndlimg{figures/pdf/p214-x1163.png}{386.3pt}
+我们是使用相邻层之间全连接的网络来做到这一点的。也就是说，网络中的每个神经元都与相邻层中的每个神经元相连接：
+\nndlimg{figures/pdf/p215-x1183.png}{347.2pt}
+具体来说，对于输入图像中的每个像素，我们把像素的强度编码为输入层中对应神经元的值。对于我们一直在使用的 \(28\times28\) 像素图像，这意味着我们的网络有 784（\(=28\times28\)）个输入神经元。然后我们训练网络的权重和偏置，使网络的输出能够——我们希望如此！——正确地识别输入图像：`0'、`1'、`2'、\ldots、`8' 或 `9'。
+
+我们之前的网络效果相当好：使用 MNIST 手写数字数据集的训练数据和测试数据，我们获得了超过 98\% 的分类准确率。但仔细想想，用全连接层的网络来对图像进行分类是很奇怪的。原因是这样的网络架构没有考虑到图像的空间结构。例如，它对距离很远的输入像素和距离很近的输入像素一视同仁。这种空间结构的概念必须从训练数据中推断出来。但是，如果我们不从一张白纸般（tabula rasa）的网络架构开始，而是使用一种试图利用空间结构的架构，会怎么样呢？在本节中，我将介绍卷积神经网络\footnote{卷积神经网络的起源可以追溯到 20 世纪 70 年代。但奠定现代卷积网络这一学科的开创性论文是 Yann LeCun、Léon Bottou、Yoshua Bengio 和 Patrick Haffner 1998 年的论文 \href{http://yann.lecun.com/exdb/publis/pdf/lecun-98.pdf}{Gradient-based learning applied to document recognition}。LeCun 后来对卷积网络的术语做了一个有趣的\href{https://www.facebook.com/yann.lecun/posts/10152348155137143}{评论}：“卷积网络等模型中的{[}生物{]}神经启发是非常薄弱的。这就是为什么我称它们为‘卷积网络’而不是‘卷积神经网络’，也是为什么我们把节点称为‘单元’而不是‘神经元’。”尽管有这样的评论，卷积网络使用了许多与我们迄今研究过的神经网络相同的思想：反向传播、梯度下降、正则化、非线性激活函数等等。所以我们将遵循通常的做法，把它们看作一种神经网络。我将交替使用“卷积神经网络”和“卷积网络”这两个术语。我也将交替使用“{[}人工{]}神经元”和“单元”这两个术语。}。这些网络使用一种特殊的架构，特别适合对图像进行分类。使用这种架构使卷积网络训练起来很快。这又帮助我们训练深层的多层网络，这些网络非常擅长对图像进行分类。如今，深度卷积网络或某种相近的变体被用于大多数用于图像识别的神经网络中。
+
+卷积神经网络使用三个基本思想：\emph{局部感受野}（local receptive fields）、\emph{共享权重}（shared weights）和\emph{池化}（pooling）。让我们依次看看这些思想。
+
+局部感受野：在前面展示的全连接层中，输入被描绘成一条竖直排列的神经元。在卷积网络中，把输入看作一个 \(28\times28\) 的方形神经元阵列会有所帮助，其值对应于我们用作输入的 \(28\times28\) 个像素强度：
+\nndlimg{figures/pdf/p216-x1187.png}{146.3pt}
+和往常一样，我们会把输入像素连接到一个隐藏神经元层。但我们不会把每个输入像素都连接到每个隐藏神经元。相反，我们只在输入图像的小的局部区域中建立连接。
+
+更准确地说，第一个隐藏层中的每个神经元将与输入神经元的一个小区域相连，比如说一个 \(5\times5\) 的区域，对应于 25 个输入像素。所以，对于某个特定的隐藏神经元，我们可能有这样的连接：
+\nndlimg{figures/pdf/p216-x1189.png}{218.9pt}
+输入图像中的那个区域被称为隐藏神经元的局部感受野。它是输入像素上的一个小窗口。每个连接学习一个权重。隐藏神经元还学习一个总的偏置。你可以把那个特定的隐藏神经元看作是在学习分析它自己特定的局部感受野。
+
+然后我们在整个输入图像上滑动局部感受野。对于每个局部感受野，第一个隐藏层中都有一个不同的隐藏神经元。为了具体说明这一点，让我们从左上角的一个局部感受野开始：
+\nndlimg{figures/pdf/p217-x1193.png}{311.2pt}
+然后我们把局部感受野向右滑动一个像素（即一个神经元），连接到第二个隐藏神经元：
+\nndlimg{figures/pdf/p217-x1195.png}{311.2pt}
+依此类推，构建起第一个隐藏层。注意，如果我们有一个 \(28\times28\) 的输入图像和 \(5\times5\) 的局部感受野，那么隐藏层中将有 \(24\times24\) 个神经元。这是因为在碰到输入图像的右边（或底部）之前，我们只能把局部感受野横向（或向下）移动 23 个神经元。
+
+我展示的是局部感受野每次移动一个像素。实际上，有时会使用不同的跨距（stride length）。例如，我们可以把局部感受野向右（或向下）移动 2 个像素，在这种情况下我们说使用的跨距是 2。在本章中，我们主要使用跨距 1，但值得知道的是，人们有时会尝试不同的跨距\footnote{就像在前面各章中所做的那样，如果我们有兴趣尝试不同的跨距，那么可以使用验证数据来挑选出性能最好的跨距。更多细节参见前面关于如何选择神经网络超参数的讨论。同样的方法也可以用来选择局部感受野的大小——当然，使用 \(5\times5\) 的局部感受野并没有什么特别之处。一般来说，当输入图像明显大于 \(28\times28\) 像素的 MNIST 图像时，更大的局部感受野往往会有所帮助。}。
+
+\textbf{共享权重和偏置：}我已经说过，每个隐藏神经元都有一个偏置和连接到其局部感受野的 \(5\times5\) 个权重。我还没有提到的是，我们将对 \(24\times24\) 个隐藏神经元中的每一个使用相同的权重和偏置。换句话说，对于第 \(j,k\) 个隐藏神经元，输出为：
+\begin{equation}
+\sigma\left(b + \sum_{l=0}^4 \sum_{m=0}^4  w_{l,m} a_{j+l, k+m} \right).\tag{125}\label{eq:125}
+\end{equation}
+这里，\(\sigma\) 是神经元的激活函数——也许是我们在前面各章中使用的 S 型函数。\(b\) 是偏置的共享值。\(w_{l,m}\) 是一个 \(5\times5\) 的共享权重数组。最后，我们用 \(a_{x,y}\) 表示位置 \(x,y\) 处的输入激活值。
+
+这意味着第一个隐藏层中的所有神经元都检测完全相同的特征\footnote{我还没有精确地定义特征的概念。非正式地说，可以把隐藏神经元检测到的特征看作会使该神经元激活的那种输入模式：例如，它可能是图像中的一条边缘，或者也许是某种其他类型的形状。}，只是位于输入图像中的不同位置。为了理解为什么这是有道理的，假设权重和偏置使得隐藏神经元能够在某个特定的局部感受野中识别出，比如说，一条竖直的边缘。这种能力在图像的其他地方很可能也是有用的。所以在图像中的各处应用相同的特征检测器是有用的。用稍微抽象一点的话来说，卷积网络很好地适应了图像的平移不变性：把（比如说）一张猫的图片移动一点，它仍然是一张猫的图片\footnote{事实上，对于我们一直在研究的 MNIST 数字分类问题，图像都是居中的，大小也是归一化的。所以可以说，MNIST 的平移不变性不如“野外”的图像。不过，像边缘和角这样的特征在输入空间的大部分区域都可能是有用的。}。
+
+因此，我们有时把从输入层到隐藏层的映射称为\emph{特征映射}（feature map）。我们把定义特征映射的权重称为\emph{共享权重}。把以这种方式定义特征映射的偏置称为\emph{共享偏置}。共享权重和偏置常常被称为定义了一个\emph{卷积核}（kernel）或\emph{滤波器}（filter）。在文献中，人们使用这些术语的方式有时略有不同，因此我不打算说得更精确；相反，我们马上会看一些具体的例子。
+
+到目前为止我描述的网络结构只能检测一种局部特征。为了进行图像识别，我们需要不止一个特征映射。所以一个完整的卷积层由几个不同的特征映射组成：
+\nndlimg{figures/pdf/p219-x1205.png}{332.9pt}
+在所示的例子中，有 3 个特征映射。每个特征映射由一组 \(5\times5\) 的共享权重和一个共享偏置定义。结果是网络可以检测 3 种不同的特征，每种特征都可以在整个图像中被检测到。
+
+为了让上面的图保持简单，我只展示了 3 个特征映射。不过在实践中，卷积网络可能会使用更多（也许多得多）的特征映射。早期的卷积网络之一 LeNet-5 使用了 6 个特征映射来识别 MNIST 数字，每个特征映射都与一个 \(5\times5\) 的局部感受野相关联。所以上面所示的例子实际上与 LeNet-5 相当接近。在本章后面我们发展的例子中，我们将使用具有 20 个和 40 个特征映射的卷积层。让我们快速看一下学习到的一些特征\footnote{所展示的特征映射来自我们训练的最终卷积网络，参见后文。}：
+\nndlimg{figures/pdf/p220-x1211.png}{496.0pt}
+这 20 幅图像对应于 20 个不同的特征映射（或滤波器、卷积核）。每个映射被表示为一个 \(5\times5\) 的块状图像，对应于局部感受野中的 \(5\times5\) 个权重。较白的块意味着较小（通常是负得更多）的权重，所以特征映射对相应输入像素的响应较小。较暗的块意味着较大的权重，所以特征映射对相应输入像素的响应较大。非常粗略地说，上面的图像显示了卷积层所响应的特征类型。
+
+那么我们能从这些特征映射中得出什么结论呢？很明显，这里存在着超出随机预期的空间结构：许多特征都有明显的明暗子区域。这表明我们的网络确实在学习与空间结构相关的东西。不过，除此之外，很难看出这些特征检测器在学习什么。当然，我们学习到的并不是（比如说）在许多传统图像识别方法中使用的 Gabor 滤波器。事实上，现在有很多工作致力于更好地理解卷积网络学习到的特征。如果你有兴趣跟进这些工作，我建议从 Matthew Zeiler 和 Rob Fergus 的论文 \href{http://arxiv.org/abs/1311.2901}{Visualizing and Understanding Convolutional Networks}（2013）开始。
+
+共享权重和偏置的一个很大的优点是，它大大减少了卷积网络中涉及的参数数量。对于每个特征映射，我们需要 \(25=5\times5\) 个共享权重，再加上一个共享偏置。所以每个特征映射需要 26 个参数。如果我们有 20 个特征映射，那么定义卷积层的参数总共有 \(20\times26=520\) 个。相比之下，假设我们有一个全连接的第一层，有 \(784=28\times28\) 个输入神经元和相对适中的 30 个隐藏神经元，就像我们在本书前面许多例子中使用的那样。那就总共有 \(784\times30\) 个权重，再加上 30 个偏置，总共 23,550 个参数。换句话说，全连接层的参数数量将是卷积层的 40 多倍。
+
+当然，我们不能真正对参数数量进行直接比较，因为这两种模型在本质上是不同的。但直观地说，卷积层对平移不变性的利用似乎很可能会减少它达到与全连接模型相同性能所需的参数数量。这又会使卷积模型训练得更快，并最终帮助我们使用卷积层构建深度网络。
+
+顺便说一下，卷积（convolutional）这个名字来源于方程 \eqref{eq:125} 中的运算有时被称为卷积这一事实。更准确地说，人们有时把这个方程写成 \(a^1=\sigma(b+w\ast a^0)\)，其中 \(a^1\) 表示一个特征映射的输出激活值的集合，\(a^0\) 是输入激活值的集合，\(\ast\) 被称为卷积运算。我们不会深入使用卷积的数学，所以你不必太担心这种联系。但至少值得知道这个名字从何而来。
+
+\textbf{池化层：}除了刚才描述的卷积层，卷积神经网络还包含池化层（pooling layer）。池化层通常紧接在卷积层之后使用。池化层所做的是简化卷积层输出中的信息。
+
+具体来说，池化层取卷积层输出的每个特征映射\footnote{这里对术语的使用比较宽松。特别地，我用“特征映射”来指的不是卷积层所计算的函数，而是该层输出的隐藏神经元的激活值。这种轻微的术语滥用在研究文献中相当普遍。}，并准备一个浓缩的特征映射。例如，池化层中的每个单元可以概括前一层中一个（比如说）\(2\times2\) 的神经元区域。作为一个具体的例子，一种常见的池化过程被称为最大值池化（max-pooling）。在最大值池化中，池化单元只是输出 \(2\times2\) 输入区域中的最大激活值，如下图所示：
+\nndlimg{figures/pdf/p222-x1217.png}{273.4pt}
+注意，由于卷积层输出 \(24\times24\) 个神经元，池化之后我们得到 \(12\times12\) 个神经元。
+
+如上所述，卷积层通常包含不止一个特征映射。我们对每个特征映射分别应用最大值池化。所以，如果有三个特征映射，组合起来的卷积层和最大值池化层将是这样的：
+\nndlimg{figures/pdf/p222-x1219.png}{323.0pt}
+我们可以把最大值池化看作网络询问某个给定的特征是否出现在图像某个区域中任何地方的一种方式。然后它丢弃了确切的位置信息。其直觉是，一旦找到了一个特征，它的确切位置就不如它相对于其他特征的大致位置那么重要了。一个很大的好处是，池化后的特征要少得多，这有助于减少后面各层所需的参数数量。
+
+最大值池化并不是唯一用于池化的技术。另一种常见的方法被称为 \emph{L2 池化}（L2 pooling）。这里，我们不是取 \(2\times2\) 神经元区域的最大激活值，而是取 \(2\times2\) 区域中激活值平方和的平方根。虽然细节不同，但其直觉与最大值池化相似：L2 池化是一种浓缩卷积层信息的方法。在实践中，这两种技术都被广泛使用。有时人们也会使用其他类型的池化操作。如果你真的想优化性能，可以使用验证数据来比较几种不同的池化方法，并选择效果最好的方法。但我们不会操心这种细致的优化。
+
+\textbf{综合在一起：}我们现在可以把所有这些思想综合在一起，形成一个完整的卷积神经网络。它与我们刚才看到的架构相似，但增加了一层 10 个输出神经元，对应于 MNIST 数字的 10 个可能的值（`0'、`1'、`2' 等）：
+\nndlimg{figures/pdf/p223-x1223.png}{360.8pt}
+网络从 \(28\times28\) 个输入神经元开始，它们用于编码 MNIST 图像的像素强度。接下来是一个卷积层，使用 \(5\times5\) 的局部感受野和 3 个特征映射。结果是一层 \(3\times24\times24\) 个隐藏特征神经元。下一步是一个最大值池化层，在 3 个特征映射上分别应用于 \(2\times2\) 的区域。结果是一层 \(3\times12\times12\) 个隐藏特征神经元。
+
+网络中最后一层连接是一个全连接层。也就是说，这一层把最大值池化层中的每个神经元都连接到 10 个输出神经元中的每一个。这种全连接架构与我们在前面各章中使用的相同。不过请注意，在上图中，为了简单起见，我只用了一个箭头，而没有画出所有的连接。当然，你可以很容易地想象出这些连接。
+
+这种卷积架构与前面各章中使用的架构相当不同。但总体图景是相似的：一个由许多简单单元组成的网络，这些单元的行为由它们的权重和偏置决定。总体目标也仍然相同：用训练数据来训练网络的权重和偏置，使网络能够很好地对输入的数字进行分类。
+
+具体来说，就像本书前面一样，我们将使用随机梯度下降和反向传播来训练网络。这在很大程度上与前面各章的做法完全相同。不过，我们确实需要对反向传播的过程做一些修改。原因是我们之前对反向传播的推导是针对具有全连接层的网络的。幸运的是，针对卷积层和最大值池化层修改推导是很直接的。如果你想了解细节，我邀请你做下面的问题。需要提醒的是，这个问题需要一些时间来完成，除非你真的已经吃透了前面对反向传播的推导（在这种情况下它很容易）。
+\nndlhead{问题}
+\begin{itemize}
+\tightlist
+\item
+  卷积网络中的反向传播：在具有全连接层的网络中，反向传播的核心方程是 \eqref{eq:BP1}--\eqref{eq:BP4}。假设我们有一个包含一个卷积层、一个最大值池化层和一个全连接输出层的网络，就像上面讨论的网络那样。反向传播的方程应如何修改？
+\end{itemize}
+
+\hypertarget{convolutional-neural-networks-in-practice}{%
+\section{卷积神经网络在实际中的应用}\label{convolutional-neural-networks-in-practice}}
+
+我们现在已经看到了卷积神经网络背后的核心思想。让我们通过实现一些卷积网络，并把它们应用于 MNIST 数字分类问题，来看看它们在实践中是如何工作的。我们将使用的程序叫做 \texttt{network3.\allowbreak{}py}，它是前面各章中开发的程序 \texttt{network.\allowbreak{}py} 和 \texttt{network2.\allowbreak{}py} 的改进版本\footnote{还要注意，\texttt{network3.\allowbreak{}py} 整合了 Theano 库关于卷积神经网络的文档（特别是 LeNet-5 的实现）、Misha Denil 对弃权的实现以及 Chris Olah 的一些想法。}。如果你想跟着做，代码可以\href{https://github.com/mnielsen/neural-networks-and-deep-learning/blob/master/src/network3.py}{在 GitHub 上获得}。注意，我们将在下一节中详细研究 \texttt{network3.\allowbreak{}py} 本身的代码。在本节中，我们将把 \texttt{network3.\allowbreak{}py} 当作一个库来构建卷积网络。
+
+程序 \texttt{network.\allowbreak{}py} 和 \texttt{network2.\allowbreak{}py} 是用 Python 和矩阵库 Numpy 实现的。这些程序是从基本原理出发编写的，深入到了反向传播、随机梯度下降等的细节。但既然我们已经理解了这些细节，对于 \texttt{network3.\allowbreak{}py}，我们将使用一个名为 Theano 的机器学习库\footnote{参见 James Bergstra、Olivier Breuleux、Frederic Bastien、Pascal Lamblin、Ravzan Pascanu、Guillaume Desjardins、Joseph Turian、David Warde-Farley 和 Yoshua Bengio 的 \href{http://www.iro.umontreal.ca/~lisa/pointeurs/theano_scipy2010.pdf}{Theano: A CPU and GPU Math Expression Compiler in Python}（2010）。Theano 也是流行的 \href{http://deeplearning.net/software/pylearn2/}{Pylearn2} 和 \href{http://keras.io/}{Keras} 神经网络库的基础。撰写本书时其他流行的神经网络库还包括 \href{http://caffe.berkeleyvision.org/}{Caffe} 和 \href{http://torch.ch/}{Torch}。}。使用 Theano 可以很容易地为卷积神经网络实现反向传播，因为它会自动计算所涉及的所有映射。Theano 也比我们之前的代码（那些代码是为了易于理解而写的，而不是为了快）快得多，这使得训练更复杂的网络变得切实可行。特别地，Theano 的一个很棒的特性是它可以在 CPU 上运行代码，或者如果有的话，在 GPU 上运行。在 GPU 上运行能带来相当大的加速，这同样有助于使训练更复杂的网络变得切实可行。
+
+如果你想跟着做，那么你需要在自己的系统上运行 Theano。要安装 Theano，请按照项目主页上的说明操作。下面的例子是使用 Theano 0.6 运行的\footnote{在我发布本章时，Theano 的当前版本已经变成了 0.7。实际上，我已经在 Theano 0.7 下重新运行了这些例子，得到的结果与文中报告的结果极其相似。}。有些是在没有 GPU 的 Mac OS X Yosemite 下运行的。有些是在带有 NVIDIA GPU 的 Ubuntu 14.04 上运行的。还有一些实验在两者上都运行过。为了让 \texttt{network3.\allowbreak{}py} 运行起来，你需要在 \texttt{network3.\allowbreak{}py} 源代码中把 GPU 标志设置为 True 或 False（视情况而定）。除此之外，为了让 Theano 在 GPU 上运行起来，你可能会发现这里的说明很有帮助。网上也有一些教程，用 Google 很容易找到，可以帮助你让一切正常运行。如果你本地没有 GPU，那么你可能想了解一下 Amazon Web Services 的 EC2 G2 竞价实例。注意，即使有 GPU，代码也需要一些时间来执行。许多实验需要几分钟到几个小时才能运行完。在 CPU 上，运行最复杂的实验可能需要几天时间。和前面各章一样，我建议让程序运行起来，然后继续阅读，偶尔回来检查一下代码的输出。如果你使用的是 CPU，你可能希望减少较复杂实验的训练迭代期数，或者干脆省略它们。
+
+为了得到一个基线，我们将从一个只使用单个隐藏层、包含 100 个隐藏神经元的浅层架构开始。我们将训练 60 个迭代期，使用学习率 \(\eta=0.1\)，小批量数据大小为 10，不使用正则化。我们开始吧\footnote{本节中实验的代码可以在\href{https://github.com/mnielsen/neural-networks-and-deep-learning/blob/master/src/conv.py}{这个脚本}中找到。注意，脚本中的代码只是重复并对应于本节中的讨论。
+
+  还要注意，在本节中，我明确地指定了训练的迭代期数。我这样做是为了清楚地说明我们是如何训练的。在实践中，值得使用提前停止，也就是跟踪验证集上的准确率，当我们确信验证准确率已经不再提高时就停止训练。}：
+\begin{lstlisting}
+>>> import network3
+>>> from network3 import Network
+>>> from network3 import ConvPoolLayer, FullyConnectedLayer, SoftmaxLayer
+>>> training_data, validation_data, test_data = network3.load_data_shared()
+>>> mini_batch_size = 10
+>>> net = Network([
+        FullyConnectedLayer(n_in=784, n_out=100),
+        SoftmaxLayer(n_in=100, n_out=10)], mini_batch_size)
+>>> net.SGD(training_data, 60, mini_batch_size, 0.1,
+            validation_data, test_data)
+\end{lstlisting}
+我得到的最佳分类准确率为 97.80\%。这是在 \texttt{test\_\allowbreak{}data} 上的分类准确率，是在 \texttt{validation\_\allowbreak{}data} 上取得最佳分类准确率的那个训练迭代期上评估的。使用验证数据来决定何时评估测试准确率，有助于避免对测试数据过拟合（参见前面关于使用验证数据的讨论）。我们在下面将遵循这种做法。你的结果可能会略有不同，因为网络的权重和偏置是随机初始化的\footnote{事实上，在这个实验中，我实际上分别进行了三次运行来训练具有这种架构的网络。然后我报告了三次运行中最佳验证准确率所对应的测试准确率。使用多次运行有助于减少结果的波动，这在比较许多架构时很有用，正如我们正在做的那样。除非另有说明，我在下面都遵循了这个过程。在实践中，这对得到的结果影响很小。}。
+
+这个 97.80\% 的准确率与第 3 章中使用类似的网络架构和学习超参数所得到的 98.04\% 的准确率很接近。特别地，这两个例子都使用了浅层网络，只有一个包含 100 个隐藏神经元的隐藏层。两者都训练了 60 个迭代期，使用的小批量数据大小为 10，学习率为 \(\eta=0.1\)。
+
+不过，之前的网络有两点不同。首先，我们对之前的网络进行了正则化，以帮助减轻过拟合的影响。对当前的网络进行正则化确实能提高准确率，但收益很小，所以我们暂时不考虑正则化。其次，之前网络的最后一层使用的是 S 型激活函数和交叉熵代价函数，而当前的网络使用的是 softmax 最后一层和对数似然代价函数。正如第 3 章所解释的，这并不是一个大的变化。我做这个切换并没有什么特别深刻的原因——主要是因为 softmax 加对数似然代价在现代图像分类网络中更为常见。
+
+我们能否使用更深的网络架构得到比这些更好的结果呢？
+
+让我们从在网络的最开始插入一个卷积层开始。我们将使用 5 x 5 的局部感受野，跨距为 1，以及 20 个特征映射。我们还将插入一个最大值池化层，它使用 2 x 2 的池化窗口来组合特征。所以整个网络架构看起来很像上一节讨论的架构，只是多了一个全连接层：
+\nndlimg{figures/pdf/p226-x1257.png}{341.0pt}
+在这种架构中，我们可以把卷积层和池化层看作在学习输入训练图像中的局部空间结构，而后面的全连接层则在更抽象的层次上学习，整合来自整幅图像的全局信息。这是卷积神经网络中的一种常见模式。
+
+让我们训练这样一个网络，看看它的表现如何\footnote{这里我继续使用大小为 10 的小批量数据。事实上，正如我们前面讨论过的，使用更大的小批量数据也许可以加快训练速度。我继续使用相同的小批量数据大小，主要是为了与前面各章的实验保持一致。}：
+\begin{lstlisting}
+>>> net = Network([
+        ConvPoolLayer(image_shape=(mini_batch_size, 1, 28, 28),
+                      filter_shape=(20, 1, 5, 5),
+                      poolsize=(2, 2)),
+        FullyConnectedLayer(n_in=20*12*12, n_out=100),
+        SoftmaxLayer(n_in=100, n_out=10)], mini_batch_size)
+>>> net.SGD(training_data, 60, mini_batch_size, 0.1,
+            validation_data, test_data)
+\end{lstlisting}
+这使我们达到了 98.78\% 的准确率，这比我们之前的任何结果都有了相当大的改进。事实上，我们把错误率降低了三分之一以上，这是一个很大的改进。
+
+在指定网络结构时，我把卷积层和池化层当作一个单独的层。把它们看作分开的层还是一个单独的层，在某种程度上是一个品味问题。\texttt{network3.\allowbreak{}py} 把它们当作一个单独的层，因为这样可以使 \texttt{network3.\allowbreak{}py} 的代码更紧凑一些。不过，如果需要，很容易修改 \texttt{network3.\allowbreak{}py}，使这些层可以分开指定。
+\nndlhead{练习}
+\begin{itemize}
+\tightlist
+\item
+  如果你省略全连接层，只使用卷积-池化层和 softmax 层，会得到什么样的分类准确率？加入全连接层有帮助吗？
+\end{itemize}
+
+我们能改进 98.78\% 的分类准确率吗？
+
+让我们试着插入第二个卷积-池化层。我们把它插入到现有的卷积-池化层和全连接隐藏层之间。同样，我们将使用 \(5\times5\) 的局部感受野，并在 \(2\times2\) 的区域上进行池化。让我们看看使用与之前类似的超参数进行训练会发生什么：
+\begin{lstlisting}
+>>> net = Network([
+        ConvPoolLayer(image_shape=(mini_batch_size, 1, 28, 28),
+                      filter_shape=(20, 1, 5, 5),
+                      poolsize=(2, 2)),
+        ConvPoolLayer(image_shape=(mini_batch_size, 20, 12, 12),
+                      filter_shape=(40, 20, 5, 5),
+                      poolsize=(2, 2)),
+        FullyConnectedLayer(n_in=40*4*4, n_out=100),
+        SoftmaxLayer(n_in=100, n_out=10)], mini_batch_size)
+>>> net.SGD(training_data, 60, mini_batch_size, 0.1,
+            validation_data, test_data)
+\end{lstlisting}
+我们再次得到了改进：现在的分类准确率达到了 99.06\%！
+
+此时有两个自然的问题要问。第一个问题是：应用第二个卷积-池化层到底意味着什么？事实上，你可以把第二个卷积-池化层看作以 \(12\times12\) 的“图像”作为输入，这些“图像”的“像素”表示原始输入图像中特定局部特征的存在（或不存在）。所以你可以把这一层看作以原始输入图像的某个版本作为输入。这个版本是经过抽象和浓缩的，但仍然有很多空间结构，所以使用第二个卷积-池化层是有意义的。
+
+这是一个令人满意的观点，但它引出了第二个问题。前一层的输出涉及 20 个独立的特征映射，所以第二个卷积-池化层有 \(20\times12\times12\) 个输入。这就好像我们有 20 幅独立的图像输入到卷积-池化层，而不是像第一个卷积-池化层那样只有一幅图像。第二个卷积-池化层中的神经元应该如何响应这些多幅输入图像呢？事实上，我们将允许这一层中的每个神经元从其局部感受野内的全部 \(20\times5\times5\) 个输入神经元中学习。更非正式地说：第二个卷积-池化层中的特征检测器可以访问前一层的所有特征，但只限于它们特定的局部感受野内\footnote{如果输入图像是彩色的，这个问题在第一层就会出现。在那种情况下，每个像素有 3 个输入特征，对应于输入图像中的红、绿、蓝三个通道。所以我们会允许特征检测器访问所有的颜色信息，但只限于给定的局部感受野内。}。
+\nndlhead{问题}
+\begin{itemize}
+\tightlist
+\item
+  \textbf{使用 tanh 激活函数} 在本书前面我曾几次提到，有论证认为 tanh 函数可能是比 S 型函数更好的激活函数。我们从未付诸行动，因为使用 S 型函数我们已经取得了很大的进展。但现在让我们用 tanh 作为激活函数做一些实验。试着在卷积层和全连接层中使用 tanh 激活函数来训练网络\footnote{注意，你可以把 \texttt{activation\_\allowbreak{}fn=tanh} 作为参数传递给 \texttt{ConvPoolLayer} 和 \texttt{Fully\allowbreak{}Connected\allowbreak{}Layer} 类。}。从与 S 型网络相同的超参数开始，但训练 20 个迭代期而不是 60 个。你的网络表现如何？如果继续训练到 60 个迭代期会怎样？试着为基于 tanh 和基于 S 型函数的网络画出每个迭代期的验证准确率，一直到 60 个迭代期。如果你的结果与我的类似，你会发现 tanh 网络训练得稍快一些，但最终的准确率非常相似。你能解释为什么 tanh 网络可能训练得更快吗？你能用 S 型函数获得类似的训练速度吗，也许通过改变学习率，或者做一些缩放\footnote{也许回想一下 \(\sigma(z) = (1+\tanh(z/2))/2\) 会给你一些启发。}？对学习超参数或网络架构尝试六次左右的迭代，寻找 tanh 可能优于 S 型函数的方法。\emph{注意：这是一个开放式的问题。就我个人而言，我没有发现切换到 tanh 有多大优势，尽管我没有进行详尽的实验，也许你能找到一种方法。无论如何，我们马上会发现切换到修正线性激活函数的优势，所以我们不会更深入地探讨 tanh 的使用。}
+\end{itemize}
+
+\textbf{使用修正线性单元：}我们到目前为止开发的网络，实际上是介绍 MNIST 问题的那篇开创性的 1998 年论文\footnote{Yann LeCun、Léon Bottou、Yoshua Bengio 和 Patrick Haffner 的 \href{http://yann.lecun.com/exdb/publis/pdf/lecun-98.pdf}{Gradient-based learning applied to document recognition}（1998）。细节上有许多不同，但总的来说，我们的网络与论文中描述的网络相当相似。}中使用的网络之一的一个变体，这个网络被称为 LeNet-5。它是进一步实验以及建立理解和直觉的良好基础。特别地，我们有很多方法可以改变网络，以尝试改进我们的结果。
+
+首先，让我们改变神经元，不使用 S 型激活函数，而是使用修正线性单元。也就是说，我们将使用激活函数 \(f(z)\equiv\max(0,z)\)。我们将训练 60 个迭代期，学习率为 \(\eta=0.03\)。我还发现使用一些 L2 正则化会有一点帮助，正则化参数为 \(\lambda=0.1\)：
+\begin{lstlisting}
+>>> from network3 import ReLU
+>>> net = Network([
+        ConvPoolLayer(image_shape=(mini_batch_size, 1, 28, 28),
+                      filter_shape=(20, 1, 5, 5),
+                      poolsize=(2, 2),
+                      activation_fn=ReLU),
+        ConvPoolLayer(image_shape=(mini_batch_size, 20, 12, 12),
+                      filter_shape=(40, 20, 5, 5),
+                      poolsize=(2, 2),
+                      activation_fn=ReLU),
+        FullyConnectedLayer(n_in=40*4*4, n_out=100, activation_fn=ReLU),
+        SoftmaxLayer(n_in=100, n_out=10)], mini_batch_size)
+>>> net.SGD(training_data, 60, mini_batch_size, 0.03,
+            validation_data, test_data, lmbda=0.1)
+\end{lstlisting}
+我得到了 99.23\% 的分类准确率。这比 S 型函数的结果（99.06）有了适度的改进。不过，在我所有的实验中，我发现基于修正线性单元的网络始终优于基于 S 型激活函数的网络。对于这个问题，转向修正线性单元似乎确实有收益。
+
+是什么使修正线性激活函数比 S 型函数或 tanh 函数更好呢？目前，我们对这个问题的答案还了解甚少。事实上，修正线性单元只是在过去几年里才开始被广泛使用。最近采用它的原因是经验性的：有几个人尝试了修正线性单元，通常是基于直觉或启发式的论证\footnote{一个常见的理由是，与 S 型神经元不同，\(\max(0,z)\) 在 \(z\) 很大的极限下不会饱和，这有助于修正线性单元继续学习。这个论证就其本身而言没有问题，但它很难算是一个详细的理由，更像是一个“原来如此”的故事。注意我们在第 2 章中讨论过饱和的问题。}。他们在对基准数据集进行分类时得到了很好的结果，于是这种做法就传播开来了。在一个理想的世界里，我们会有一个理论告诉我们针对哪种应用应该选择哪种激活函数。但目前我们离这样的世界还很远。如果通过更好地选择激活函数还能获得进一步的重大改进，我一点也不会感到惊讶。我也预计在未来几十年里，会发展出一个强大的激活函数理论。今天，我们仍然不得不依赖于那些还没有被很好理解的经验法则和经验。
+
+扩展训练数据：另一种我们有望改进结果的方法是用算法扩展训练数据。扩展训练数据的一种简单方法是把每幅训练图像平移一个像素，向上、向下、向左或向右平移一个像素。我们可以通过在 shell 提示符下运行程序 \texttt{expand\_\allowbreak{}mnist.\allowbreak{}py} 来做到这一点\footnote{\texttt{expand\_\allowbreak{}mnist.\allowbreak{}py} 的代码可以在\href{https://github.com/mnielsen/neural-networks-and-deep-learning/blob/master/src/expand_mnist.py}{这里}获得。}：
+\begin{lstlisting}
+$ python expand_mnist.py
+\end{lstlisting}
+运行这个程序会取出 50,000 幅 MNIST 训练图像，并准备一个包含 250,000 幅训练图像的扩展训练集。然后我们可以用这些训练图像来训练网络。我们将使用与上面相同的、带有修正线性单元的网络。在最初的实验中，我减少了训练迭代期的数量——这是有道理的，因为我们用 5 倍的数据进行训练。但事实上，扩展数据被证明大大减轻了过拟合的影响。所以，经过一些实验之后，我最终又回到了训练 60 个迭代期。无论如何，让我们开始训练：
+\begin{lstlisting}
+>>> expanded_training_data, _, _ = network3.load_data_shared(
+        "../data/mnist_expanded.pkl.gz")
+>>> net = Network([
+        ConvPoolLayer(image_shape=(mini_batch_size, 1, 28, 28),
+                      filter_shape=(20, 1, 5, 5),
+                      poolsize=(2, 2),
+                      activation_fn=ReLU),
+        ConvPoolLayer(image_shape=(mini_batch_size, 20, 12, 12),
+                      filter_shape=(40, 20, 5, 5),
+                      poolsize=(2, 2),
+                      activation_fn=ReLU),
+        FullyConnectedLayer(n_in=40*4*4, n_out=100, activation_fn=ReLU),
+        SoftmaxLayer(n_in=100, n_out=10)], mini_batch_size)
+>>> net.SGD(expanded_training_data, 60, mini_batch_size, 0.03,
+            validation_data, test_data, lmbda=0.1)
+\end{lstlisting}
+使用扩展后的训练数据，我得到了 99.37\% 的训练准确率。所以这个几乎微不足道的改变就使分类准确率有了相当大的提高。事实上，正如我们前面讨论过的，这种用算法扩展数据的想法还可以走得更远。提醒你一下前面讨论中的一些结果：2003 年，Simard、Steinkraus 和 Platt\footnote{Patrice Simard、Dave Steinkraus 和 John Platt 的 \href{http://dx.doi.org/10.1109/ICDAR.2003.1227801}{Best Practices for Convolutional Neural Networks Applied to Visual Document Analysis}（2003）。}使用一个在其他方面与我们非常相似的神经网络，把他们在 MNIST 上的性能提高到了 99.6\%，这个网络使用了两个卷积-池化层，后面是一个有 100 个神经元的全连接隐藏层。他们的架构在细节上有一些不同——例如，他们没有使用修正线性单元的优势——但他们性能提高的关键在于扩展了训练数据。他们通过对 MNIST 训练图像进行旋转、平移和倾斜来做到这一点。他们还开发了一种“弹性扭曲”的过程，这是一种模拟人在书写时手部肌肉随机抖动的方法。通过结合所有这些过程，他们大大增加了训练数据的有效规模，这就是他们达到 99.6\% 准确率的方式。
+\nndlhead{问题}
+\begin{itemize}
+\tightlist
+\item
+  卷积层的思想是在整个图像上以一种不变的方式起作用。那么，我们只是平移了输入数据，网络就能学到更多，这可能看起来令人惊讶。你能解释为什么这实际上是相当合理的吗？
+\end{itemize}
+
+\textbf{插入一个额外的全连接层：}我们还能做得更好吗？一种可能是使用与上面完全相同的过程，但扩大全连接层的规模。我尝试了 300 个和 1,000 个神经元，分别得到了 99.46\% 和 99.43\% 的结果。这很有趣，但与之前的结果（99.37\%）相比，并不是一个真正令人信服的胜利。
+
+增加一个额外的全连接层会怎么样呢？让我们试着插入一个额外的全连接层，这样我们就有了两个包含 100 个隐藏神经元的全连接层：
+\begin{lstlisting}
+>>> net = Network([
+        ConvPoolLayer(image_shape=(mini_batch_size, 1, 28, 28),
+                      filter_shape=(20, 1, 5, 5),
+                      poolsize=(2, 2),
+                      activation_fn=ReLU),
+        ConvPoolLayer(image_shape=(mini_batch_size, 20, 12, 12),
+                      filter_shape=(40, 20, 5, 5),
+                      poolsize=(2, 2),
+                      activation_fn=ReLU),
+        FullyConnectedLayer(n_in=40*4*4, n_out=100, activation_fn=ReLU),
+        FullyConnectedLayer(n_in=100, n_out=100, activation_fn=ReLU),
+        SoftmaxLayer(n_in=100, n_out=10)], mini_batch_size)
+>>> net.SGD(expanded_training_data, 60, mini_batch_size, 0.03,
+            validation_data, test_data, lmbda=0.1)
+\end{lstlisting}
+这样做之后，我得到了 99.43\% 的测试准确率。同样，扩展后的网络并没有带来多大帮助。用包含 300 个和 1,000 个神经元的全连接层进行类似的实验，得到的结果是 99.48\% 和 99.47\%。这令人鼓舞，但仍然不是一个真正决定性的胜利。
+
+这是怎么回事呢？是扩展的或额外的全连接层对 MNIST 真的没有帮助吗？还是说我们的网络有能力做得更好，但我们的学习方式不对？例如，也许我们可以使用更强的正则化技术来减少过拟合的倾向。一种可能性是第 3 章中介绍的弃权技术。回想一下，弃权的基本思想是在训练网络时随机地删除单个激活值。这使得模型对丢失单个证据更加鲁棒，从而不太可能依赖训练数据的特定特质。让我们试着把弃权应用到最后的全连接层：
+\begin{lstlisting}
+>>> net = Network([
+        ConvPoolLayer(image_shape=(mini_batch_size, 1, 28, 28),
+                      filter_shape=(20, 1, 5, 5),
+                      poolsize=(2, 2),
+                      activation_fn=ReLU),
+        ConvPoolLayer(image_shape=(mini_batch_size, 20, 12, 12),
+                      filter_shape=(40, 20, 5, 5),
+                      poolsize=(2, 2),
+                      activation_fn=ReLU),
+        FullyConnectedLayer(
+            n_in=40*4*4, n_out=1000, activation_fn=ReLU, p_dropout=0.5),
+        FullyConnectedLayer(
+            n_in=1000, n_out=1000, activation_fn=ReLU, p_dropout=0.5),
+        SoftmaxLayer(n_in=1000, n_out=10, p_dropout=0.5)],
+        mini_batch_size)
+>>> net.SGD(expanded_training_data, 40, mini_batch_size, 0.03,
+            validation_data, test_data)
+\end{lstlisting}
+使用这种方法，我们得到了 99.60\% 的准确率，这比我们之前的结果有了相当大的改进，尤其是相比于我们的主要基准——有 100 个隐藏神经元的网络，那时我们达到了 99.37\%。
+
+有两个变化值得注意。
+
+首先，我把训练迭代期的数量减少到了 40：弃权减轻了过拟合，所以我们学习得更快。
+
+其次，全连接隐藏层有 1,000 个神经元，而不是之前使用的 100 个。当然，弃权在训练时实际上省略了许多神经元，所以一定程度的扩展是可以预期的。事实上，我尝试了 300 个和 1,000 个隐藏神经元的实验，使用 1,000 个隐藏神经元时得到了（略微）更好的验证性能。
+
+\textbf{使用网络的集成：}一种进一步提高性能的简单方法是创建几个神经网络，然后让它们投票来决定最好的分类。例如，假设我们按照上面的方法训练了 5 个不同的神经网络，每个网络的准确率都接近 99.6\%。尽管这些网络的准确率都差不多，但由于随机初始化不同，它们很可能会犯不同的错误。让我们的 5 个网络进行投票，可能会得到比任何单个网络都更好的分类结果，这是合理的。
+
+这听起来好得令人难以置信，但这种集成是神经网络和其他机器学习技术中常用的技巧。而且它确实带来了进一步的改进：我们最终得到了 99.67\% 的准确率。换句话说，我们的网络集成正确地分类了 10,000 幅测试图像中除 33 幅以外的所有图像。
+
+测试集中剩余的错误如下所示。右上角的标签是根据 MNIST 数据的正确分类，而右下角是我们的网络集成输出的标签：
+\nndlimg{figures/pdf/p233-x1286.png}{359.6pt}
+值得仔细看看这些图像。前两个数字，一个 6 和一个 5，是我们的集成真正犯的错误。不过，它们也是可以理解的错误，是人类也可能会犯的那种错误。那个 6 看起来确实很像 0，而那个 5 看起来很像 3。第三幅图像，据说是 8，在我看来实际上更像 9。所以在这里我站在网络集成一边：我认为它比最初写这个数字的人做得更好。另一方面，第四幅图像，那个 6，似乎确实被我们的网络分类错了。
+
+依此类推。在大多数情况下，我们网络的选择至少看起来是合理的，在某些情况下，它们的分类甚至比最初写数字的人做得更好。总的来说，我们的网络表现出了卓越的性能，特别是考虑到它们正确分类了 9,967 幅没有显示出来的图像。在这种背景下，这里少数几个明显的错误似乎是相当可以理解的。即使是细心的人也会偶尔犯错。所以我预计，只有极其细心和有条理的人才能做得好得多。我们的网络正在接近人类的表现。
+
+\textbf{为什么我们只对全连接层应用弃权：}如果你仔细看上面的代码，你会注意到我们只对网络的全连接部分应用了弃权，而没有对卷积层应用。原则上，我们可以对卷积层应用类似的过程。但事实上，没有必要：卷积层对过拟合有相当强的内在抵抗力。原因是共享权重意味着卷积滤波器被迫从整幅图像中学习。这使得它们不太可能捕捉到训练数据中的局部特质。所以不太需要应用其他正则化方法，比如弃权。
+
+\textbf{更进一步：}在 MNIST 上的性能还可以进一步提高。Rodrigo Benenson 整理了一个信息丰富的汇总页面，展示了多年来的进展，并附有论文的链接。其中许多论文使用的深度卷积网络与我们一直在使用的网络思路相似。如果你仔细研究这些论文，会发现许多有趣的技术，你可能会喜欢实现其中的一些。如果你这样做，明智的做法是先从一个可以快速训练的简单网络开始实现，这将帮助你更快地理解发生了什么。
+
+在大多数情况下，我不打算回顾这些最近的工作。但我忍不住要破例一次。那是 Cireşan、Meier、Gambardella 和 Schmidhuber 2010 年的一篇论文\footnote{Dan Claudiu Cireşan、Ueli Meier、Luca Maria Gambardella 和 Jürgen Schmidhuber 的 \href{http://arxiv.org/abs/1003.0358}{Deep, Big, Simple Neural Nets Excel on Handwritten Digit Recognition}（2010）。}。我喜欢这篇论文的地方在于它非常简单。网络是一个多层神经网络，只使用全连接层（没有卷积）。他们最成功的网络的隐藏层分别包含 2500、2000、1500、1000 和 500 个神经元。他们使用了与 Simard 等人类似的想法来扩展训练数据。但除此之外，他们几乎没有使用其他技巧，包括没有卷积层：这是一个朴素的、普通的网络，只要有足够的耐心和足够的计算能力，这种网络在 20 世纪 80 年代就可以训练出来（如果当时有 MNIST 数据集的话）。他们达到了 99.65\% 的分类准确率，与我们的结果大致相同。关键在于使用一个非常大、非常深的网络，并使用 GPU 来加速训练。这使他们能够训练许多个迭代期。他们还利用了长时间的训练，逐渐把学习率从 \(10^{-3}\) 降低到 \(10^{-6}\)。尝试用类似他们的架构来达到这些结果，是一个有趣的练习。
+
+\textbf{为什么我们能够训练？}我们在上一章中看到，训练深层的多层神经网络存在根本性的障碍。特别地，我们看到梯度往往相当不稳定：当我们从输出层移向前面的层时，梯度往往要么消失（消失的梯度问题），要么激增（激增的梯度问题）。由于梯度是我们用来训练的信号，这就会带来问题。
+
+我们是如何避免这些结果的呢？
+
+当然，答案是我们并没有避免这些结果。相反，我们做了一些事情，帮助我们无论如何都能继续前进。具体来说：(1) 使用卷积层大大减少了这些层中的参数数量，使学习问题变得容易得多；(2) 使用更强大的正则化技术（特别是弃权和卷积层）来减轻过拟合，否则在更复杂的网络中过拟合会是一个更大的问题；(3) 使用修正线性单元代替 S 型神经元来加快训练——从经验上看，通常能加快 3--5 倍；(4) 使用 GPU，并愿意长时间地训练。特别地，在最后的实验中，我们使用一个比原始 MNIST 训练数据大 5 倍的数据集训练了 40 个迭代期。在本书前面，我们大多只用原始训练数据训练 30 个迭代期。结合因素 (3) 和 (4)，就好像我们训练的时间比以前长了大约 30 倍。
+
+你的反应可能是：“就这些？训练深度网络就只需要做这些吗？那有什么好大惊小怪的？”
+
+当然，我们也使用了其他一些想法：利用足够大的数据集（以帮助避免过拟合）；使用正确的代价函数（以避免学习减速）；使用好的权重初始化（同样是为了避免由神经元饱和导致的学习减速）；通过算法扩展训练数据。我们在前面各章中讨论过这些以及其他想法，并且在本章中大多无需多加说明就能重用这些想法。
+
+话虽如此，这确实是一组相当简单的想法。简单，但在协同使用时很强大。事实证明，入门深度学习是相当容易的！
+
+\textbf{这些网络到底有多深？}把卷积-池化层算作单个层，我们最终的架构有 4 个隐藏层。这样的网络真的配得上被称为深度网络吗？当然，4 个隐藏层比我们前面研究的浅层网络要多得多。那些网络大多只有一个隐藏层，偶尔有 2 个隐藏层。另一方面，截至 2015 年，最先进的深度网络有时有几十个隐藏层。我偶尔听到有人采取一种“比谁更深”的态度，认为如果你在隐藏层的数量上没有赶上别人，那你就不是真的在做深度学习。我不赞同这种态度，部分原因是它把深度学习的定义变成了取决于一时结果的东西。深度学习真正的突破在于认识到，超越 2000 年代中期之前主导研究工作的 1 层和 2 层隐藏层的浅层网络是切实可行的。那确实是一个重大的突破，开启了对表达能力强得多的模型的探索。但除此之外，层数并不是最根本的关注点。相反，使用更深的网络是一种工具，用来帮助实现其他目标——比如更好的分类准确率。
+
+\textbf{关于过程的一点说明：}在本节中，我们从单隐藏层的浅层网络平稳地过渡到了多层卷积网络。一切似乎都那么容易！我们做一个改动，在大多数情况下，我们都会得到改进。如果你开始做实验，我可以保证事情不会总是那么顺利。原因是我呈现的是一个经过整理的叙述，省略了许多实验——包括许多失败的实验。这个经过整理的叙述希望能帮助你弄清楚基本的思想。但它也有传达一种不完整印象的风险。得到一个好的、能工作的网络可能需要大量的试错，偶尔还会令人沮丧。在实践中，你应该预料到要进行相当多的实验。为了加快这个过程，你可能会发现重温第 3 章关于如何选择神经网络超参数的讨论会有帮助，也许还可以看看那一节中建议的一些延伸阅读。
+
+\hypertarget{the-code-for-our-convolutional-networks}{%
+\section{卷积网络的代码}\label{the-code-for-our-convolutional-networks}}
+
+好了，让我们来看看我们的程序 \texttt{network3.\allowbreak{}py} 的代码。在结构上，它与我们在第 3 章中开发的程序 \texttt{network2.\allowbreak{}py} 相似，尽管由于使用了 Theano，细节有所不同。我们将从 \texttt{Fully\allowbreak{}Connected\allowbreak{}Layer} 类开始，它与本书前面研究过的层类似。下面是代码（讨论在后面）\footnote{2016 年 11 月补充的说明：一些读者指出，在初始化 \texttt{self.\allowbreak{}w} 的那一行中，我设置了 \texttt{scale=np.\allowbreak{}sqrt(1.\allowbreak{}0/n\_\allowbreak{}out)}，而第 3 章的论证表明更好的初始化可能是 \texttt{scale=np.\allowbreak{}sqrt(1.\allowbreak{}0/n\_\allowbreak{}in)}。这只是我的一个错误。在一个理想的世界里，我会用正确的代码重新运行本章中的所有例子。不过，我已经转向了其他项目，所以就不去管这个错误了。}：
+\begin{lstlisting}
+class FullyConnectedLayer(object):
+
+    def __init__(self, n_in, n_out, activation_fn=sigmoid, p_dropout=0.0):
+        self.n_in = n_in
+        self.n_out = n_out
+        self.activation_fn = activation_fn
+        self.p_dropout = p_dropout
+        # Initialize weights and biases
+        self.w = theano.shared(
+            np.asarray(
+                np.random.normal(
+                    loc=0.0, scale=np.sqrt(1.0/n_out), size=(n_in, n_out)),
+                dtype=theano.config.floatX),
+            name='w', borrow=True)
+        self.b = theano.shared(
+            np.asarray(np.random.normal(loc=0.0, scale=1.0, size=(n_out,)),
+                       dtype=theano.config.floatX),
+            name='b', borrow=True)
+        self.params = [self.w, self.b]
+
+    def set_inpt(self, inpt, inpt_dropout, mini_batch_size):
+        self.inpt = inpt.reshape((mini_batch_size, self.n_in))
+        self.output = self.activation_fn(
+            (1-self.p_dropout)*T.dot(self.inpt, self.w) + self.b)
+        self.y_out = T.argmax(self.output, axis=1)
+        self.inpt_dropout = dropout_layer(
+            inpt_dropout.reshape((mini_batch_size, self.n_in)), self.p_dropout)
+        self.output_dropout = self.activation_fn(
+            T.dot(self.inpt_dropout, self.w) + self.b)
+
+    def accuracy(self, y):
+        "Return the accuracy for the mini-batch."
+        return T.mean(T.eq(y, self.y_out))
+\end{lstlisting}
+\texttt{\_\allowbreak{}\_\allowbreak{}init\_\allowbreak{}\_\allowbreak{}} 方法的大部分内容是不言自明的，但一些说明可能有助于澄清代码。像往常一样，我们把权重和偏置随机初始化为具有适当标准差的正态随机变量。做这件事的那几行代码看起来有点令人生畏。不过，大部分复杂性只是把权重和偏置加载到 Theano 所谓的共享变量中。这确保了这些变量在有 GPU 的情况下可以在 GPU 上处理。我们不会过多地讨论这方面的细节。如果你感兴趣，可以深入研究 Theano 的文档。还要注意，这种权重和偏置的初始化是为 S 型激活函数设计的（如前所述）。理想情况下，对于 tanh 和修正线性函数等激活函数，我们会以稍微不同的方式初始化权重和偏置。这在下面的问题中会进一步讨论。\texttt{\_\allowbreak{}\_\allowbreak{}init\_\allowbreak{}\_\allowbreak{}} 方法以 \texttt{self.params\ =\ {[}self.w,\ self.b{]}} 结束。这是一种把与该层相关的所有可学习参数打包在一起的便捷方式。稍后，\texttt{Network.\allowbreak{}SGD} 方法将使用 params 属性来确定 Network 实例中哪些变量可以学习。
+
+\texttt{set\_\allowbreak{}inpt} 方法用于设置该层的输入，并计算相应的输出。我使用名字 \texttt{inpt} 而不是 input，是因为 input 是 Python 中的内置函数，而乱动内置函数往往会导致不可预测的行为和难以诊断的错误。注意，我们实际上以两种不同的方式设置输入：作为 \texttt{self.\allowbreak{}inpt} 和 \texttt{self.\allowbreak{}inpt\_\allowbreak{}dropout}。这样做是因为在训练期间我们可能想使用弃权。如果是这样，那么我们想删除比例为 \texttt{self.\allowbreak{}p\_\allowbreak{}dropout} 的神经元。这就是 \texttt{set\_\allowbreak{}inpt} 方法倒数第二行中的函数 \texttt{dropout\_\allowbreak{}layer} 所做的事情。所以 \texttt{self.\allowbreak{}inpt\_\allowbreak{}dropout} 和 \texttt{self.\allowbreak{}output\_\allowbreak{}dropout} 在训练期间使用，而 self.inpt 和 self.output 用于所有其他目的，例如评估验证数据和测试数据上的准确率。
+
+\texttt{ConvPoolLayer} 和 \texttt{SoftmaxLayer} 类的定义与 \texttt{Fully\allowbreak{}Connected\allowbreak{}Layer} 类似。事实上，它们非常接近，所以我不在这里摘录代码了。如果你感兴趣，可以看看本节后面 \texttt{network3.\allowbreak{}py} 的完整代码。
+
+不过，有几个细节上的小差别值得一提。最明显的是，在 \texttt{ConvPoolLayer} 和 \texttt{SoftmaxLayer} 中，我们都以适合该层类型的方式计算输出激活值。幸运的是，Theano 使这变得很容易，它提供了计算卷积、最大值池化和 softmax 函数的内置操作。
+
+不太明显的是，当我们介绍 softmax 层时，从未讨论过如何初始化权重和偏置。在其他地方我们论证过，对于 S 型层，我们应该使用经过适当参数化的正态随机变量来初始化权重。但那个启发式论证是专门针对 S 型神经元的（经过一些修改后，也适用于 tanh 神经元）。然而，没有什么特别的理由认为这个论证应该适用于 softmax 层。所以没有先验的理由再次应用那种初始化。我不打算那样做，而是把所有的权重和偏置都初始化为 0。这是一个相当临时拼凑的做法，但在实践中效果足够好。
+
+好，我们已经看过了所有的层类。那么 \texttt{Network} 类呢？让我们从 \texttt{\_\allowbreak{}\_\allowbreak{}init\_\allowbreak{}\_\allowbreak{}} 方法开始看：
+\begin{lstlisting}
+class Network(object):
+
+    def __init__(self, layers, mini_batch_size):
+        """Takes a list of `layers`, describing the network architecture, and
+        a value for the `mini_batch_size` to be used during training
+        by stochastic gradient descent.
+
+        """
+        self.layers = layers
+        self.mini_batch_size = mini_batch_size
+        self.params = [param for layer in self.layers for param in layer.params]
+        self.x = T.matrix("x")
+        self.y = T.ivector("y")
+        init_layer = self.layers[0]
+        init_layer.set_inpt(self.x, self.x, self.mini_batch_size)
+        for j in xrange(1, len(self.layers)):
+            prev_layer, layer  = self.layers[j-1], self.layers[j]
+            layer.set_inpt(
+                prev_layer.output, prev_layer.output_dropout, self.mini_batch_size)
+        self.output = self.layers[-1].output
+        self.output_dropout = self.layers[-1].output_dropout
+\end{lstlisting}
+其中大部分是不言自明的，或者差不多如此。\texttt{self.params\ =\ {[}param\ for\ layer\ in\ ...{]}} 这一行把每一层的参数打包到一个单独的列表中。正如上面所预期的，\texttt{Network.\allowbreak{}SGD} 方法将使用 \texttt{self.\allowbreak{}params} 来确定 Network 中哪些变量可以学习。\texttt{self.\allowbreak{}x\ =\ T.\allowbreak{}matrix("x")} 和 \texttt{self.\allowbreak{}y\ =\ T.\allowbreak{}ivector("y")} 这两行定义了名为 \texttt{x} 和 \texttt{y} 的 Theano 符号变量。它们将用于表示网络的输入和期望输出。
+
+这不是一个 Theano 教程，所以我们不会深入探讨这些是符号变量意味着什么\footnote{\href{http://deeplearning.net/software/theano/index.html}{Theano 的文档}很好地介绍了 Theano。如果你遇到困难，看看网上的其他教程也许会有帮助。例如，\href{http://nbviewer.ipython.org/github/craffel/theano-tutorial/blob/master/Theano\%20Tutorial.ipynb}{这个教程}涵盖了许多基础知识。}。但大致的意思是，它们代表的是数学变量，而不是明确的值。我们可以对这些变量做所有通常的操作：加、减、乘，应用函数，等等。事实上，Theano 提供了许多操作这类符号变量的方法，可以做卷积、最大值池化等事情。但最大的好处是能够使用一种非常一般形式的反向传播算法进行快速的符号求导。这对于把随机梯度下降应用于各种各样的网络架构极其有用。特别地，接下来的几行代码定义了网络的符号输出。我们首先设置初始层的输入，使用这一行
+\begin{lstlisting}
+        init_layer.set_inpt(self.x, self.x, self.mini_batch_size)
+\end{lstlisting}
+注意，输入是一次设置一个小批量数据的，这就是为什么那里有小批量数据大小。还要注意，我们把输入 \texttt{self.\allowbreak{}x} 传入了两次：这是因为我们可能以两种不同的方式使用网络（使用或不使用弃权）。然后，for 循环把符号变量 self.x 在 \texttt{Network} 的各层中前向传播。这使我们能够定义最终的 \texttt{output} 和 \texttt{output\_\allowbreak{}dropout} 属性，它们以符号形式表示 \texttt{Network} 的输出。
+
+既然我们已经理解了 \texttt{Network} 是如何初始化的，让我们看看它是如何使用 \texttt{SGD} 方法进行训练的。代码看起来很长，但它的结构其实相当简单。解释性的说明在代码之后。
+\begin{lstlisting}
+    def SGD(self, training_data, epochs, mini_batch_size, eta,
+            validation_data, test_data, lmbda=0.0):
+        """Train the network using mini-batch stochastic gradient descent."""
+        training_x, training_y = training_data
+        validation_x, validation_y = validation_data
+        test_x, test_y = test_data
+
+        # compute number of minibatches for training, validation and testing
+        num_training_batches = size(training_data)/mini_batch_size
+        num_validation_batches = size(validation_data)/mini_batch_size
+        num_test_batches = size(test_data)/mini_batch_size
+
+        # define the (regularized) cost function, symbolic gradients, and updates
+        l2_norm_squared = sum([(layer.w**2).sum() for layer in self.layers])
+        cost = self.layers[-1].cost(self)+\
+               0.5*lmbda*l2_norm_squared/num_training_batches
+        grads = T.grad(cost, self.params)
+        updates = [(param, param-eta*grad)
+                   for param, grad in zip(self.params, grads)]
+
+        # define functions to train a mini-batch, and to compute the
+        # accuracy in validation and test mini-batches.
+        i = T.lscalar() # mini-batch index
+        train_mb = theano.function(
+            [i], cost, updates=updates,
+            givens={
+                self.x:
+                training_x[i*self.mini_batch_size: (i+1)*self.mini_batch_size],
+                self.y:
+                training_y[i*self.mini_batch_size: (i+1)*self.mini_batch_size]
+            })
+        validate_mb_accuracy = theano.function(
+            [i], self.layers[-1].accuracy(self.y),
+            givens={
+                self.x:
+                validation_x[i*self.mini_batch_size: (i+1)*self.mini_batch_size],
+                self.y:
+                validation_y[i*self.mini_batch_size: (i+1)*self.mini_batch_size]
+            })
+        test_mb_accuracy = theano.function(
+            [i], self.layers[-1].accuracy(self.y),
+            givens={
+                self.x:
+                test_x[i*self.mini_batch_size: (i+1)*self.mini_batch_size],
+                self.y:
+                test_y[i*self.mini_batch_size: (i+1)*self.mini_batch_size]
+            })
+        self.test_mb_predictions = theano.function(
+            [i], self.layers[-1].y_out,
+            givens={
+                self.x:
+                test_x[i*self.mini_batch_size: (i+1)*self.mini_batch_size]
+            })
+        # Do the actual training
+        best_validation_accuracy = 0.0
+        for epoch in xrange(epochs):
+            for minibatch_index in xrange(num_training_batches):
+                iteration = num_training_batches*epoch+minibatch_index
+                if iteration % 1000 == 0:
+                    print("Training mini-batch number {0}".format(iteration))
+                cost_ij = train_mb(minibatch_index)
+                if (iteration+1) % num_training_batches == 0:
+                    validation_accuracy = np.mean(
+                        [validate_mb_accuracy(j) for j in xrange(num_validation_batches)])
+                    print("Epoch {0}: validation accuracy {1:.2%}".format(
+                        epoch, validation_accuracy))
+                    if validation_accuracy >= best_validation_accuracy:
+                        print("This is the best validation accuracy to date.")
+                        best_validation_accuracy = validation_accuracy
+                        best_iteration = iteration
+                        if test_data:
+                            test_accuracy = np.mean(
+                                [test_mb_accuracy(j) for j in xrange(num_test_batches)])
+                            print('The corresponding test accuracy is {0:.2%}'.format(
+                                test_accuracy))
+        print("Finished training network.")
+        print("Best validation accuracy of {0:.2%} obtained at iteration {1}".format(
+            best_validation_accuracy, best_iteration))
+        print("Corresponding test accuracy of {0:.2%}".format(test_accuracy))
+\end{lstlisting}
+最初几行很直接，把数据集分成 \(x\) 和 \(y\) 两部分，并计算每个数据集中使用的小批量数据的数量。接下来的几行更有意思，展示了使用 Theano 的一些乐趣所在。让我们把这几行明确地摘录在这里：
+\begin{lstlisting}
+        # define the (regularized) cost function, symbolic gradients, and updates
+        l2_norm_squared = sum([(layer.w**2).sum() for layer in self.layers])
+        cost = self.layers[-1].cost(self)+\
+               0.5*lmbda*l2_norm_squared/num_training_batches
+        grads = T.grad(cost, self.params)
+        updates = [(param, param-eta*grad)
+                   for param, grad in zip(self.params, grads)]
+\end{lstlisting}
+在这几行中，我们以符号方式建立了正则化的对数似然代价函数，在梯度函数中计算相应的导数，以及相应的参数更新。Theano 让我们只用这几行就能完成所有这些。唯一隐藏的是，计算 \texttt{cost} 涉及调用输出层的 \texttt{cost} 方法；那段代码在 \texttt{network3.\allowbreak{}py} 的其他地方。不过那段代码无论如何都既简短又简单。定义了所有这些之后，就可以定义 \texttt{train\_\allowbreak{}mb} 函数了，这是一个 Theano 符号函数，给定一个小批量数据的索引，它使用这些更新来更新 Network 的参数。类似地，\texttt{validate\_\allowbreak{}mb\_\allowbreak{}accuracy} 和 \texttt{test\_\allowbreak{}mb\_\allowbreak{}accuracy} 计算 Network 在任意给定的一个验证或测试数据小批量上的准确率。通过对这些函数求平均，我们将能够计算整个验证数据集和测试数据集上的准确率。
+
+\texttt{SGD} 方法的其余部分是不言自明的——我们只是在迭代期上循环，反复地在训练数据的小批量上训练网络，并计算验证准确率和测试准确率。
+
+好，我们现在已经理解了 \texttt{network3.\allowbreak{}py} 中最重要的代码片段。让我们简要地看看整个程序。你不需要详细阅读，但你可能会喜欢浏览一下，也许还会深入研究任何吸引你的部分。当然，真正理解它的最好方法是修改它，添加额外的功能，或者重构任何你认为可以做得更优雅的地方。在代码之后，有一些问题，其中包含了一些入门性的建议。下面是代码\footnote{在 GPU 上使用 Theano 可能有点棘手。特别地，很容易犯把数据从 GPU 上拉出来的错误，这会使速度大大降低。我已经尽量避免这种情况。话虽如此，通过仔细优化 Theano 的配置，这段代码肯定还可以进一步大幅加速。更多细节请参见 Theano 的文档。}：
+\begin{lstlisting}
+"""network3.py
+~~~~~~~~~~~~~~
+
+A Theano-based program for training and running simple neural
+networks.
+
+Supports several layer types (fully connected, convolutional, max
+pooling, softmax), and activation functions (sigmoid, tanh, and
+rectified linear units, with more easily added).
+
+When run on a CPU, this program is much faster than network.py and
+network2.py.  However, unlike network.py and network2.py it can also
+be run on a GPU, which makes it faster still.
+
+Because the code is based on Theano, the code is different in many
+ways from network.py and network2.py.  However, where possible I have
+tried to maintain consistency with the earlier programs.  In
+particular, the API is similar to network2.py.  Note that I have
+focused on making the code simple, easily readable, and easily
+modifiable.  It is not optimized, and omits many desirable features.
+This program incorporates ideas from the Theano documentation on
+convolutional neural nets (notably,
+http://deeplearning.net/tutorial/lenet.html ), from Misha Denil's
+implementation of dropout (https://github.com/mdenil/dropout ), and
+from Chris Olah (http://colah.github.io ).
+
+Written for Theano 0.6 and 0.7, needs some changes for more recent
+versions of Theano.
+
+"""
+
+#### Libraries
+# Standard library {#standard-library}
+import cPickle
+import gzip
+
+# Third-party libraries {#third-party-libraries}
+import numpy as np
+import theano
+import theano.tensor as T
+from theano.tensor.nnet import conv
+from theano.tensor.nnet import softmax
+from theano.tensor import shared_randomstreams
+from theano.tensor.signal import downsample
+
+# Activation functions for neurons {#activation-functions-for-neurons}
+def linear(z): return z
+def ReLU(z): return T.maximum(0.0, z)
+from theano.tensor.nnet import sigmoid
+from theano.tensor import tanh
+
+
+#### Constants
+GPU = True
+if GPU:
+    print "Trying to run under a GPU.  If this is not desired, then modify "+\
+        "network3.py\nto set the GPU flag to False."
+    try: theano.config.device = 'gpu'
+    except: pass # it's already set
+    theano.config.floatX = 'float32'
+else:
+    print "Running with a CPU.  If this is not desired, then the modify "+\
+        "network3.py to set\nthe GPU flag to True."
+
+#### Load the MNIST data
+def load_data_shared(filename="../data/mnist.pkl.gz"):
+    f = gzip.open(filename, 'rb')
+    training_data, validation_data, test_data = cPickle.load(f)
+    f.close()
+    def shared(data):
+        """Place the data into shared variables.  This allows Theano to copy
+        the data to the GPU, if one is available.
+
+        """
+        shared_x = theano.shared(
+            np.asarray(data[0], dtype=theano.config.floatX), borrow=True)
+        shared_y = theano.shared(
+            np.asarray(data[1], dtype=theano.config.floatX), borrow=True)
+        return shared_x, T.cast(shared_y, "int32")
+    return [shared(training_data), shared(validation_data), shared(test_data)]
+
+#### Main class used to construct and train networks
+class Network(object):
+
+    def __init__(self, layers, mini_batch_size):
+        """Takes a list of `layers`, describing the network architecture, and
+        a value for the `mini_batch_size` to be used during training
+        by stochastic gradient descent.
+
+        """
+        self.layers = layers
+        self.mini_batch_size = mini_batch_size
+        self.params = [param for layer in self.layers for param in layer.params]
+        self.x = T.matrix("x")
+        self.y = T.ivector("y")
+        init_layer = self.layers[0]
+        init_layer.set_inpt(self.x, self.x, self.mini_batch_size)
+        for j in xrange(1, len(self.layers)):
+            prev_layer, layer  = self.layers[j-1], self.layers[j]
+            layer.set_inpt(
+                prev_layer.output, prev_layer.output_dropout, self.mini_batch_size)
+        self.output = self.layers[-1].output
+        self.output_dropout = self.layers[-1].output_dropout
+
+    def SGD(self, training_data, epochs, mini_batch_size, eta,
+            validation_data, test_data, lmbda=0.0):
+        """Train the network using mini-batch stochastic gradient descent."""
+        training_x, training_y = training_data
+        validation_x, validation_y = validation_data
+        test_x, test_y = test_data
+
+        # compute number of minibatches for training, validation and testing
+        num_training_batches = size(training_data)/mini_batch_size
+        num_validation_batches = size(validation_data)/mini_batch_size
+        num_test_batches = size(test_data)/mini_batch_size
+
+        # define the (regularized) cost function, symbolic gradients, and updates
+        l2_norm_squared = sum([(layer.w**2).sum() for layer in self.layers])
+        cost = self.layers[-1].cost(self)+\
+               0.5*lmbda*l2_norm_squared/num_training_batches
+        grads = T.grad(cost, self.params)
+        updates = [(param, param-eta*grad)
+                   for param, grad in zip(self.params, grads)]
+
+        # define functions to train a mini-batch, and to compute the
+        # accuracy in validation and test mini-batches.
+        i = T.lscalar() # mini-batch index
+        train_mb = theano.function(
+            [i], cost, updates=updates,
+            givens={
+                self.x:
+                training_x[i*self.mini_batch_size: (i+1)*self.mini_batch_size],
+                self.y:
+                training_y[i*self.mini_batch_size: (i+1)*self.mini_batch_size]
+            })
+        validate_mb_accuracy = theano.function(
+            [i], self.layers[-1].accuracy(self.y),
+            givens={
+                self.x:
+                validation_x[i*self.mini_batch_size: (i+1)*self.mini_batch_size],
+                self.y:
+                validation_y[i*self.mini_batch_size: (i+1)*self.mini_batch_size]
+            })
+        test_mb_accuracy = theano.function(
+            [i], self.layers[-1].accuracy(self.y),
+            givens={
+                self.x:
+                test_x[i*self.mini_batch_size: (i+1)*self.mini_batch_size],
+                self.y:
+                test_y[i*self.mini_batch_size: (i+1)*self.mini_batch_size]
+            })
+        self.test_mb_predictions = theano.function(
+            [i], self.layers[-1].y_out,
+            givens={
+                self.x:
+                test_x[i*self.mini_batch_size: (i+1)*self.mini_batch_size]
+            })
+        # Do the actual training
+        best_validation_accuracy = 0.0
+        for epoch in xrange(epochs):
+            for minibatch_index in xrange(num_training_batches):
+                iteration = num_training_batches*epoch+minibatch_index
+                if iteration % 1000 == 0:
+                    print("Training mini-batch number {0}".format(iteration))
+                cost_ij = train_mb(minibatch_index)
+                if (iteration+1) % num_training_batches == 0:
+                    validation_accuracy = np.mean(
+                        [validate_mb_accuracy(j) for j in xrange(num_validation_batches)])
+                    print("Epoch {0}: validation accuracy {1:.2%}".format(
+                        epoch, validation_accuracy))
+                    if validation_accuracy >= best_validation_accuracy:
+                        print("This is the best validation accuracy to date.")
+                        best_validation_accuracy = validation_accuracy
+                        best_iteration = iteration
+                        if test_data:
+                            test_accuracy = np.mean(
+                                [test_mb_accuracy(j) for j in xrange(num_test_batches)])
+                            print('The corresponding test accuracy is {0:.2%}'.format(
+                                test_accuracy))
+        print("Finished training network.")
+        print("Best validation accuracy of {0:.2%} obtained at iteration {1}".format(
+            best_validation_accuracy, best_iteration))
+        print("Corresponding test accuracy of {0:.2%}".format(test_accuracy))
+
+#### Define layer types
+
+class ConvPoolLayer(object):
+    """Used to create a combination of a convolutional and a max-pooling
+    layer.  A more sophisticated implementation would separate the
+    two, but for our purposes we'll always use them together, and it
+    simplifies the code, so it makes sense to combine them.
+
+    """
+
+    def __init__(self, filter_shape, image_shape, poolsize=(2, 2),
+                 activation_fn=sigmoid):
+        """`filter_shape` is a tuple of length 4, whose entries are the number
+        of filters, the number of input feature maps, the filter height, and the
+        filter width.
+
+        `image_shape` is a tuple of length 4, whose entries are the
+        mini-batch size, the number of input feature maps, the image
+        height, and the image width.
+
+        `poolsize` is a tuple of length 2, whose entries are the y and
+        x pooling sizes.
+
+        """
+        self.filter_shape = filter_shape
+        self.image_shape = image_shape
+        self.poolsize = poolsize
+        self.activation_fn=activation_fn
+        # initialize weights and biases
+        n_out = (filter_shape[0]*np.prod(filter_shape[2:])/np.prod(poolsize))
+        self.w = theano.shared(
+            np.asarray(
+                np.random.normal(loc=0, scale=np.sqrt(1.0/n_out), size=filter_shape),
+                dtype=theano.config.floatX),
+            borrow=True)
+        self.b = theano.shared(
+            np.asarray(
+                np.random.normal(loc=0, scale=1.0, size=(filter_shape[0],)),
+                dtype=theano.config.floatX),
+            borrow=True)
+        self.params = [self.w, self.b]
+
+    def set_inpt(self, inpt, inpt_dropout, mini_batch_size):
+        self.inpt = inpt.reshape(self.image_shape)
+        conv_out = conv.conv2d(
+            input=self.inpt, filters=self.w, filter_shape=self.filter_shape,
+            image_shape=self.image_shape)
+        pooled_out = downsample.max_pool_2d(
+            input=conv_out, ds=self.poolsize, ignore_border=True)
+        self.output = self.activation_fn(
+            pooled_out + self.b.dimshuffle('x', 0, 'x', 'x'))
+        self.output_dropout = self.output # no dropout in the convolutional layers
+
+class FullyConnectedLayer(object):
+
+    def __init__(self, n_in, n_out, activation_fn=sigmoid, p_dropout=0.0):
+        self.n_in = n_in
+        self.n_out = n_out
+        self.activation_fn = activation_fn
+        self.p_dropout = p_dropout
+        # Initialize weights and biases
+        self.w = theano.shared(
+            np.asarray(
+                np.random.normal(
+                    loc=0.0, scale=np.sqrt(1.0/n_out), size=(n_in, n_out)),
+                dtype=theano.config.floatX),
+            name='w', borrow=True)
+        self.b = theano.shared(
+            np.asarray(np.random.normal(loc=0.0, scale=1.0, size=(n_out,)),
+                       dtype=theano.config.floatX),
+            name='b', borrow=True)
+        self.params = [self.w, self.b]
+
+    def set_inpt(self, inpt, inpt_dropout, mini_batch_size):
+        self.inpt = inpt.reshape((mini_batch_size, self.n_in))
+        self.output = self.activation_fn(
+            (1-self.p_dropout)*T.dot(self.inpt, self.w) + self.b)
+        self.y_out = T.argmax(self.output, axis=1)
+        self.inpt_dropout = dropout_layer(
+            inpt_dropout.reshape((mini_batch_size, self.n_in)), self.p_dropout)
+        self.output_dropout = self.activation_fn(
+            T.dot(self.inpt_dropout, self.w) + self.b)
+
+    def accuracy(self, y):
+        "Return the accuracy for the mini-batch."
+        return T.mean(T.eq(y, self.y_out))
+
+class SoftmaxLayer(object):
+
+    def __init__(self, n_in, n_out, p_dropout=0.0):
+        self.n_in = n_in
+        self.n_out = n_out
+        self.p_dropout = p_dropout
+        # Initialize weights and biases
+        self.w = theano.shared(
+            np.zeros((n_in, n_out), dtype=theano.config.floatX),
+            name='w', borrow=True)
+        self.b = theano.shared(
+            np.zeros((n_out,), dtype=theano.config.floatX),
+            name='b', borrow=True)
+        self.params = [self.w, self.b]
+    def set_inpt(self, inpt, inpt_dropout, mini_batch_size):
+        self.inpt = inpt.reshape((mini_batch_size, self.n_in))
+        self.output = softmax((1-self.p_dropout)*T.dot(self.inpt, self.w) + self.b)
+        self.y_out = T.argmax(self.output, axis=1)
+        self.inpt_dropout = dropout_layer(
+            inpt_dropout.reshape((mini_batch_size, self.n_in)), self.p_dropout)
+        self.output_dropout = softmax(T.dot(self.inpt_dropout, self.w) + self.b)
+
+    def cost(self, net):
+        "Return the log-likelihood cost."
+        return -T.mean(T.log(self.output_dropout)[T.arange(net.y.shape[0]), net.y])
+
+    def accuracy(self, y):
+        "Return the accuracy for the mini-batch."
+        return T.mean(T.eq(y, self.y_out))
+
+
+#### Miscellanea
+def size(data):
+    "Return the size of the dataset `data`."
+    return data[0].get_value(borrow=True).shape[0]
+
+def dropout_layer(layer, p_dropout):
+    srng = shared_randomstreams.RandomStreams(
+        np.random.RandomState(0).randint(999999))
+    mask = srng.binomial(n=1, p=1-p_dropout, size=layer.shape)
+    return layer*T.cast(mask, theano.config.floatX)
+\end{lstlisting}\nndlhead{Problems}
+\begin{itemize}
+\item
+  目前，SGD 方法要求用户手动选择训练的迭代期数。在本书前面，我们讨论了一种自动选择训练迭代期数的方法，称为提前停止。修改 \texttt{network3.\allowbreak{}py} 以实现提前停止。
+\item
+  为 \texttt{Network} 添加一个方法，返回在任意数据集上的准确率。
+\item
+  修改 SGD 方法，使学习率 \(\eta\) 可以是迭代期编号的函数。\emph{提示：在做了一段时间这个问题之后，你可能会发现看看\href{https://groups.google.com/forum/\#!topic/theano-users/NQ9NYLvleGc}{这个链接}中的讨论很有用。}
+\item
+  在本章前面，我描述了一种通过应用（小的）旋转、倾斜和平移来扩展训练数据的技术。修改 \texttt{network3.\allowbreak{}py} 以结合所有这些技术。\emph{注意：除非你有大量的内存，否则显式地生成整个扩展后的数据集是不切实际的。所以你应该考虑其他的方法。}
+\item
+  为 \texttt{network3.\allowbreak{}py} 添加加载和保存网络的功能。
+\item
+  目前代码的一个缺点是它提供的诊断工具很少。你能想出一些可以添加的诊断工具，使我们更容易理解网络在多大程度上发生了过拟合吗？添加它们。
+\item
+  我们对修正线性单元使用了与 S 型（和 tanh）神经元相同的初始化过程。我们对那种初始化的论证是专门针对 S 型函数的。考虑一个完全由修正线性单元（包括输出）组成的网络。证明把网络中的所有权重按一个常数因子 \(c>0\) 进行缩放，只是把输出按因子 \(c^{L-1}\) 进行缩放，其中 \(L\) 是层数。如果最后一层是 softmax，情况会如何变化？你如何看待对修正线性单元使用 S 型函数的初始化过程？你能想出一个更好的初始化过程吗？\emph{注意：这是一个非常开放的问题，没有一个简单的、自成一体的答案。不过，思考这个问题会帮助你更好地理解包含修正线性单元的网络。}
+\item
+  我们对不稳定梯度问题的分析是针对 S 型神经元的。对于由修正线性单元组成的网络，分析会如何变化？你能想出一种好的方法来修改这样的网络，使它不受不稳定梯度问题的困扰吗？\emph{注意：第二部分中的“好的”一词使这成为一个研究问题。想出做这种修改的方法其实很容易。但我还没有深入研究到足以知道一种真正好的技术}。
+\end{itemize}
+
+\hypertarget{recent-progress-in-image-recognition}{%
+\section{图像识别领域中的近期进展}\label{recent-progress-in-image-recognition}}
+
+1998 年，也就是 MNIST 被提出的那一年，在最先进的工作站上训练数周所达到的准确率，比我们现在使用 GPU、不到一小时的训练所能达到的准确率还要差得多。因此，MNIST 不再是一个挑战现有技术极限的问题；相反，训练的速度意味着它是一个很适合教学和学习的问题。与此同时，研究的重点已经转移，现代的工作涉及更具挑战性的图像识别问题。在本节中，我将简要介绍一些最近使用神经网络进行图像识别的工作。
+
+这一节与本书的大部分内容不同。在整本书中，我一直专注于那些可能具有长久价值的思想——比如反向传播、正则化和卷积网络。我一直试图避免那些在我写作时很时髦、但长期价值未知的结果。在科学中，这类结果往往是昙花一现，逐渐淡去，几乎没有持久的影响。鉴于此，一个怀疑论者可能会说：“好吧，图像识别领域最近的进展肯定就是这种昙花一现的例子吧？再过两三年，事情就会有所变化。所以这些结果肯定只会让少数想在绝对最前沿竞争的专家感兴趣吧？何必讨论它们呢？”
+
+这样的怀疑论者说得对，最近论文中的一些更精细的细节在人们眼中的重要性会逐渐降低。话虽如此，在过去几年里，使用深度网络解决极其困难的图像识别任务取得了非凡的进步。想象一下 2100 年一位科学史学家撰写计算机视觉的历史。他们会把 2011 年到 2015 年（可能还要再往后几年）看作一个由深度卷积网络推动的巨大突破的时期。这并不意味着到 2100 年深度卷积网络仍会被使用，更不用说弃权、修正线性单元等具体的想法了。但这确实意味着，就在现在，思想史上正在发生一个重要的转变。这有点像目睹原子的发现或抗生素的发明：具有历史意义的发明和发现。所以，虽然我们不会深入探讨细节，但值得对当前正在取得的激动人心的发现有所了解。
+
+\textbf{2012 年的 LRMD 论文：}让我从斯坦福大学和 Google 的一组研究人员 2012 年的一篇论文\footnote{Quoc Le、Marc'Aurelio Ranzato、Rajat Monga、Matthieu Devin、Kai Chen、Greg Corrado、Jeff Dean 和 Andrew Ng 的 \href{http://research.google.com/pubs/pub38115.html}{Building high-level features using large scale unsupervised learning}（2012）。注意，论文中使用的网络的详细架构在许多细节上与我们一直在研究的深度卷积网络不同。不过，总的来说，LRMD 基于许多类似的思想。}开始。我将根据前四位作者的姓氏把这篇论文称为 LRMD。LRMD 使用一个神经网络对来自 ImageNet 的图像进行分类，这是一个非常具有挑战性的图像识别问题。他们使用的 2011 年 ImageNet 数据包括 1600 万幅全彩图像，分为 2 万个类别。这些图像是从开放的网络上抓取的，并由亚马逊 Mechanical Turk 服务的工作人员进行分类。下面是一些 ImageNet 图像\footnote{这些图像来自 2014 年的数据集，与 2011 年的数据集相比有一些变化。不过在定性上，数据集极其相似。关于 ImageNet 的细节可以在最初的 ImageNet 论文中找到，即 Jia Deng、Wei Dong、Richard Socher、Li-Jia Li、Kai Li 和 Li Fei-Fei 的 \href{http://www.image-net.org/papers/imagenet_cvpr09.pdf}{ImageNet: a large-scale hierarchical image database}（2009）。}：
+\begin{center}\includegraphics[height=0.95in]{figures/pdf/p248-x1347.png}\hfill\includegraphics[height=0.95in]{figures/pdf/p248-x1348.png}\hfill\includegraphics[height=0.95in]{figures/pdf/p248-x1349.png}\hfill\includegraphics[height=0.95in]{figures/pdf/p248-x1350.png}\end{center}
+它们分别属于串珠刨、褐根腐病菌、加热过的牛奶和常见的蛔虫这几个类别。如果你在寻找挑战，我鼓励你去看看 ImageNet 的\href{http://www.image-net.org/synset?wnid=n03489162}{手工工具}列表，其中区分了串珠刨、短刨、倒角刨以及其他大约十几种刨子，还有其他类别。我不知道你怎么样，但我不能有把握地区分所有这些工具类型。这显然是一个比 MNIST 更具挑战性的图像识别任务！LRMD 的网络在正确分类 ImageNet 图像方面获得了 15.8\% 这一不错的准确率。这听起来可能并不令人印象深刻，但与之前最好的 9.3\% 的准确率相比，这是一个巨大的进步。这一跃升表明，神经网络可能为 ImageNet 这样极具挑战性的图像识别任务提供一种强大的方法。
+
+\textbf{2012 年的 KSH 论文：}继 LRMD 的工作之后，Krizhevsky、Sutskever 和 Hinton（KSH）在 2012 年发表了一篇论文\footnote{Alex Krizhevsky、Ilya Sutskever 和 Geoffrey E. Hinton 的 \href{http://www.cs.toronto.edu/~fritz/absps/imagenet.pdf}{ImageNet classification with deep convolutional neural networks}（2012）。}。KSH 使用 ImageNet 数据的一个受限子集训练和测试了一个深度卷积神经网络。他们使用的子集来自一个流行的机器学习竞赛——ImageNet 大规模视觉识别挑战赛（ILSVRC）。使用竞赛数据集为他们提供了一种把自己的方法与其他领先技术进行比较的好方法。ILSVRC-2012 训练集包含大约 120 万幅 ImageNet 图像，来自 1,000 个类别。验证集和测试集分别包含 50,000 幅和 150,000 幅图像，来自相同的 1,000 个类别。
+
+举办 ILSVRC 竞赛的一个困难是，许多 ImageNet 图像包含多个物体。假设一幅图像显示一只拉布拉多犬在追逐一个足球。这幅图像所谓“正确的” ImageNet 分类可能是拉布拉多犬。如果一个算法把这幅图像标记为足球，它是否应该受到惩罚呢？由于这种模糊性，如果实际的 ImageNet 分类在算法认为最有可能的 5 个分类之中，那么就认为该算法是正确的。按照这个 top-5 标准，KSH 的深度卷积网络达到了 84.7\% 的准确率，远远好于第二名参赛作品 73.8\% 的准确率。使用要求标签完全正确这一更严格的度量，KSH 的网络达到了 63.3\% 的准确率。
+
+值得简要介绍一下 KSH 的网络，因为它启发了后来的许多工作。我们还会看到，它与我们在本章前面训练的网络密切相关，尽管更为复杂。KSH 使用了一个在两个 GPU 上训练的深度卷积神经网络。他们使用两个 GPU，是因为他们使用的那种 GPU（NVIDIA GeForce GTX 580）没有足够的片上内存来存储整个网络。所以他们把网络分成两部分，分布在两个 GPU 上。
+
+KSH 网络有 7 层隐藏神经元。前 5 个隐藏层是卷积层（有些带有最大值池化），接下来的 2 层是全连接层。输出层是一个有 1,000 个单元的 softmax 层，对应于 1,000 个图像类别。下面是取自 KSH 论文的网络示意图\footnote{感谢 Ilya Sutskever。}。细节在下面解释。注意，许多层被分成 2 部分，对应于 2 个 GPU。
+\nndlimg{figures/pdf/p250-x1355.png}{421.6pt}
+输入层包含 \(3\times224\times224\) 个神经元，表示一幅 \(224\times224\) 图像的 RGB 值。回想一下，如前所述，ImageNet 包含不同分辨率的图像。这带来了一个问题，因为神经网络的输入层通常是固定大小的。KSH 处理这个问题的方法是对每幅图像进行缩放，使其短边的长度为 256。然后他们在缩放后图像的中心裁剪出一个 \(256\times256\) 的区域。最后，KSH 从 \(256\times256\) 的图像中随机提取 \(224\times224\) 的子图像（以及水平翻转的图像）。他们进行这种随机裁剪，是作为扩展训练数据、从而减轻过拟合的一种方法。这在像 KSH 这样的大型网络中特别有帮助。正是这些 \(224\times224\) 的图像被用作网络的输入。在大多数情况下，裁剪后的图像仍然包含未裁剪图像中的主要物体。
+
+接下来看 KSH 网络中的隐藏层，第一个隐藏层是一个卷积层，带有一个最大值池化步骤。它使用大小为 \(11\times11\) 的局部感受野，跨距为 4 个像素。总共有 96 个特征映射。这些特征映射被分成两组，每组 48 个，前 48 个特征映射位于一个 GPU 上，后 48 个特征映射位于另一个 GPU 上。这一层和后面各层中的最大值池化是在 \(3\times3\) 的区域中进行的，但池化区域允许重叠，彼此只相距 2 个像素。
+
+第二个隐藏层也是一个卷积层，带有一个最大值池化步骤。它使用 \(5\times5\) 的局部感受野，总共有 256 个特征映射，每个 GPU 上 128 个。注意，这些特征映射只使用 48 个输入通道，而不是前一层输出的全部 96 个（通常情况下会是全部）。这是因为任何一个特征映射都只使用来自同一个 GPU 的输入。在这个意义上，这个网络偏离了我们在本章前面描述的卷积架构，不过基本思想显然还是一样的。
+
+第三、第四和第五个隐藏层是卷积层，但与前面的层不同，它们不涉及最大值池化。它们各自的参数是：(3) 384 个特征映射，\(3\times3\) 的局部感受野，256 个输入通道；(4) 384 个特征映射，\(3\times3\) 的局部感受野，192 个输入通道；(5) 256 个特征映射，\(3\times3\) 的局部感受野，192 个输入通道。注意，第三层涉及一些 GPU 之间的通信（如图所示），以便特征映射能够使用全部 256 个输入通道。
+
+第六和第七个隐藏层是全连接层，每层有 4,096 个神经元。
+
+输出层是一个有 1,000 个单元的 softmax 层。
+
+KSH 网络利用了许多技术。KSH 没有使用 S 型或 tanh 激活函数，而是使用了修正线性单元，这大大加快了训练速度。KSH 的网络大约有 6000 万个需要学习的参数，因此即使有很大的训练集，也容易过拟合。为了克服这个问题，他们使用我们上面讨论过的随机裁剪策略扩展了训练集。他们还通过使用 \protect\hyperlink{regularization}{L2 正则化}的一种变体和\protect\hyperlink{other-techniques}{弃权}来进一步解决过拟合问题。网络本身是用\protect\hyperlink{variations-on-stochastic-gradient-descent}{基于动量的}小批量随机梯度下降训练的。
+
+这就是 KSH 论文中许多核心思想的概述。我省略了一些细节，这些细节你应该去看论文。你也可以看看 Alex Krizhevsky 的 \href{https://code.google.com/p/cuda-convnet/}{cuda-convnet}（及其后续版本），其中包含实现了许多这些思想的代码。还有人开发了一个基于 Theano 的实现\footnote{Weiguang Ding、Ruoyan Wang、Fei Mao 和 Graham Taylor 的 \href{http://arxiv.org/abs/1412.2302}{Theano-based large-scale visual recognition with multiple GPUs}（2014）。}，代码可以在\href{https://github.com/uoguelph-mlrg/theano_alexnet}{这里}获得。这些代码明显与本章开发的代码思路相似，尽管使用多个 GPU 使事情变得有些复杂。Caffe 神经网络框架也包含 KSH 网络的一个版本，详情请参见他们的 \href{http://caffe.berkeleyvision.org/model_zoo.html}{Model Zoo}。
+
+\textbf{2014 年 ILSVRC 竞赛：}自 2012 年以来，进展一直很迅速。来看看 2014 年的 ILSVRC 竞赛。与 2012 年一样，它包含一个由 120 万幅图像组成、分为 1,000 个类别的训练集，评价标准是前 5 个预测是否包含正确的类别。获胜的团队主要来自 Google\footnote{Christian Szegedy、Wei Liu、Yangqing Jia、Pierre Sermanet、Scott Reed、Dragomir Anguelov、Dumitru Erhan、Vincent Vanhoucke 和 Andrew Rabinovich 的 \href{http://arxiv.org/abs/1409.4842}{Going deeper with convolutions}（2014）。}，他们使用了一个有 22 层神经元的深度卷积网络。他们把自己的网络称为 GoogLeNet，以向 LeNet-5 致敬。GoogLeNet 达到了 93.33\% 的 top-5 准确率，比 2013 年的冠军（\href{http://www.clarifai.com/}{Clarifai}，88.3\%）和 2012 年的冠军（KSH，84.7\%）有了巨大的进步。
+
+GoogLeNet 93.33\% 的准确率究竟有多好呢？2014 年，一组研究人员撰写了一篇关于 ILSVRC 竞赛的综述论文\footnote{Olga Russakovsky、Jia Deng、Hao Su、Jonathan Krause、Sanjeev Satheesh、Sean Ma、Zhiheng Huang、Andrej Karpathy、Aditya Khosla、Michael Bernstein、Alexander C. Berg 和 Li Fei-Fei 的 \href{http://arxiv.org/abs/1409.0575}{ImageNet large scale visual recognition challenge}（2014）。}。他们讨论的问题之一是人类在 ILSVRC 上的表现如何。为此，他们建立了一个让人类对 ILSVRC 图像进行分类的系统。正如作者之一 Andrej Karpathy 在一篇信息丰富的\href{http://karpathy.github.io/2014/09/02/what-i-learned-from-competing-against-a-convnet-on-imagenet/}{博客文章}中解释的那样，要让人类达到 GoogLeNet 的表现是非常费劲的：
+
+\ldots 用 1000 个类别中的 5 个来标记图像，这项任务很快就被证明极其具有挑战性，即使对于实验室里一些已经研究 ILSVRC 及其类别一段时间的朋友来说也是如此。起初我们想把它放到{[}亚马逊 Mechanical Turk{]}上。然后我们想可以招募有偿的本科生。然后我在我们实验室的（专家标注者）中组织了一次高强度的标注聚会。然后我开发了一个修改过的界面，利用 GoogLeNet 的预测把类别数量从 1000 个削减到只有大约 100 个。这仍然太难了——人们总是漏掉类别，错误率高达 13--15\%。最后我意识到，为了达到与 GoogLeNet 相差不远的竞争水平，最有效的办法是我自己坐下来，经历痛苦而漫长的训练过程，以及随后细致的标注过程\ldots{}标注速度大约是每分钟 1 幅，但这个速度随着时间的推移而下降\ldots{}有些图像很容易识别，而有些图像（例如那些细分品种的狗、鸟或猴子的图像）可能需要几分钟的集中精力。我变得非常擅长识别狗的品种\ldots{}根据我处理的图像样本，GoogLeNet 的分类错误率为 6.8\%\ldots{}我自己最后的错误率为 5.1\%，大约好 1.7\%。
+
+换句话说，一位人类专家，经过艰苦细致的努力，才勉强击败了深度神经网络。事实上，Karpathy 报告说，第二位人类专家在一个较小的图像样本上接受训练，只能达到 12.0\% 的 top-5 错误率，明显低于 GoogLeNet 的表现。大约一半的错误是由于这位专家“没能发现并考虑把真实标签作为一个选项”。
+
+这些都是惊人的结果。事实上，自这项工作以来，已有几个团队报告了 top-5 错误率实际上优于 5.1\% 的系统。媒体有时把这报道为这些系统拥有超越人类的视觉。虽然这些结果确实令人兴奋，但有许多需要注意的地方，使得认为这些系统具有超越人类的视觉是一种误导。ILSVRC 挑战在许多方面都是一个相当有限的问题——从开放网络上抓取的图像并不一定能代表应用中遇到的图像！当然，top-5 标准也是相当人为的。我们离解决图像识别问题，或者更广泛地说，计算机视觉问题，还有很长的路要走。不过，看到在短短几年内，在如此具有挑战性的问题上取得了如此大的进展，是非常令人鼓舞的。
+
+\textbf{其他活动：}我一直专注于 ImageNet，但还有相当多使用神经网络进行图像识别的其他活动。让我简要介绍几个有趣的近期结果，只是为了让你感受一下当前的一些工作。
+
+一组令人鼓舞的实际成果来自 Google 的一个团队，他们把深度卷积网络应用于识别 Google 街景图像中的门牌号码的问题\footnote{Ian J. Goodfellow、Yaroslav Bulatov、Julian Ibarz、Sacha Arnoud 和 Vinay Shet 的 \href{http://arxiv.org/abs/1312.6082}{Multi-digit Number Recognition from Street View Imagery using Deep Convolutional Neural Networks}（2013）。}。在他们的论文中，他们报告检测并自动转录了近 1 亿个门牌号码，准确率与人工操作员相近。这个系统很快：他们的系统在不到一小时内就转录了法国街景中所有的门牌号码图像！他们说：“有了这个新数据集，Google 地图在几个国家的地理编码质量有了显著提高，特别是那些还没有其他良好地理编码来源的国家。”他们还进一步提出了更广泛的论断：“我们相信，有了这个模型，我们已经为许多应用解决了短序列{[}字符{]}的{[}光学字符识别{]}问题。”
+
+我也许给人留下了这样的印象：这一切都是一连串令人鼓舞的结果。当然，一些最有趣的工作报告的是我们还不理解的基本问题。例如，2013 年的一篇论文\footnote{Christian Szegedy、Wojciech Zaremba、Ilya Sutskever、Joan Bruna、Dumitru Erhan、Ian Goodfellow 和 Rob Fergus 的 \href{http://arxiv.org/abs/1312.6199}{Intriguing properties of neural networks}（2013）。}表明，深度网络可能存在实际上的盲点。考虑下面的几行图像。左边是一幅被他们的网络正确分类的 ImageNet 图像。右边是一幅经过轻微扰动的图像（扰动显示在中间），它被网络\emph{错误地}分类了。作者们发现，每一幅样本图像都存在这样的“对抗性”（adversarial）图像，而不仅仅是少数几幅特殊的图像。
+\nndlimg{figures/pdf/p254-x1379.png}{279.0pt}
+这是一个令人不安的结果。这篇论文使用了一个基于与 KSH 网络相同代码的网络——也就是正在被越来越广泛使用的那种网络。虽然这样的神经网络原则上计算的是连续函数，但这样的结果表明，在实践中它们很可能计算的是几乎不连续的函数。更糟糕的是，它们的不连续方式违背了我们对什么是合理行为的直觉。这令人担忧。此外，人们还不太清楚是什么导致了这种不连续：是损失函数的问题吗？是所使用的激活函数吗？是网络的架构吗？还是别的什么？我们还不知道。
+
+不过，这些结果并不像听起来那么糟糕。虽然这样的对抗性图像很常见，但在实践中它们也不太可能出现。正如这篇论文所指出的：
+
+对抗性负样本的存在似乎与网络实现高泛化性能的能力相矛盾。事实上，如果网络能够很好地泛化，它怎么会被这些与正常样本无法区分的对抗性负样本所迷惑呢？解释是，对抗性负样本的集合出现的概率极低，因此在测试集中从未（或很少）被观察到，但它又是稠密的（很像有理数），所以几乎在每个测试样本附近都能找到。
+
+尽管如此，令人不安的是，我们对神经网络的理解如此之少，以至于这种结果直到最近才被发现。当然，这些结果的一个主要好处是它们激发了大量的后续工作。例如，最近的一篇论文\footnote{Anh Nguyen、Jason Yosinski 和 Jeff Clune 的 \href{http://arxiv.org/abs/1412.1897}{Deep Neural Networks are Easily Fooled: High Confidence Predictions for Unrecognizable Images}（2014）。}表明，给定一个训练好的网络，可以生成在人类看来像白噪声、但网络却以非常高的置信度将其分类为某个已知类别的图像。这再次证明，在理解神经网络及其在图像识别中的应用方面，我们还有很长的路要走。
+
+尽管有这样的结果，总体情况还是令人鼓舞的。我们正在看到在 ImageNet 这样极其困难的基准上的快速进展。我们也正在看到在解决现实世界问题上的快速进展，比如识别街景中的门牌号码。但虽然这令人鼓舞，仅仅看到在基准测试甚至现实世界应用上的改进是不够的。还有一些我们仍然理解得很差的基本现象，比如对抗性图像的存在。当这样的基本问题仍在被发现（更不用说被解决）时，说我们已经接近解决图像识别问题还为时过早。同时，这样的问题也是进一步研究的令人兴奋的动力。
+
+\hypertarget{other-approaches-to-deep-neural-nets}{%
+\section{其他的深度学习模型}\label{other-approaches-to-deep-neural-nets}}
+
+在整本书中，我们一直专注于一个问题：对 MNIST 数字进行分类。这是一个很有内涵的问题，它迫使我们理解了许多强大的思想：随机梯度下降、反向传播、卷积网络、正则化等等。但它也是一个狭窄的问题。如果你阅读神经网络的文献，你会遇到许多我们还没有讨论过的思想：循环神经网络、玻尔兹曼机、生成模型、迁移学习、强化学习，等等，还有更多\ldots{}更多！神经网络是一个广阔的领域。不过，许多重要的思想都是我们已经讨论过的思想的变体，只需一点努力就能理解。在本节中，我将让你一瞥这些尚未见过的风景。这里的讨论既不详细，也不全面——那样会使本书的篇幅大大增加。相反，它是印象式的，试图唤起这个领域在概念上的丰富性，并把其中一些丰富的内容与我们已经看到的东西联系起来。在本节中，我会提供一些指向其他资源的链接，作为进一步学习的入口。当然，其中许多链接很快就会过时，你可能希望去寻找更新的文献。尽管如此，我预计许多基本思想都会具有长久的价值。
+
+\textbf{循环神经网络（RNN）：}在我们一直使用的前馈网络中，有一个单独的输入完全决定了其余各层中所有神经元的激活值。这是一幅非常静态的图景：网络中的一切都是固定的，具有一种冻结的、晶体般的特性。但假设我们允许网络中的元素以一种动态的方式不断变化。例如，隐藏神经元的行为可能不仅由前面隐藏层中的激活值决定，还由更早时刻的激活值决定。事实上，一个神经元的激活值可能部分地由它自己在更早时刻的激活值决定。这当然不是前馈网络中发生的情况。或者，也许隐藏神经元和输出神经元的激活值不仅由网络当前的输入决定，还由更早的输入决定。
+
+具有这种随时间变化行为的神经网络被称为\emph{循环神经网络}（recurrent neural network），即 \emph{RNN}。有许多不同的方法可以把上一段中对循环网络的非正式描述在数学上形式化。浏览一下维基百科上关于 RNN 的文章，你就可以对其中一些数学模型有所了解。在我写作时，那个页面列出了不少于 13 种不同的模型。但撇开数学细节不谈，大致的思想是，RNN 是一种具有某种随时间动态变化概念的神经网络。不出所料，它们在分析随时间变化的数据或过程时特别有用。这样的数据和过程自然地出现在诸如语音或自然语言之类的问题中。
+
+目前使用 RNN 的一种方式，是把神经网络与传统的算法思维方式——基于图灵机和（传统）编程语言等概念的思维方式——更紧密地联系起来。\href{http://arxiv.org/abs/1410.4615}{2014 年的一篇论文}开发了一个 RNN，它可以把一个（非常非常简单的！）Python 程序的逐字符描述作为输入，并用这个描述来预测输出。非正式地说，这个网络正在学习“理解”某些 Python 程序。\href{http://arxiv.org/abs/1410.5401}{第二篇论文}同样来自 2014 年，它以 RNN 为起点，开发了他们所谓的神经图灵机（NTM）。这是一台通用计算机，其整个结构都可以用梯度下降来训练。他们训练他们的 NTM 去推断几个简单问题（如排序和复制）的算法。
+
+就目前而言，这些都是极其简单的玩具模型。学会执行 Python 程序 \texttt{print(\allowbreak{}398345+42598)} 并不能使一个网络成为一个成熟的 Python 解释器！还不清楚这些思想能被推进到什么程度。不过，这些结果很有意思。历史上，神经网络在传统算法方法难以解决的模式识别问题上表现出色。反过来，传统的算法方法擅长解决神经网络不太擅长的问题。今天没有人用神经网络来实现 Web 服务器或数据库程序！如果能开发出统一的模型，把神经网络和更传统的算法方法的优势结合起来，那就太好了。RNN 以及受 RNN 启发的思想可能会帮助我们做到这一点。
+
+近年来，RNN 还被用来解决许多其他问题。它们在语音识别中特别有用。例如，基于 RNN 的方法已经\href{http://arxiv.org/abs/1303.5778}{创造了音素识别准确率的记录}。它们还被用来开发\href{http://www.fit.vutbr.cz/~imikolov/rnnlm/thesis.pdf}{改进的人们说话时所用语言的模型}。更好的语言模型有助于消除那些听起来相似的话语的歧义。例如，一个好的语言模型会告诉我们，“to infinity and beyond”比“two infinity and beyond”更有可能，尽管这两个短语听起来完全相同。RNN 已被用来在某些语言基准测试上创造新的记录。
+
+顺便说一下，这项工作是在语音识别中更广泛地使用各种类型的深度神经网络（而不仅仅是 RNN）的一部分。例如，一种基于深度网络的方法在\href{http://arxiv.org/abs/1309.1501}{大词汇量连续语音识别上取得了出色的结果}。另一个基于深度网络的系统已经部署在 Google 的 Android 操作系统中（相关的技术工作请参见 \href{http://research.google.com/pubs/VincentVanhoucke.html}{Vincent Vanhoucke 2012--2015 年的论文}）。
+
+我已经说了一些 RNN 能做什么，但没怎么说它们是如何工作的。了解到前馈网络中使用的许多思想也可以用于 RNN，你也许不会感到惊讶。特别地，我们可以通过对梯度下降和反向传播做一些直接的修改来训练 RNN。前馈网络中使用的许多其他思想，从正则化技术到卷积，再到所用的激活函数和代价函数，在循环网络中也很有用。所以我们在本书中发展的许多技术都可以调整后用于 RNN。
+
+\textbf{长短期记忆单元（LSTM）：}影响 RNN 的一个挑战是，早期的模型被证明非常难以训练，甚至比深度前馈网络还难。原因是第 5 章讨论过的不稳定梯度问题。回想一下，这个问题通常的表现是梯度在通过各层反向传播时变得越来越小。这使得前面各层的学习极其缓慢。这个问题在 RNN 中实际上更加严重，因为梯度不仅要通过各层反向传播，还要沿着时间反向传播。如果网络运行了很长时间，这可能会使梯度极不稳定，难以从中学习。幸运的是，可以把一种称为长短期记忆单元（long short-term memory，LSTM）的思想结合到 RNN 中。这种单元是由 \href{http://dx.doi.org/10.1162/neco.1997.9.8.1735}{Hochreiter 和 Schmidhuber 在 1997 年}提出的，其明确目的就是帮助解决不稳定梯度问题。LSTM 使得训练 RNN 时更容易获得好的结果，许多最近的论文（包括我上面链接的许多论文）都使用了 LSTM 或相关的思想。
+
+\textbf{深度信念网络、生成模型和玻尔兹曼机：}现代对深度学习的兴趣始于 2006 年，当时一些论文解释了如何训练一种被称为\emph{深度信念网络}（deep belief network，DBN）的神经网络\footnote{参见 Geoffrey Hinton、Simon Osindero 和 Yee-Whye Teh 的 \href{http://www.cs.toronto.edu/~hinton/absps/fastnc.pdf}{A fast learning algorithm for deep belief nets}（2006），以及 Geoffrey Hinton 和 Ruslan Salakhutdinov 的相关工作 \href{http://www.sciencemag.org/content/313/5786/504.short}{Reducing the dimensionality of data with neural networks}（2006）。}。DBN 在几年内很有影响力，但此后其流行程度有所下降，而前馈网络和循环神经网络等模型则变得流行起来。尽管如此，DBN 还是有几个使它们很有意思的特性。
+
+DBN 有意思的一个原因是，它们是所谓生成模型的一个例子。在前馈网络中，我们指定输入激活值，它们决定了网络中后面特征神经元的激活值。像 DBN 这样的\emph{生成模型}也可以以类似的方式使用，但也可以指定某些特征神经元的值，然后“反向运行网络”，生成输入激活值的值。更具体地说，一个用手写数字图像训练的 DBN（可能，而且需要小心地）也可以用来生成看起来像手写数字的图像。换句话说，在某种意义上，DBN 将在学习写字。在这一点上，生成模型很像人脑：它不仅能读数字，还能写数字。用 Geoffrey Hinton 令人难忘的话来说，\href{http://www.sciencedirect.com/science/article/pii/S0079612306650346}{要识别形状，先学会生成图像}。
+
+DBN 有意思的第二个原因是，它们可以进行无监督学习和半监督学习。例如，当用图像数据训练时，即使训练图像没有标签，DBN 也能学到对理解其他图像有用的特征。进行无监督学习的能力是极其有意思的，这既有基础科学方面的原因，也——如果能让它工作得足够好的话——有实际应用方面的原因。
+
+既然有这些吸引人的特性，为什么 DBN 作为深度学习模型的流行程度下降了呢？部分原因是像前馈网络和循环网络这样的模型取得了许多惊人的成果，比如它们在图像和语音识别基准上的突破。现在有很多注意力集中在这些模型上，这并不奇怪，而且是完全正确的。然而，这也带来了一个不幸的后果。思想的市场常常以赢家通吃的方式运作，在任何给定的领域中，几乎所有的注意力都流向当下的时尚。人们可能会发现，研究暂时不流行的思想变得极其困难，即使这些思想显然具有真正的长期价值。我个人的看法是，DBN 和其他生成模型可能应该得到比目前更多的关注。如果有一天 DBN 或某个相关的模型超越了目前流行的模型，我也不会感到惊讶。关于 DBN 的介绍，请参见\href{http://www.scholarpedia.org/article/Deep_belief_networks}{这篇综述}。我还发现\href{http://www.cs.toronto.edu/~hinton/absps/guideTR.pdf}{这篇文章}很有帮助。它主要讲的并不是深度信念网络本身，但确实包含了很多关于受限玻尔兹曼机的有用信息，而受限玻尔兹曼机是 DBN 的关键组成部分。
+
+\textbf{其他想法：}神经网络和深度学习中还有什么其他的进展呢？嗯，还有大量其他引人入胜的工作。活跃的研究领域包括使用神经网络进行\href{http://machinelearning.org/archive/icml2008/papers/391.pdf}{自然语言处理}（另见这篇\href{http://arxiv.org/abs/1103.0398}{信息丰富的综述论文}）、\href{http://neuralnetworksanddeeplearning.com/assets/MachineTranslation.pdf}{机器翻译}，以及也许更令人惊讶的应用，比如\href{http://yann.lecun.com/exdb/publis/pdf/humphrey-jiis-13.pdf}{音乐信息学}。当然，还有许多其他领域。在许多情况下，读完本书后你应该就能开始跟进最近的工作，尽管（当然）你需要补上所假定的背景知识中的空白。
+
+让我以提到一篇特别有趣的论文来结束本节。它把深度卷积网络与一种被称为强化学习的技术结合起来，以学会\href{http://www.cs.toronto.edu/~vmnih/docs/dqn.pdf}{玩好电子游戏}（另见\href{http://www.nature.com/nature/journal/v518/n7540/abs/nature14236.html}{这篇后续文章}）。其思想是使用卷积网络来简化游戏屏幕上的像素数据，把它变成一组更简单的特征，这些特征可以用来决定采取哪个动作：“向左走”、“向下走”、“开火”等等。特别有意思的是，一个单独的网络学会了相当好地玩七种不同的经典电子游戏，在其中三种游戏上胜过了人类专家。这一切听起来像是一个噱头，毫无疑问这篇论文的宣传做得很好，标题是“Playing Atari with reinforcement learning”。但透过表面的光鲜，想想看，这个系统接收的是原始像素数据——它甚至不知道游戏规则！——并从这些数据中学会在几个非常不同、非常具有对抗性的环境中做出高质量的决策，而每个环境都有自己复杂的规则。这真是相当了不起。
+
+\hypertarget{on-the-future-of-neural-networks}{%
+\section{神经网络的未来}\label{on-the-future-of-neural-networks}}
+
+意图驱动的用户界面：有一个古老的笑话，一个不耐烦的教授对一个困惑的学生说：“不要听我说了什么；要听我的\emph{意思}。”历史上，计算机常常像那个困惑的学生一样，不明白用户的意思。但这种情况正在改变。我仍然记得第一次在 Google 搜索中拼错查询词时的惊讶，Google 居然问我“您是不是要找{[}更正后的查询{]}？”，并给出了相应的搜索结果。Google 的首席执行官拉里·佩奇（Larry Page）\href{http://googleblog.blogspot.ca/2012/08/building-search-engine-of-future-one.html}{曾经把完美的搜索引擎描述为能够准确理解{[}你的查询{]}的意思，并准确地给出你想要的东西}。
+
+这是一种\emph{意图驱动的用户界面}（intention-driven user interface）的愿景。在这种愿景中，搜索不再是响应用户字面上的查询，而是使用机器学习来接受模糊的用户输入，准确地辨别出用户的意思，并在这些洞察的基础上采取行动。
+
+意图驱动界面的思想可以应用得比搜索广泛得多。在接下来的几十年里，成千上万的公司将构建使用机器学习的产品，打造能够容忍不精确、同时又能辨别并按照用户真实意图行事的用户界面。我们已经看到了这类意图驱动界面的早期例子：苹果的 Siri；Wolfram Alpha；IBM 的 Watson；能够\href{http://arxiv.org/abs/1411.4555}{为照片和视频添加注释}的系统；等等。
+
+这些产品中的大多数都会失败。富有灵感的用户界面设计是很难的，我预计许多公司会采用强大的机器学习技术，却用它来构建平淡无味的用户界面。如果你的用户界面理念很糟糕，那么世界上最好的机器学习也帮不了你。但会有一部分产品取得成功。随着时间的推移，这将使我们与计算机的关系发生深刻的变化。不久以前——比如说 2005 年——用户理所当然地认为，在与计算机的大多数交互中都需要精确。事实上，计算机素养在很大程度上意味着内化这样一种观念：计算机是极其死板的；一个放错位置的分号就可能完全改变与计算机交互的性质。但在接下来的几十年里，我预计我们将开发出许多成功的意图驱动用户界面，这将极大地改变我们在与计算机交互时的期望。
+
+\textbf{机器学习、数据科学和创新的良性循环：}当然，机器学习不仅仅被用来构建意图驱动的界面。另一个值得注意的应用是在数据科学中，机器学习被用来发现隐藏在数据中的“已知的未知”。这已经是一个时髦的领域，关于它已经有很多论述，所以我就不多说了。但我确实想提一下这种时尚的一个不常被人提及的后果：从长远来看，机器学习中最大的突破可能不是任何单一的概念性突破。相反，最大的突破将是机器学习研究通过在数据科学和其他领域的应用而变得有利可图。如果一家公司在机器学习研究上投资 1 美元，能够相当快地收回 1 美元 10 美分，那么最终将会有大量资金投入到机器学习研究中。换句话说，机器学习是推动若干重要新市场和技术增长领域形成的引擎。其结果将是形成拥有深厚专业知识、并能获得非凡资源的大型团队。这将推动机器学习进一步向前发展，创造更多的市场和机会，形成创新的良性循环。
+
+\textbf{神经网络和深度学习的作用：}我一直在泛泛地谈论机器学习是技术新机会的创造者。在这一切当中，神经网络和深度学习将扮演什么具体的角色呢？
+
+为了回答这个问题，回顾一下历史会有所帮助。早在 20 世纪 80 年代，人们对神经网络就充满了兴奋和乐观，特别是在反向传播广为人知之后。那种兴奋逐渐消退了，到了 20 世纪 90 年代，机器学习的接力棒传给了其他技术，比如支持向量机。如今，神经网络再次风光无限，创造着各种各样的记录，在许多问题上击败了所有的竞争者。但谁能说明天不会有某种新方法被开发出来，再次把神经网络扫到一边呢？或者，也许神经网络的进展会停滞不前，而又不会立即出现任何东西来取代它们？
+
+因此，宽泛地思考机器学习的未来要比专门思考神经网络的未来容易得多。部分问题在于我们对神经网络的理解太少了。为什么神经网络能泛化得这么好？考虑到它们学习的参数数量非常大，它们是如何如此好地避免过拟合的？为什么随机梯度下降的效果这么好？随着数据集规模的扩大，神经网络的表现会如何？例如，如果 ImageNet 扩大 10 倍，神经网络的性能提升会比其他机器学习技术更多还是更少？这些都是简单而基本的问题。而目前，我们对这些问题的答案理解得非常少。在这种情况下，很难说神经网络在机器学习的未来中会扮演什么角色。
+
+我将做出一个预测：我相信深度学习会长期存在下去。学习概念的层次结构、建立多层抽象的能力，似乎是理解世界的根本所在。这并不意味着明天的深度学习系统不会与今天的截然不同。我们可能会看到所使用的组成单元、架构或学习算法发生重大变化。这些变化可能大到我们不再把由此产生的系统看作神经网络。但它们仍然会是在进行深度学习。
+
+\textbf{神经网络和深度学习会很快带来人工智能吗？}在本书中，我们一直专注于使用神经网络来完成特定的任务，比如对图像进行分类。让我们扩大我们的抱负，问一问：通用的会思考的计算机呢？神经网络和深度学习能帮助我们解决（通用）人工智能（AI）的问题吗？如果能，鉴于深度学习最近的快速进展，我们能期待通用人工智能很快出现吗？
+
+全面地回答这些问题需要另写一本书。我只想提出一个观察。它基于一个被称为\href{http://en.wikipedia.org/wiki/Conway\%27s_law}{康威定律}（Conway's law）的思想：
+
+任何设计系统的组织\ldots{}都不可避免地会产生一个其结构是该组织沟通结构的副本的设计。
+
+例如，康威定律表明，波音 747 飞机的设计将反映出设计 747 时波音及其承包商的扩展组织结构。或者举一个简单、具体的例子，考虑一家正在构建复杂软件应用的公司。如果应用的仪表板要与某种机器学习算法集成，那么构建仪表板的人最好与公司的机器学习专家进行交流。康威定律只不过是把这一观察放大了而已。
+
+第一次听说康威定律时，许多人的反应要么是“嗯，这不是平淡无奇、显而易见的吗？”要么是“这不是错的吗？”让我先从它是错的这一反对意见说起。作为这种反对意见的一个例子，考虑这样一个问题：波音的会计部门在 747 的设计中体现在哪里？他们的清洁部门呢？他们的内部餐饮呢？答案是，组织的这些部分可能在 747 的任何地方都没有明确地体现出来。所以我们应该把康威定律理解为只涉及组织中那些明确与设计和工程相关的部分。
+
+那另一个反对意见，即康威定律平淡无奇、显而易见呢？也许是这样，但我不这么认为，因为组织常常无视康威定律行事。构建新产品的团队常常因为遗留的人员而臃肿，或者反过来，缺少某个具有关键专业知识的人。想想所有那些有着无用的、使问题复杂化的功能的产品。或者想想所有那些有着明显重大缺陷的产品——例如，糟糕的用户界面。这两类问题常常是由于制造好产品所需的团队与实际组建的团队不匹配造成的。康威定律可能是显而易见的，但这并不意味着人们不会经常忽视它。
+
+康威定律适用于这样的系统的设计和工程：我们一开始就对可能的组成部分以及如何构建它们有相当好的了解。它不能直接应用于人工智能的开发，因为 AI（还）不是这样的问题：我们不知道组成部分是什么。事实上，我们甚至不确定应该提出哪些基本问题。换句话说，目前 AI 更多的是一个科学问题，而不是一个工程问题。想象一下，在不了解喷气发动机或空气动力学原理的情况下开始设计 747。你将不知道应该在你的组织中雇用哪些类型的专家。正如沃纳·冯·布劳恩（Wernher von Braun）所说：“基础研究就是我在不知道自己在做什么时所做的事情。”是否存在一种适用于更偏向科学而非工程的问题的康威定律呢？
+
+为了深入理解这个问题，让我们考虑一下医学的历史。在早期，医学是像盖伦和希波克拉底这样研究整个身体的从业者的领域。但随着我们知识的增长，人们被迫走向专业化。我们发现了许多深刻的新思想\footnote{抱歉我把“深”这个词用得太多了。我不会精确地定义“深刻的思想”，但粗略地说，我指的是那种成为一个丰富研究领域基础的思想。反向传播算法和疾病的细菌理论都是很好的例子。}：想想像疾病的细菌理论这样的东西，或者对抗体如何工作的理解，或者对心脏、肺、静脉和动脉构成一个完整心血管系统的理解。这些深刻的洞见构成了诸如流行病学、免疫学以及围绕心血管系统的一系列相互关联的领域等分支学科的基础。因此，我们知识的结构塑造了医学的社会结构。这在免疫学的例子中尤为明显：认识到免疫系统的存在并且它是一个值得研究的系统，是一个极其不平凡的洞见。所以我们有了一个完整的医学领域——有专家、会议，甚至奖项等等——它是围绕着某种东西组织起来的，这种东西不仅是看不见的，甚至可以说根本不是一个独立的事物。
+
+这是一个在许多成熟的科学中反复出现的常见模式：不仅是医学，还有物理学、数学、化学等等。这些领域一开始是浑然一体的，只有少数几个深刻的思想。早期的专家可以掌握所有这些思想。但随着时间的推移，这种浑然一体的特点发生了变化。我们发现了许多深刻的新思想，多到任何一个人都无法真正掌握。结果，这个领域的社会结构围绕着这些思想进行重组和划分。我们得到的不再是一个整体，而是领域中的领域中的领域，一个复杂的、递归的、自我指涉的社会结构，其组织方式反映了我们最深刻的洞见之间的联系。\emph{因此，我们知识的结构塑造了科学的社会组织。但这种社会形态反过来又制约并帮助决定了我们能够发现什么。}这就是康威定律在科学上的类比。
+
+那么，这与深度学习或 AI 有什么关系呢？
+
+嗯，从 AI 的早期开始，关于它就有这样的争论，一方说：“嘿，这不会那么难的，我们有{[}超级特殊的武器{]}在手。”另一方反驳说：“{[}超级特殊的武器{]}是不够的。”深度学习是我听到的在这类争论中被使用的最新的超级特殊武器\footnote{有趣的是，这样说的常常不是深度学习领域的顶尖专家，他们一直相当克制。例如，参见 Yann LeCun 的这篇\href{https://www.facebook.com/yann.lecun/posts/10152348155137143}{深思熟虑的帖子}。这与这一争论的许多早期版本有所不同。}；这一争论的早期版本使用的是逻辑、Prolog、专家系统，或者当时最强大的任何技术。这类争论的问题在于，它们没有给你任何好的方法来说明任何一种候选的超级特殊武器究竟有多强大。当然，我们刚刚用了一整章来回顾深度学习能够解决极具挑战性问题的证据。它看起来确实非常令人兴奋、很有前途。但在当时，Prolog、Eurisko 或专家系统等系统也是如此。所以，仅仅因为一组思想看起来很有前途，并不能说明什么。我们如何判断深度学习是否真的与这些早期的思想不同呢？有没有某种方法来衡量一组思想有多强大、多有前途？康威定律提示我们，作为一种粗略的、启发式的替代指标，我们可以评估与这些思想相关的社会结构的复杂性。
+
+所以，有两个问题需要问。第一，按照这种社会复杂性的度量，与深度学习相关的一组思想有多强大？第二，为了能够构建通用人工智能，我们需要多强大的理论？
+
+关于第一个问题：当我们看今天的深度学习时，它是一个激动人心、发展迅速的领域，但也是一个相对浑然一体的领域。有少数几个深刻的思想，以及少数几个主要会议，其中几个会议之间有相当大的重叠。而且一篇又一篇的论文都在利用同一组基本思想：使用随机梯度下降（或其某种相近的变体）来优化一个代价函数。这些思想如此成功，真是太棒了。但我们还没有看到许多发展完善的分支领域，每个分支领域都在探索自己的一组深刻思想，把深度学习推向许多方向。所以，按照社会复杂性的度量，请原谅我玩个文字游戏，深度学习仍然是一个相当“浅”的领域。一个人仍然有可能掌握这个领域中大部分最深刻的思想。
+
+关于第二个问题：获得 AI 需要多么复杂和强大的一组思想？当然，这个问题的答案是：没有人确切知道。但在附录中，我考察了关于这个问题的一些现有证据。我的结论是，即使相当乐观地看，构建一个 AI 也需要许许多多深刻的思想。所以康威定律表明，要达到这一点，我们必然会看到许多相互关联的学科的出现，它们具有复杂而令人惊讶的结构，反映出我们最深刻洞见中的结构。在神经网络和深度学习的使用中，我们还没有看到这种丰富的社会结构。所以，我相信我们距离使用深度学习开发出通用 AI 还有几十年（至少）的时间。
+
+我费了很大的力气去构建一个尝试性的论证，它也许看起来相当显而易见，而且结论并不确定。这无疑会让那些渴望确定性的人感到沮丧。在网上浏览时，我看到许多人大声宣称关于 AI 的非常明确、非常坚定的观点，而这些观点常常基于站不住脚的推理和根本不存在的证据。我坦率的看法是：现在说还为时过早。正如那个老笑话所说，如果你问一位科学家某项发现还有多远，而他们说“10 年”（或更久），他们的意思其实是“我一点儿也不知道”。AI 和受控核聚变以及其他一些技术一样，在 60 多年里一直是“还有 10 年”。另一方面，我们在深度学习中确实拥有的是一种强大的技术，其极限尚未被发现，还有许多完全悬而未决的基本问题。这是一个激动人心的创造性机遇。

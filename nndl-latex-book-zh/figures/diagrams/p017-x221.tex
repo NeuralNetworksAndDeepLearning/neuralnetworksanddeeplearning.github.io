@@ -1,0 +1,15 @@
+\begin{tikzpicture}[nndl]
+\node[neuron] (a) at (107, 78) {};
+\node[neuron] (t) at (187, 26) {};
+\node[neuron] (m) at (187, 130) {};
+\node[neuron] (bt) at (187, 182) {};
+\node[neuron] (o) at (267, 78) {};
+\node[neuron] (x1) at (26,26) {$x_1$};
+\node[neuron] (x2) at (26,130) {$x_2$};
+\draw[->] (x1) -- (t); \draw[->] (x1) -- (a); \draw[->] (x2) -- (a); \draw[->] (x2) -- (m);
+\draw[->] (a) -- (t); \draw[->] (a) -- (m); \draw[->] (t) -- (o); \draw[->] (m) -- (o);
+\draw[->] (a) -- (bt);
+\node at (145,148) {$-4$};
+\draw[->] (o) -- (337,78) node[right] {和：$x_1 \oplus x_2$};
+\draw[->] (bt) -- (329,182) node[right] {进位：$x_1x_2$};
+\end{tikzpicture}

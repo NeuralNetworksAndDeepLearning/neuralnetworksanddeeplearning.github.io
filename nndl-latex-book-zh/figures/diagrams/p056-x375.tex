@@ -1,0 +1,14 @@
+\begin{tikzpicture}[nndl]
+\begin{scope}[font=\nndlcm\footnotesize]
+\node[qbox=227] at (113,119) {左上方有眼睛吗？};
+\node[font=\nndlcm\Large] at (255,119) {$=$};
+\node[qbox=170] (b0) at (368,34) {有眉毛吗？};
+\node[qbox=170] (b1) at (368,119) {有睫毛吗？};
+\node[qbox=170] (b2) at (368,204) {有虹膜吗？};
+\node[neuron=9.5] (o) at (526,119) {};
+\draw[->] (b0.east) -- (o);
+\draw[->] (b1.east) -- (o);
+\draw[->] (b2.east) -- (o);
+\draw[->] (o) -- (582,119);
+\end{scope}
+\end{tikzpicture}

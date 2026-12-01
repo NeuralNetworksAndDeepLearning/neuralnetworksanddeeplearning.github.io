@@ -1,0 +1,480 @@
+\hypertarget{chapter-2-how-the-backpropagation-algorithm-works}{%
+\chapter{反向传播算法如何工作}\label{chapter-2-how-the-backpropagation-algorithm-works}}
+
+在上一章中，我们看到了神经网络如何使用梯度下降算法来学习它们的权重和偏置。然而，我们的解释中有一个缺口：我们没有讨论如何计算代价函数的梯度。这可是一个不小的缺口！在本章中，我将解释一种计算这些梯度的快速算法，这种算法被称为\emph{反向传播}（backpropagation）。
+
+反向传播算法最初是在 20 世纪 70 年代提出的，但直到 David Rumelhart、Geoffrey Hinton 和 Ronald Williams 在 1986 年发表了一篇著名的\href{http://www.nature.com/nature/journal/v323/n6088/pdf/323533a0.pdf}{论文}之后，它的重要性才得到充分认识。那篇论文描述了几种神经网络，在这些网络中，反向传播比早期的学习方法快得多，使得用神经网络解决以前无法解决的问题成为可能。如今，反向传播算法已经是神经网络学习的“主力”。
+
+本章比本书其他部分涉及更多的数学。如果你不太喜欢数学，可能会想跳过本章，把反向传播当作一个黑盒子，愿意忽略它的细节。为什么要花时间研究这些细节呢？
+
+原因当然是为了理解。反向传播的核心是代价函数 \(C\) 关于网络中任何权重 \(w\)（或偏置 \(b\)）的偏导数 \(\partial{}C/\partial{}w\) 的一个表达式。这个表达式告诉我们，当改变权重和偏置时，代价变化得有多快。虽然这个表达式有些复杂，但它也有其美感，其中每个组成部分都有一个自然、直观的解释。所以反向传播不仅仅是一种快速的学习算法。它实际上让我们详细地洞察到，改变权重和偏置会如何改变网络的整体行为。这非常值得详细研究。
+
+话虽如此，如果你想略读本章，或者直接跳到下一章，也没有问题。我在编写本书其余部分时，确保了即使你把反向传播当作黑盒子，也能读懂。当然，本书后面有些地方会引用本章的结果。但在那些地方，即使你没有跟上全部的推理，也应该能够理解主要结论。
+
+\hypertarget{warm-up-a-fast-matrix-based-approach-to-computing-the-output-from-a-neural-network}{%
+\section{热身：神经网络中使用矩阵快速计算输出的方法}\label{warm-up-a-fast-matrix-based-approach-to-computing-the-output-from-a-neural-network}}
+
+在讨论反向传播之前，让我们先用一个基于矩阵的快速算法来计算神经网络的输出，作为热身。实际上，我们在上一章的末尾（\protect\hyperlink{implementing-our-network-to-classify-digits}{实现我们的网络来分类数字}一节）已经简要地看到过这个算法，但当时我讲得很快，所以值得再详细地回顾一下。特别地，这是一个在熟悉的背景下适应反向传播所用记号的好方法。
+
+我们先从一种能够无歧义地指代网络中权重的记号开始。我们用 \(w^l_{jk}\) 表示从第 \((l-1)\) 层的第 \(k\) 个神经元到第 \(l\) 层的第 \(j\) 个神经元的连接上的权重。例如，下图显示了网络中从第二层的第四个神经元到第三层的第二个神经元的连接上的权重：
+\nndlimg{figures/pdf/p061-x425.png}{382.5pt}
+这种记号一开始用起来很麻烦，确实需要花些功夫才能掌握。但只要稍加努力，你就会发现这种记号变得简单而自然。这种记号的一个怪异之处在于 \(j\) 和 \(k\) 下标的顺序。你可能觉得用 \(j\) 表示输入神经元、用 \(k\) 表示输出神经元会更合理，而不是像实际这样反过来。我会在下面解释这个怪异之处的原因。
+
+我们对网络的偏置和激活值也使用类似的记号。明确地说，我们用 \(b^l_j\) 表示第 \(l\) 层第 \(j\) 个神经元的偏置，用 \(a^l_j\) 表示第 \(l\) 层第 \(j\) 个神经元的激活值。下图展示了这些记号的使用示例：
+\nndlimg{figures/pdf/p061-x427.png}{184.8pt}
+有了这些记号，第 \(l\) 层第 \(j\) 个神经元的激活值 \(a^l_j\) 就通过下面的方程与第 \((l-1)\) 层的激活值联系起来（对比上一章中的方程 \eqref{eq:4} 及其周围的讨论）
+\begin{equation}
+a^{l}_j = \sigma\left( \sum_k w^{l}_{jk} a^{l-1}_k + b^l_j \right),\tag{23}\label{eq:23}
+\end{equation}
+其中求和是对第 \((l-1)\) 层的所有神经元 \(k\) 进行的。为了把这个表达式改写成矩阵形式，我们为每一层 \(l\) 定义一个\emph{权重矩阵} \(w^l\)。权重矩阵 \(w^l\) 的元素就是连接到第 \(l\) 层神经元的权重，也就是说，第 \(j\) 行第 \(k\) 列的元素是 \(w^l_{jk}\)。类似地，对每一层 \(l\)，我们定义一个\emph{偏置向量} \(b^l\)。你大概能猜到这是怎么回事——偏置向量的分量就是 \(b^l_j\) 的值，第 \(l\) 层的每个神经元对应一个分量。最后，我们定义一个激活向量 \(a^l\)，其分量是激活值 \(a^l_j\)。
+
+把 (23) 改写成矩阵形式所需的最后一个要素是将 \(\sigma\) 这样的函数向量化的思想。我们在上一章简要地接触过向量化，但这里再回顾一下：其思想是我们想把 \(\sigma\) 这样的函数应用到向量 \(v\) 的每个元素上。我们用显而易见的记号 \(\sigma(v)\) 来表示这种按元素应用函数的方式。也就是说，\(\sigma(v)\) 的分量就是 \(\sigma(v)_j = \sigma(v_j)\)。举个例子，如果有函数 \(f(x)=x^2\)，那么 \(f\) 的向量化形式的效果是
+\begin{equation}
+f\left(\left[ \begin{array}{c} 2 \\ 3 \end{array} \right] \right)
+= \left[ \begin{array}{c} f(2) \\ f(3) \end{array} \right]
+= \left[ \begin{array}{c} 4 \\ 9 \end{array} \right],
+\tag{24}\label{eq:24}
+\end{equation}
+也就是说，向量化的 \(f\) 只是对向量的每个元素求平方。
+
+有了这些记号，方程 \eqref{eq:23} 可以改写为下面这种优美而简洁的向量化形式
+\begin{equation}
+a^{l} = \sigma(w^l a^{l-1}+b^l).
+\tag{25}\label{eq:25}
+\end{equation}
+这个表达式让我们能够以一种更全局的方式来思考一层的激活值与上一层激活值之间的关系：我们只需把权重矩阵作用在激活值上，然后加上偏置向量，最后应用 \(\sigma\) 函数\footnote{顺便说一下，正是这个表达式促成了前面提到的 \(w^l_{jk}\) 记号中的那个怪异之处。如果我们用 \(j\) 来索引输入神经元、用 \(k\) 来索引输出神经元，那么就需要把方程 \eqref{eq:25} 中的权重矩阵替换为它的转置。这是一个小改动，但很烦人，而且我们会失去说出（和想到）“把权重矩阵作用在激活值上”时的那种简单性。}。这种全局视角通常比我们到目前为止采用的逐个神经元的视角更简单、更简洁（而且涉及的下标更少！）。可以把它看作一种既能逃离“下标地狱”、又能精确描述所发生之事的方式。这个表达式在实践中也很有用，因为大多数矩阵库都提供了快速实现矩阵乘法、向量加法和向量化的方法。事实上，上一章的代码（参见\protect\hyperlink{implementing-our-network-to-classify-digits}{实现我们的网络来分类数字}）就隐式地使用了这个表达式来计算网络的行为。
+
+在使用方程 \eqref{eq:25} 计算 \(a^l\) 的过程中，我们会计算中间量 \(z^l \equiv w^l a^{l-1}+b^l\)。这个量很有用，值得为它命名：我们称 \(z^l\) 为第 \(l\) 层神经元的带权输入（weighted input）。在本章后面，我们会大量使用带权输入 \(z^l\)。方程 \eqref{eq:25} 有时会用带权输入来表示，写成 \(a^l=\sigma(z^l)\)。还值得注意的是，\(z^l\) 的分量为 \(z^l_j= \sum_k w^l_{jk} a^{l-1}_k+b^l_j\)，也就是说，\(z^l_j\) 就是第 \(l\) 层神经元 \(j\) 的激活函数的带权输入。
+
+\hypertarget{the-two-assumptions-we-need-about-the-cost-function}{%
+\section{关于代价函数的两个假设}\label{the-two-assumptions-we-need-about-the-cost-function}}
+
+反向传播的目标是计算代价函数 \(C\) 关于网络中任何权重 \(w\) 或偏置 \(b\) 的偏导数 \(\partial{}C/\partial{}w\) 和 \(\partial{}C/\partial{}b\)。为了让反向传播能够工作，我们需要对代价函数的形式做两个主要的假设。不过，在陈述这些假设之前，心中有一个代价函数的例子会很有帮助。我们将使用上一章的二次代价函数（参见方程 \eqref{eq:6}）。用上一节的记号，二次代价的形式为
+\begin{equation}
+C = \frac{1}{2n} \sum_x \left\|y(x)-a^L(x)\right\|^2,
+\tag{26}\label{eq:26}
+\end{equation}
+其中：\(n\) 是训练样本的总数；求和是对单个训练样本 \(x\) 进行的；\(y=y(x)\) 是对应的期望输出；\(L\) 表示网络的层数；\(a^L=a^L(x)\) 是输入为 \(x\) 时网络输出的激活向量。
+
+好，那么为了能够应用反向传播，我们需要对代价函数 \(C\) 做哪些假设呢？我们需要的第一个假设是，代价函数可以写成对单个训练样本 \(x\) 的代价函数 \(C_x\) 的平均值 \(C=\frac1n\sum_xC_x\)。对于二次代价函数来说正是如此，其中单个训练样本的代价是 \(C_x=\frac12\|y-a^L\|^2\)。这个假设对本书中我们将遇到的所有其他代价函数也都成立。
+
+我们需要这个假设的原因是，反向传播实际上让我们能够做的，是针对单个训练样本计算偏导数 \(\partial{}C_x/\partial{}w\) 和 \(\partial{}C_x/\partial{}b\)。然后我们通过对训练样本求平均来得到 \(\partial{}C/\partial{}w\) 和 \(\partial{}C/\partial{}b\)。事实上，有了这个假设，我们可以认为训练样本 \(x\) 是固定的，并去掉下标 \(x\)，把代价 \(C_x\) 写成 \(C\)。最终我们会把 \(x\) 加回来，但现在它只是一个记号上的麻烦，最好让它隐含起来。
+
+我们对代价做的第二个假设是，它可以写成神经网络输出的函数：
+\nndlimg{figures/pdf/p064-x453.png}{305.0pt}
+例如，二次代价函数满足这个要求，因为单个训练样本 \(x\) 的二次代价可以写成
+\begin{equation}
+C = \frac{1}{2} \left\|y-a^L\right\|^2 = \frac{1}{2} \sum_j \left(y_j-a^L_j\right)^2,
+\tag{27}\label{eq:27}
+\end{equation}
+因此它是输出激活值的函数。当然，这个代价函数也依赖于期望输出 \(y\)，你可能会问，为什么我们不把代价也看作 \(y\) 的函数。不过请记住，输入的训练样本 \(x\) 是固定的，所以输出 \(y\) 也是一个固定的参数。特别地，它不是我们可以通过任何方式改变权重和偏置来修改的东西，也就是说，它不是神经网络要学习的东西。所以，把 \(C\) 看作仅仅是输出激活值 \(a^L\) 的函数，而 \(y\) 只是帮助定义这个函数的参数，是有道理的。
+
+\hypertarget{the-hadamard-product-zzimath00675zz}{%
+\section{Hadamard 乘积 \(s\odot{}t\)}\label{the-hadamard-product-zzimath00675zz}}
+
+反向传播算法基于常见的线性代数运算——比如向量加法、向量与矩阵相乘等等。但其中有一种运算不那么常用。具体来说，假设 \(s\) 和 \(t\) 是两个维数相同的向量。那么我们用 \(s\odot{}t\) 表示这两个向量的按元素乘积。因此 \(s\odot{}t\) 的分量就是 \((s \odot t)_j = s_j t_j\)。举个例子，
+\begin{equation}
+\left[\begin{array}{c} 1 \\ 2 \end{array}\right]
+\odot \left[\begin{array}{c} 3 \\ 4\end{array} \right]
+= \left[ \begin{array}{c} 1 * 3 \\ 2 * 4 \end{array} \right]
+= \left[ \begin{array}{c} 3 \\ 8 \end{array} \right].
+\tag{28}\label{eq:28}
+\end{equation}
+这种按元素相乘有时被称为 \emph{Hadamard 乘积}或 \emph{Schur 乘积}。我们将称之为 Hadamard 乘积。好的矩阵库通常会提供 Hadamard 乘积的快速实现，这在实现反向传播时会派上用场。
+
+\hypertarget{the-four-fundamental-equations-behind-backpropagation}{%
+\section{反向传播的四个基本方程}\label{the-four-fundamental-equations-behind-backpropagation}}
+
+反向传播关注的是理解改变网络中的权重和偏置如何改变代价函数。归根结底，这意味着计算偏导数 \(\partial{}C/\partial{}w^l_{jk}\) 和 \(\partial{}C/\partial{}b^l_j\)。但为了计算这些偏导数，我们首先引入一个中间量 \(\delta^l_j\)，我们称之为第 \(l\) 层第 \(j\) 个神经元上的\emph{误差}（error）。反向传播将给出计算误差 \(\delta^l_j\) 的步骤，然后把 \(\delta^l_j\) 与 \(\partial{}C/\partial{}w^l_{jk}\) 和 \(\partial{}C/\partial{}b^l_j\) 联系起来。
+
+为了理解误差是如何定义的，想象我们的神经网络中有一个小妖精：
+\nndlimg{figures/pdf/p065-x459.png}{361.5pt}
+这个小妖精坐在第 \(l\) 层的第 \(j\) 个神经元上。当输入进入这个神经元时，小妖精会扰乱神经元的运作。它在神经元的带权输入上加上一个小的变化 \(\Delta{}z^l_j\)，使得神经元输出的不再是 \(\sigma(z^l_j)\)，而是 \(\sigma(z^l_j+\Delta{}z^l_j)\)。这个变化会通过网络后面的各层传播，最终使整个代价改变 \(\frac{\partial{}C}{\partial{}z^l_j}\Delta{}z^l_j\) 这么多。
+
+现在，这个小妖精是个好妖精，它在试图帮助你改进代价，也就是说，它试图找到一个能让代价变小的 \(\Delta{}z^l_j\)。假设 \(\partial{}C/\partial{}z^l_j\) 的值很大（无论正负）。那么小妖精可以选择与 \(\partial{}C/\partial{}z^l_j\) 符号相反的 \(\Delta{}z^l_j\)，从而使代价显著降低。相反，如果 \(\partial{}C/\partial{}z^l_j\) 接近于零，那么小妖精通过扰动带权输入 \(z^l_j\) 几乎无法改进代价。就小妖精所能判断的而言，这个神经元已经相当接近最优了\footnote{当然，这只对微小的变化 \(\Delta{}z^l_j\) 成立。我们假设小妖精只能做这样的微小改变。}。所以，在一种启发式的意义上，\(\partial{}C/\partial{}z^l_j\) 是神经元误差的一种度量。
+
+受这个故事的启发，我们把第 \(l\) 层神经元 \(j\) 上的误差 \(\delta^l_j\) 定义为
+\begin{equation}
+\delta^l_j\equiv\frac{\partial{}C}{\partial{}z^l_j}.\tag{29}\label{eq:29}
+\end{equation}
+按照我们通常的约定，用 \(\delta{}^l\) 表示与第 \(l\) 层相关的误差向量。反向传播将给我们一种为每一层计算 \(\delta{}^l\) 的方法，然后把这些误差与我们真正关心的量 \(\partial{}C/\partial{}w^l_{jk}\) 和 \(\partial{}C/\partial{}b^l_j\) 联系起来。
+
+你可能会问，为什么小妖精要改变带权输入 \(z^l_j\)。想象小妖精改变输出激活值 \(a^l_j\)，然后用 \(\frac{\partial{}C}{\partial{}a^l_j}\) 作为误差的度量，肯定会更自然吧。实际上，如果你这样做，结果会和下面的讨论非常相似。但事实证明，这样做会使反向传播在代数上的表述稍微复杂一些。所以我们坚持用 \(\delta^l_j=\frac{\partial{}C}{\partial{}z^l_j}\) 作为误差的度量\footnote{在像 MNIST 这样的分类问题中，“误差”一词有时用来表示分类失败率。例如，如果神经网络正确分类了 96.0\% 的数字，那么误差就是 4.0\%。显然，这和我们的 \(\delta\) 向量的含义相当不同。在实践中，你应该不难分辨在每种用法中指的是哪种含义。}。
+
+\textbf{解决方案}：反向传播基于四个基本方程。这些方程合在一起，给了我们计算误差 \(\delta{}^l\) 和代价函数梯度的方法。下面我将陈述这四个方程。不过要提醒你：不要指望一下子就能消化这些方程。这样的期望只会让你失望。事实上，反向传播方程的内涵非常丰富，要很好地理解它们，需要相当多的时间和耐心，逐步深入地钻研这些方程。好消息是，这样的耐心会得到许多倍的回报。所以本节的讨论仅仅是一个开始，帮助你踏上彻底理解这些方程的道路。
+
+下面预告一下本章后面我们深入研究这些方程的方式：我将给出这些方程的\protect\hyperlink{proof-of-the-four-fundamental-equations-optional}{简短证明}，以帮助解释它们为什么成立；我们将以算法的形式把这些方程重新表述为\protect\hyperlink{the-backpropagation-algorithm}{伪代码}，并看看如何把伪代码实现为真正\protect\hyperlink{the-code-for-backpropagation}{可运行的 Python 代码}；在本章的最后一节，我们将对反向传播方程的含义建立一个直观的图景，并看看一个人\protect\hyperlink{backpropagation-the-big-picture}{如何从零开始发现它们}。在这个过程中，我们会反复回到这四个基本方程，随着你理解的加深，这些方程会变得让你感到亲切，甚至可能变得优美而自然。
+
+\textbf{输出层误差的方程} \(\delta^L\)：\(\delta^L\) 的分量由下式给出
+\begin{equation}
+\delta^L_j = \frac{\partial C}{\partial a^L_j} \sigma'(z^L_j).
+\tag{BP1}\label{eq:BP1}
+\end{equation}
+这是一个非常自然的表达式。右边第一项 \(\partial{}C/\partial{}a^L_j\) 只是度量代价随第 \(j\) 个输出激活值变化的快慢。例如，如果 \(C\) 不太依赖于某个特定的输出神经元 \(j\)，那么 \(\delta^L_j\) 就会很小，这正是我们所期望的。右边第二项 \(\sigma'(z^L_j)\) 度量激活函数 \(\sigma\) 在 \(z^L_j\) 处变化的快慢。
+
+注意，式 \eqref{eq:BP1} 中的所有量都很容易计算。特别地，我们在计算网络行为时会计算 \(z^L_j\)，计算 \(\sigma'(z^L_j)\) 只需要很少的额外开销。当然，\(\partial{}C/\partial{}a^L_j\) 的确切形式取决于代价函数的形式。不过，只要代价函数已知，计算 \(\partial{}C/\partial{}a^L_j\) 应该没有什么困难。例如，如果我们使用二次代价函数，那么 \(C=\frac12\sum_j(y_j-a^L_j)^2\)，因此 \(\partial{}C/\partial{}a^L_j=(a^L_j-y_j)\)，这显然很容易计算。
+
+方程 \eqref{eq:BP1} 是 \(\delta^L\) 的分量形式表达式。这是一个完全正确的表达式，但不是我们在反向传播中想要的基于矩阵的形式。不过，很容易把这个方程改写成基于矩阵的形式，即
+\begin{equation}
+\delta^L = \nabla_a C \odot \sigma'(z^L).
+\tag{BP1a}\label{eq:BP1a}
+\end{equation}
+这里 \(\nabla_a C\) 被定义为一个向量，其分量是偏导数 \(\partial{}C/\partial{}a^L_j\)。你可以把 \(\nabla_a C\) 看作表示 \(C\) 关于输出激活值的变化率。很容易看出方程 \eqref{eq:BP1a} 和 \eqref{eq:BP1} 是等价的，因此从现在起，我们将交替使用 \eqref{eq:BP1} 来指代这两个方程。举个例子，在二次代价的情况下，我们有 \(\nabla_a C =(a^L-y)\)，所以 \eqref{eq:BP1} 的完全基于矩阵的形式变为
+\begin{equation}
+\delta^L = (a^L-y) \odot \sigma'(z^L).
+\tag{30}\label{eq:30}
+\end{equation}
+可以看到，这个表达式中的一切都有很好的向量形式，可以很容易地用 Numpy 这样的库来计算。
+
+\textbf{用下一层的误差 \(\delta^{l+1}\) 来表示误差 \(\delta^l\) 的方程}：具体地
+\begin{equation}
+\delta^l = \left((w^{l+1})^T \delta^{l+1}\right) \odot \sigma'(z^l),
+\tag{BP2}\label{eq:BP2}
+\end{equation}
+其中 \((w^{l+1})^T\) 是第 \((l+1)\) 层权重矩阵 \(w^{l+1}\) 的转置。这个方程看起来很复杂，但其中每个组成部分都有很好的解释。假设我们知道第 \((l+1)\) 层的误差 \(\delta^{l+1}\)。当我们应用转置的权重矩阵 \((w^{l+1})^T\) 时，可以直观地把它看作沿着网络\emph{反向}移动误差，从而给出第 \(l\) 层输出处误差的某种度量。然后我们进行 Hadamard 乘积 \(\odot \sigma'(z^l)\)。这会让误差反向穿过第 \(l\) 层的激活函数，给出第 \(l\) 层带权输入处的误差 \(\delta^l\)。
+
+通过把 \eqref{eq:BP2} 和 \eqref{eq:BP1} 结合起来，我们可以计算网络中任何一层的误差 \(\delta^l\)。我们先用 \eqref{eq:BP1} 计算 \(\delta^L\)，然后应用方程 \eqref{eq:BP2} 计算 \(\delta^{L-1}\)，再次应用方程 \eqref{eq:BP2} 计算 \(\delta^{L-2}\)，依此类推，一直反向穿过整个网络。
+
+\textbf{代价关于网络中任意偏置的变化率的方程}：具体地
+\begin{equation}
+\frac{\partial C}{\partial b^l_j} = \delta^l_j.
+\tag{BP3}\label{eq:BP3}
+\end{equation}
+也就是说，误差 \(\delta^l_j\) \emph{恰好等于}变化率 \(\partial{}C/\partial{}b^l_j\)。这是个好消息，因为 \eqref{eq:BP1} 和 \eqref{eq:BP2} 已经告诉了我们如何计算 \(\delta^l_j\)。我们可以把 \eqref{eq:BP3} 简写为
+\begin{equation}
+\frac{\partial C}{\partial b} = \delta,\tag{31}\label{eq:31}
+\end{equation}
+其中应理解为 \(\delta\) 是在与偏置 \(b\) 相同的神经元上取值的。
+
+\textbf{代价关于网络中任意权重的变化率的方程}：具体地
+\begin{equation}
+\frac{\partial C}{\partial w^l_{jk}} = a^{l-1}_k \delta^l_j.
+\tag{BP4}\label{eq:BP4}
+\end{equation}
+这告诉我们如何用量 \(\delta^l\) 和 \(a^{l-1}\) 来计算偏导数 \(\partial{}C/\partial{}w^l_{jk}\)，而我们已经知道如何计算这两个量。这个方程可以用下标较少的记号改写为
+\begin{equation}
+\frac{\partial C}{\partial w} = a_{\rm in} \delta_{\rm out},
+\tag{32}\label{eq:32}
+\end{equation}
+其中应理解为 \(a_\mathrm{in}\) 是输入到权重 \(w\) 的神经元的激活值，\(\delta_\mathrm{out}\) 是从权重 \(w\) 输出的神经元的误差。放大来看，只看权重 \(w\) 以及由这个权重连接的两个神经元，我们可以这样描绘：
+\nndlimg{figures/pdf/p068-x473.png}{112.8pt}
+方程 \eqref{eq:32} 的一个好的推论是，当激活值 \(a_\mathrm{in}\) 很小时，即 \(a_\mathrm{in}\approx0\)，梯度项 \(\partial{}C/\partial{}w\) 也会趋向于很小。在这种情况下，我们说权重\emph{学习缓慢}，意思是在梯度下降过程中它变化不大。换句话说，\eqref{eq:BP4} 的一个推论是，来自低激活值神经元的权重学习缓慢。
+
+从 \eqref{eq:BP1}--\eqref{eq:BP4} 中还可以得到其他类似的洞见。我们先从输出层看起。考虑 \eqref{eq:BP1} 中的 \(\sigma'(z^L_j)\) 项。回想上一章中 S 型函数的图像，当 \(\sigma(z^L_j)\) 近似为 0 或 1 时，\(\sigma\) 函数变得非常平坦。这时我们会有 \(\sigma'(z^L_j)\approx0\)。所以结论是，如果输出神经元处于低激活值（\(\approx0\)）或高激活值（\(\approx1\)）状态，最后一层的权重会学习缓慢。在这种情况下，人们常说输出神经元已经\emph{饱和}（saturated），结果是权重已经停止学习（或者学习缓慢）。类似的结论对输出神经元的偏置也成立。
+
+对于前面的层，我们也可以得到类似的洞见。特别地，注意 \eqref{eq:BP2} 中的 \(\sigma'(z^l)\) 项。这意味着如果神经元接近饱和，\(\delta^l_j\) 很可能会变小。而这又意味着，输入到饱和神经元的任何权重都会学习缓慢\footnote{如果 \((w^{l+1})^T\delta^{l+1}\) 的元素足够大，足以弥补 \(\sigma'(z^l_j)\) 的微小，那么这种推理就不成立了。但我说的是一般的趋势。}。
+
+总结一下，我们已经知道，如果输入神经元的激活值很低，或者输出神经元已经饱和（即激活值很高或很低），那么权重就会学习缓慢。
+
+这些观察都不太令人惊讶。不过，它们有助于改进我们对神经网络学习过程的心智模型。此外，我们可以反过来运用这种推理。事实证明，这四个基本方程对任何激活函数都成立，而不仅仅是标准的 S 型函数（这是因为，我们马上会看到，证明中没有用到 \(\sigma\) 的任何特殊性质）。所以我们可以利用这些方程来设计具有特定学习性质的激活函数。举个例子来说明这个想法：假设我们选择一个（非 S 型的）激活函数 \(\sigma\)，使得 \(\sigma'\) 总是为正，并且永远不会接近零。这就能防止普通 S 型神经元饱和时出现的学习减速。在本书后面，我们会看到对激活函数做这类修改的例子。记住 \eqref{eq:BP1}--\eqref{eq:BP4} 这四个方程，有助于解释为什么要尝试这样的修改，以及它们可能产生什么影响。
+\nndlimg{figures/pdf/p069-x478.png}{316.8pt}\nndlhead{问题}
+\begin{itemize}
+\item
+  \textbf{反向传播方程的另一种表述方式：}我用 Hadamard 乘积表述了反向传播方程（特别是 \eqref{eq:BP1} 和 \eqref{eq:BP2}）。如果你不习惯 Hadamard 乘积，这种表述可能会让你感到不安。还有另一种基于普通矩阵乘法的方法，有些读者可能会觉得它更有启发性。
+
+  \begin{enumerate}
+  \def\labelenumi{\arabic{enumi}.}
+  \item
+    证明 \eqref{eq:BP1} 可以改写为
+\begin{equation}
+\delta^L = \Sigma'(z^L) \nabla_a C,
+      \tag{33}\label{eq:33}
+\end{equation}
+    其中 \(\Sigma'(z^L)\) 是一个方阵，其对角线元素是 \(\sigma'(z^L_j)\) 的值，非对角线元素为零。注意，这个矩阵通过普通的矩阵乘法作用于 \(\nabla_a C\)。
+  \item
+    证明 \eqref{eq:BP2} 可以改写为
+\begin{equation}
+\delta^l = \Sigma'(z^l) (w^{l+1})^T \delta^{l+1}.
+      \tag{34}\label{eq:34}
+\end{equation}
+  \item
+    结合观察 (1) 和 (2)，证明
+\begin{equation}
+\delta^l = \Sigma'(z^l) (w^{l+1})^T \ldots \Sigma'(z^{L-1}) (w^L)^T \Sigma'(z^L) \nabla_a C
+      \tag{35}\label{eq:35}
+\end{equation}
+    对于熟悉矩阵乘法的读者来说，这个方程可能比 \eqref{eq:BP1} 和 \eqref{eq:BP2} 更容易理解。我之所以着重讲 \eqref{eq:BP1} 和 \eqref{eq:BP2}，是因为事实证明那种方法在数值实现上更快。
+  \end{enumerate}
+\end{itemize}
+
+\hypertarget{proof-of-the-four-fundamental-equations-optional}{%
+\section{四个基本方程的证明（选读）}\label{proof-of-the-four-fundamental-equations-optional}}
+
+现在我们来证明四个基本方程 \eqref{eq:BP1}--\eqref{eq:BP4}。这四个方程都是多元微积分中链式法则的推论。如果你熟悉链式法则，我强烈建议你在继续阅读之前自己尝试推导一下。
+
+我们从方程 \eqref{eq:BP1} 开始，它给出了输出误差 \(\delta^l\) 的表达式。为了证明这个方程，回想一下，根据定义
+\begin{equation}
+\delta^L_j = \frac{\partial C}{\partial z^L_j}.
+\tag{36}\label{eq:36}
+\end{equation}
+应用链式法则，我们可以用关于输出激活值的偏导数来重新表示上面的偏导数，
+\begin{equation}
+\delta^L_j = \sum_k \frac{\partial C}{\partial a^L_k} \frac{\partial a^L_k}{\partial z^L_j},
+\tag{37}\label{eq:37}
+\end{equation}
+其中求和是对输出层的所有神经元 \(k\) 进行的。当然，第 \(k\) 个神经元的输出激活值 \(a^L_k\) 只在 \(k=j\) 时才依赖于第 \(j\) 个神经元的带权输入 \(z^L_j\)。所以当 \(k\ne{}j\) 时，\(\partial{}a^L_k/\partial{}z^L_j\) 为零。因此我们可以把上一个方程简化为
+\begin{equation}
+\delta^L_j = \frac{\partial C}{\partial a^L_j} \frac{\partial a^L_j}{\partial z^L_j}.
+\tag{38}\label{eq:38}
+\end{equation}
+回想 \(a^L_j=\sigma(z^L_j)\)，右边第二项可以写成 \(\sigma'(z^L_j)\)，于是方程变为
+\begin{equation}
+\delta^L_j = \frac{\partial C}{\partial a^L_j} \sigma'(z^L_j),
+\tag{39}\label{eq:39}
+\end{equation}
+这正是 \eqref{eq:BP1} 的分量形式。接下来，我们证明 \eqref{eq:BP2}，它用下一层的误差 \(\delta^{l+1}\) 给出了误差 \(\delta^l\) 的方程。为此，我们想用 \(\delta^{l+1}_k=\partial{}C/\partial{}z^{l+1}_k\) 来重写 \(\delta^l_j=\partial{}C/\partial{}z^l_j\)。我们可以利用链式法则做到这一点，
+\begin{align}
+\delta^l_j & = \frac{\partial C}{\partial z^l_j} \tag{40}\label{eq:40}\\
+& = \sum_k \frac{\partial C}{\partial z^{l+1}_k} \frac{\partial z^{l+1}_k}{\partial z^l_j} \tag{41}\label{eq:41}\\
+& = \sum_k \frac{\partial z^{l+1}_k}{\partial z^l_j} \delta^{l+1}_k, \tag{42}\label{eq:42}
+\end{align}
+在最后一行中，我们交换了右边的两项，并代入了 \(\delta^{l+1}_k\) 的定义。为了计算最后一行中的第一项，注意到
+\begin{equation}
+z^{l+1}_k = \sum_j w^{l+1}_{kj} a^l_j +b^{l+1}_k = \sum_j w^{l+1}_{kj} \sigma(z^l_j) +b^{l+1}_k.
+\tag{43}\label{eq:43}
+\end{equation}
+求导，我们得到
+\begin{equation}
+\frac{\partial z^{l+1}_k}{\partial z^l_j} = w^{l+1}_{kj} \sigma'(z^l_j).
+\tag{44}\label{eq:44}
+\end{equation}
+代回 (42)，我们得到
+\begin{equation}
+\delta^l_j = \sum_k w^{l+1}_{kj}  \delta^{l+1}_k \sigma'(z^l_j).
+\tag{45}\label{eq:45}
+\end{equation}
+这正是以分量形式写出的 \eqref{eq:BP2}。
+
+我们要证明的最后两个方程是 \eqref{eq:BP3} 和 \eqref{eq:BP4}。它们也可以由链式法则推出，方式与上面两个方程的证明类似。我把它们留给你作为练习。
+\nndlhead{练习}
+\begin{itemize}
+\tightlist
+\item
+  证明方程 \eqref{eq:BP3} 和 \eqref{eq:BP4}。
+\end{itemize}
+
+这就完成了反向传播四个基本方程的证明。这个证明看起来可能很复杂。但它实际上只是仔细应用链式法则的结果。说得稍微不那么简洁一点，我们可以把反向传播看作一种通过系统地应用多元微积分中的链式法则来计算代价函数梯度的方法。这就是反向传播的全部——剩下的都是细节。
+
+\hypertarget{the-backpropagation-algorithm}{%
+\section{反向传播算法}\label{the-backpropagation-algorithm}}
+
+反向传播方程给了我们一种计算代价函数梯度的方法。让我们以算法的形式明确地写出来：
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\item
+  \textbf{输入} \(x\)：为输入层设置对应的激活值 \(a^1\)。
+\item
+  \textbf{前向传播：}对每个 \(l=2,3,\ldots{},L\)，计算 \(z^l=w^la^{l-1}+b^l\) 和 \(a^l=\sigma(z_l)\)。
+\item
+  \textbf{输出层误差} \(\delta^L\)：计算向量 \(\delta^{L} = \nabla_a C \odot \sigma'(z^L)\)。
+\item
+  \textbf{反向传播误差}：对每个 \(l = L-1, L-2,\ldots, 2\)，计算 \(\delta^{l} = ((w^{l+1})^T \delta^{l+1}) \odot \sigma'(z^{l})\)。
+\item
+  \textbf{输出}：代价函数的梯度由 \(\frac{\partial{}C}{\partial{}w^l_{jk}}=a^{l-1}_k\delta^l_j\) 和 \(\frac{\partial{}C}{\partial{}b^l_j}=\delta^l_j\) 给出。
+\end{enumerate}
+
+看看这个算法，你就能明白为什么它被称为\emph{反向}传播。我们从最后一层开始，反向计算误差向量 \(\delta^l\)。我们反向地遍历网络，这看起来可能有些奇怪。但如果你回想一下反向传播的证明，反向移动是代价为网络输出的函数这一事实的结果。为了理解代价如何随着前面的权重和偏置而变化，我们需要反复应用链式法则，逐层反向地推导，以得到可用的表达式。
+\nndlhead{练习}
+\begin{itemize}
+\item
+  \textbf{修改单个神经元后的反向传播} 假设我们修改了前馈网络中的单个神经元，使得该神经元的输出由 \(f(\sum_j w_j x_j + b)\) 给出，其中 \(f\) 是某个不同于 S 型函数的函数。在这种情况下，我们应该如何修改反向传播算法？
+\item
+  \textbf{线性神经元的反向传播} 假设我们在整个网络中把通常的非线性函数 \(\sigma\) 替换为 \(\sigma(z)=z\)。针对这种情况重写反向传播算法。
+\end{itemize}
+
+正如上面所描述的，反向传播算法计算的是单个训练样本的代价函数 \(C=C_x\) 的梯度。在实践中，通常把反向传播和随机梯度下降这样的学习算法结合起来，在这类算法中我们要为许多训练样本计算梯度。具体来说，给定一个包含 \(m\) 个训练样本的小批量数据，下面的算法基于这个小批量数据执行一步梯度下降学习：
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\item
+  输入一组训练样本
+\item
+  对每个训练样本 \(x\)：设置对应的输入激活值 \(a^{x,1}\)，并执行以下步骤：
+
+  \begin{itemize}
+  \item
+    前向传播：对每个 \(l=2,3,\ldots,L\)，计算 \(z^{x,l}=w^la^{x,l-1}+b^l\) 和 \(a^{x,l}=\sigma(z^{x,l})\)。
+  \item
+    输出层误差 \(\delta^{x,L}\)：计算向量 \(\delta^{x,L} = \nabla_a C_x \odot \sigma'(z^{x,L})\)。
+  \item
+    反向传播误差：对每个 \(l=L-1,L-2,\ldots,2\)，计算 \(\delta^{x,l} = ((w^{l+1})^T \delta^{x,l+1}) \odot \sigma'(z^{x,l})\)。
+  \end{itemize}
+\item
+  梯度下降：对每个 \(l=L,L-1,\ldots,2\)，按照规则 \(w^l \to w^l-\frac{\eta}{m} \sum_x \delta^{x,l} (a^{x,l-1})^T\) 更新权重，按照规则 \(b^l \to b^l-\frac{\eta}{m}\sum_x \delta^{x,l}\) 更新偏置。
+\end{enumerate}
+
+当然，要在实践中实现随机梯度下降，你还需要一个生成训练样本小批量数据的外层循环，以及一个遍历多个训练迭代期的外层循环。为简单起见，我省略了这些。
+
+\hypertarget{the-code-for-backpropagation}{%
+\section{反向传播的代码}\label{the-code-for-backpropagation}}
+
+在抽象地理解了反向传播之后，我们现在可以理解上一章中用来实现反向传播的代码了。回想一下，上一章的代码包含在 \texttt{Network} 类的 \texttt{update\_\allowbreak{}mini\_\allowbreak{}batch} 和 \texttt{backprop} 方法中。这些方法的代码是上面所述算法的直接翻译。具体来说，\texttt{update\_\allowbreak{}mini\_\allowbreak{}batch} 方法通过为当前训练样本的 \texttt{mini\_\allowbreak{}batch} 计算梯度来更新 \texttt{Network} 的权重和偏置：
+\begin{lstlisting}
+class Network(object):
+...
+    def update_mini_batch(self, mini_batch, eta):
+        """Update the network's weights and biases by applying
+        gradient descent using backpropagation to a single mini batch.
+        The "mini_batch" is a list of tuples "(x, y)", and "eta"
+        is the learning rate."""
+        nabla_b = [np.zeros(b.shape) for b in self.biases]
+        nabla_w = [np.zeros(w.shape) for w in self.weights]
+        for x, y in mini_batch:
+            delta_nabla_b, delta_nabla_w = self.backprop(x, y)
+            nabla_b = [nb+dnb for nb, dnb in zip(nabla_b, delta_nabla_b)]
+            nabla_w = [nw+dnw for nw, dnw in zip(nabla_w, delta_nabla_w)]
+        self.weights = [w-(eta/len(mini_batch))*nw
+                        for w, nw in zip(self.weights, nabla_w)]
+        self.biases = [b-(eta/len(mini_batch))*nb
+                       for b, nb in zip(self.biases, nabla_b)]
+\end{lstlisting}
+大部分工作由 \texttt{delta\_\allowbreak{}nabla\_\allowbreak{}b}, \texttt{delta\_\allowbreak{}nabla\_\allowbreak{}w\ =\ self.\allowbreak{}backprop(x,\ y)} 这一行完成，它使用 \texttt{backprop} 方法求出偏导数 \(\partial{}C_x/\partial{}b^l_j\) 和 \(\partial{}C_x/\partial{}w^l_{jk}\)。\texttt{backprop} 方法紧密地遵循上一节中的算法。有一个小的改动——我们对层的索引方式略有不同。做这个改动是为了利用 Python 的一个特性，即用负的列表索引从列表末尾往前数，例如 \texttt{l{[}-3{]}} 是列表 \texttt{l} 中的倒数第三个元素。\texttt{backprop} 的代码在下面，同时给出了几个辅助函数，它们用于计算 \(\sigma\) 函数、导数 \(\sigma'\) 以及代价函数的导数。有了这些内容，你应该能够独立地理解这段代码。如果有什么地方让你感到困惑，参考一下代码最初的描述（以及完整的代码清单）可能会有帮助。
+\begin{lstlisting}
+class Network(object):
+...
+    def backprop(self, x, y):
+        """Return a tuple "(nabla_b, nabla_w)" representing the
+        gradient for the cost function C_x.  "nabla_b" and
+        "nabla_w" are layer-by-layer lists of numpy arrays, similar
+        to "self.biases" and "self.weights"."""
+        nabla_b = [np.zeros(b.shape) for b in self.biases]
+        nabla_w = [np.zeros(w.shape) for w in self.weights]
+        # feedforward
+        activation = x
+        activations = [x] # list to store all the activations, layer by layer
+        zs = [] # list to store all the z vectors, layer by layer
+        for b, w in zip(self.biases, self.weights):
+            z = np.dot(w, activation)+b
+            zs.append(z)
+            activation = sigmoid(z)
+            activations.append(activation)
+        # backward pass
+        delta = self.cost_derivative(activations[-1], y) * \
+            sigmoid_prime(zs[-1])
+        nabla_b[-1] = delta
+        nabla_w[-1] = np.dot(delta, activations[-2].transpose())
+        # Note that the variable l in the loop below is used a little
+        # differently to the notation in Chapter 2 of the book.  Here,
+        # l = 1 means the last layer of neurons, l = 2 is the
+        # second-last layer, and so on.  It's a renumbering of the
+        # scheme in the book, used here to take advantage of the fact
+        # that Python can use negative indices in lists.
+        for l in xrange(2, self.num_layers):
+            z = zs[-l]
+            sp = sigmoid_prime(z)
+            delta = np.dot(self.weights[-l+1].transpose(), delta) * sp
+            nabla_b[-l] = delta
+            nabla_w[-l] = np.dot(delta, activations[-l-1].transpose())
+        return (nabla_b, nabla_w)
+
+...
+
+    def cost_derivative(self, output_activations, y):
+        """Return the vector of partial derivatives \partial C_x /
+        \partial a for the output activations."""
+        return (output_activations-y)
+
+def sigmoid(z):
+    """The sigmoid function."""
+    return 1.0/(1.0+np.exp(-z))
+
+def sigmoid_prime(z):
+    """Derivative of the sigmoid function."""
+    return sigmoid(z)*(1-sigmoid(z))
+\end{lstlisting}\nndlhead{Problem}
+\begin{itemize}
+\tightlist
+\item
+  \textbf{在小批量数据上完全基于矩阵的反向传播方法} 我们实现的随机梯度下降是对小批量数据中的训练样本进行循环。可以修改反向传播算法，使它同时计算小批量数据中所有训练样本的梯度。其思想是，我们不是从单个输入向量 \(x\) 开始，而是从一个矩阵 \(X=[x_1x_2\ldots{}x_m]\) 开始，其列就是小批量数据中的向量。我们通过乘以权重矩阵、加上适当的偏置项矩阵、并在所有地方应用 S 型函数来进行前向传播。反向传播也按类似的方式进行。明确地写出这种反向传播算法的伪代码。修改 \texttt{network.\allowbreak{}py}，使它使用这种完全基于矩阵的方法。这种方法的优点是它充分利用了现代线性代数库。因此，它比在小批量数据上循环要快不少。（例如，在我的笔记本电脑上，在上一章考虑的那种 MNIST 分类问题上运行时，速度大约提高了一倍。）在实践中，所有严肃的反向传播库都使用这种完全基于矩阵的方法或其某种变体。
+\end{itemize}
+
+\hypertarget{in-what-sense-is-backpropagation-a-fast-algorithm}{%
+\section{在什么意义上反向传播是一个快速的算法？}\label{in-what-sense-is-backpropagation-a-fast-algorithm}}
+
+在什么意义上反向传播是一个快速的算法？为了回答这个问题，让我们考虑另一种计算梯度的方法。想象现在是神经网络研究的早期。也许是 20 世纪 50 年代或 60 年代，而你是世界上第一个想到用梯度下降来学习的人！但要让这个想法奏效，你需要一种计算代价函数梯度的方法。你回想自己的微积分知识，决定看看能否用链式法则来计算梯度。但在摆弄了一番之后，代数运算看起来很复杂，你泄气了。于是你试图寻找另一种方法。你决定把代价仅仅看作权重的函数 \(C=C(w)\)（我们稍后再回到偏置）。你把权重编号为 \(w_1,w_2,\ldots\)，想要计算某个特定权重 \(w_j\) 的 \(\partial{}C/\partial{}w_j\)。一种显而易见的方法是使用近似
+\begin{equation}
+\frac{\partial C}{\partial w_{j}} \approx \frac{C(w+\epsilon e_j)-C(w)}{\epsilon},
+\tag{46}\label{eq:46}
+\end{equation}
+其中 \(\epsilon>0\) 是一个小的正数，\(e_j\) 是第 \(j\) 个方向上的单位向量。换句话说，我们可以通过计算 \(w_j\) 取两个稍有不同的值时的代价 \(C\)，然后应用方程 \eqref{eq:46}，来估计 \(\partial{}C/\partial{}w_j\)。同样的思想也能让我们计算关于偏置的偏导数 \(\partial{}C/\partial{}b\)。
+
+这种方法看起来很有希望。它在概念上很简单，而且实现起来极其容易，只需几行代码。当然，它看起来比用链式法则计算梯度的想法要有希望得多！
+
+不幸的是，虽然这种方法看起来很有希望，但当你实现代码时，会发现它极其缓慢。为了理解原因，想象我们的网络中有一百万个权重。那么对于每个不同的权重 \(w_j\)，为了计算 \(\partial{}C/\partial{}w_j\)，我们都需要计算 \(C(w+\epsilon{}e_j)\)。这意味着为了计算梯度，我们需要计算一百万次不同的代价函数，需要（对每个训练样本）在网络中进行一百万次前向传播。我们还需要计算 \(C(w)\)，所以总共需要在网络中进行一百万零一次传播。
+
+反向传播的聪明之处在于，它让我们只需在网络中进行一次前向传播，再进行一次反向传播，就能同时计算出所有的偏导数 \(\partial{}C/\partial{}w_j\)。粗略地说，反向传播的计算代价与前向传播大致相同\footnote{这应该是合理的，但要严谨地表述需要一些分析。说它合理，是因为前向传播中主要的计算代价是乘以权重矩阵，而反向传播中主要的计算代价是乘以权重矩阵的转置。这些运算的计算代价显然相近。}。所以反向传播的总代价大致相当于在网络中进行两次前向传播。把它和基于 (46) 的方法所需要的一百万零一次前向传播比较一下吧！所以，即使反向传播表面上看起来比基于 (46) 的方法更复杂，它实际上要快得多得多。
+
+这种加速在 1986 年首次得到了充分的认识，它大大扩展了神经网络能够解决的问题的范围。这又引发了一股使用神经网络的热潮。当然，反向传播并不是万能的。即使在 20 世纪 80 年代末，人们就已经遇到了限制，特别是在试图用反向传播训练深度神经网络（即有许多隐藏层的网络）时。在本书后面，我们将看到现代计算机和一些巧妙的新想法如何使得用反向传播训练这样的深度神经网络成为可能。
+
+\hypertarget{backpropagation-the-big-picture}{%
+\section{反向传播：全局观}\label{backpropagation-the-big-picture}}
+
+正如我所解释的，反向传播呈现出两个谜团。首先，这个算法到底在做什么？我们已经建立了误差从输出反向传播的图景。但我们能否更深入一步，对我们在做所有这些矩阵和向量乘法时发生了什么建立更多的直觉？第二个谜团是，究竟一个人最初怎么可能发现反向传播的？遵循一个算法的步骤，甚至遵循算法有效的证明，是一回事。但这并不意味着你对问题理解得如此透彻，以至于你自己就能最初发现这个算法。是否有一条合理的推理思路，能够引导你发现反向传播算法？在本节中，我将探讨这两个谜团。
+
+为了加强对算法在做什么的直觉，让我们想象对网络中的某个权重 \(w^l_{jk}\) 做了一个小的改变 \(\Delta{}w^l_{jk}\)：
+\nndlimg{figures/pdf/p077-x509.png}{361.5pt}
+权重的这个改变会引起对应神经元输出激活值的改变：
+\nndlimg{figures/pdf/p078-x513.png}{361.5pt}
+这又会引起下一层中所有激活值的改变：
+\nndlimg{figures/pdf/p078-x515.png}{361.5pt}
+这些改变又会引起再下一层的改变，然后是再下一层，依此类推，一直到引起最后一层的改变，进而引起代价函数的改变：
+\nndlimg{figures/pdf/p078-x517.png}{366.4pt}
+代价的改变 \(\Delta{}C\) 与权重的改变 \(\Delta{}w^l_{jk}\) 之间的关系由下面的方程给出
+\begin{equation}
+\Delta C \approx \frac{\partial C}{\partial w^l_{jk}} \Delta w^l_{jk}.
+\tag{47}\label{eq:47}
+\end{equation}
+这提示我们，计算 \(\partial{}C/\partial{}w^l_{jk}\) 的一种可能方法是仔细追踪 \(w^l_{jk}\) 的一个小改变如何传播并引起 \(C\) 的小改变。如果我们能做到这一点，并且小心地把沿途的一切都用容易计算的量来表示，那么我们应该就能计算出 \(\partial{}C/\partial{}w^l_{jk}\)。
+
+让我们试着实现这个想法。改变 \(\Delta{}w^l_{jk}\) 会引起第 \(l\) 层第 \(j\) 个神经元激活值的小改变 \(\Delta{}a^l_j\)。这个改变由下式给出
+\begin{equation}
+\Delta a^l_j \approx \frac{\partial a^l_j}{\partial w^l_{jk}} \Delta w^l_{jk}.
+\tag{48}\label{eq:48}
+\end{equation}
+激活值的改变 \(\Delta{}a^l_j\) 会引起下一层，即第 \((l+1)\) 层中所有激活值的改变。我们只关注其中一个激活值受到影响的方式，比如说 \(a^{l+1}_q\)，
+\nndlimg{figures/pdf/p079-x521.png}{361.5pt}
+实际上，它会引起如下的改变：
+\begin{equation}
+\Delta a^{l+1}_q \approx \frac{\partial a^{l+1}_q}{\partial a^l_j} \Delta a^l_j.
+\tag{49}\label{eq:49}
+\end{equation}
+代入方程 \eqref{eq:48} 中的表达式，我们得到：
+\begin{equation}
+\Delta a^{l+1}_q \approx \frac{\partial a^{l+1}_q}{\partial a^l_j} \frac{\partial a^l_j}{\partial w^l_{jk}} \Delta w^l_{jk}.
+\tag{50}\label{eq:50}
+\end{equation}
+当然，改变 \(\Delta{}a^{l+1}_q\) 又会引起下一层激活值的改变。事实上，我们可以想象一条从 \(w^l_{jk}\) 到 \(C\) 贯穿整个网络的路径，其中每个激活值的改变都会引起下一个激活值的改变，最终引起输出处代价的改变。如果这条路径经过激活值 \(a^l_j,a^{l+1}_q,\cdots,a^{L-1}_n,a^L_m\)，那么得到的表达式是
+\begin{equation}
+\Delta C \approx \frac{\partial C}{\partial a^L_m}
+\frac{\partial a^L_m}{\partial a^{L-1}_n}
+\frac{\partial a^{L-1}_n}{\partial a^{L-2}_p} \ldots
+\frac{\partial a^{l+1}_q}{\partial a^l_j}
+\frac{\partial a^l_j}{\partial w^l_{jk}} \Delta w^l_{jk},
+\tag{51}\label{eq:51}
+\end{equation}
+也就是说，我们每经过一个额外的神经元，就会得到一个 \(\partial{}a/\partial{}a\) 类型的项，最后还有 \(\partial{}C/\partial{}a^L_m\) 项。这表示由于沿着网络中这条特定路径的激活值的改变而导致的 \(C\) 的改变。当然，\(w^l_{jk}\) 的改变可以沿着许多路径传播并影响代价，而我们只考虑了其中一条路径。为了计算 \(C\) 的总改变，合理的做法是对权重和最终代价之间所有可能的路径求和，即
+\begin{equation}
+\Delta C \approx \sum_{mnp\ldots q} \frac{\partial C}{\partial a^L_m}
+\frac{\partial a^L_m}{\partial a^{L-1}_n}
+\frac{\partial a^{L-1}_n}{\partial a^{L-2}_p} \ldots
+\frac{\partial a^{l+1}_q}{\partial a^l_j}
+\frac{\partial a^l_j}{\partial w^l_{jk}} \Delta w^l_{jk},
+\tag{52}\label{eq:52}
+\end{equation}
+其中我们对路径上中间神经元的所有可能选择进行了求和。与 (47) 比较，我们看到
+\begin{equation}
+\frac{\partial C}{\partial w^l_{jk}} = \sum_{mnp\ldots q} \frac{\partial C}{\partial a^L_m}
+\frac{\partial a^L_m}{\partial a^{L-1}_n}
+\frac{\partial a^{L-1}_n}{\partial a^{L-2}_p} \ldots
+\frac{\partial a^{l+1}_q}{\partial a^l_j}
+\frac{\partial a^l_j}{\partial w^l_{jk}}.
+\tag{53}\label{eq:53}
+\end{equation}
+方程 \eqref{eq:53} 看起来很复杂。不过，它有一个很好的直观解释。我们在计算 \(C\) 关于网络中某个权重的变化率。这个方程告诉我们的是，网络中两个神经元之间的每一条边都关联着一个速率因子，它就是一个神经元的激活值关于另一个神经元激活值的偏导数。从第一个权重到第一个神经元的边的速率因子是 \(\partial{}a^l_j/\partial{}w^l_{jk}\)。一条路径的速率因子就是沿这条路径的速率因子的乘积。而总的变化率 \(\partial{}C/\partial{}w^l_{jk}\) 就是从初始权重到最终代价的所有路径的速率因子之和。这里针对单条路径说明了这个过程：
+\nndlimg{figures/pdf/p080-x525.png}{361.5pt}
+到目前为止，我给出的是一个启发式的论证，一种思考扰动网络中某个权重时会发生什么的方式。让我勾勒出一条思路，你可以用它来进一步发展这个论证。首先，你可以推导出方程 \eqref{eq:53} 中所有单个偏导数的显式表达式。用一点微积分很容易做到。之后，你可以试着弄清楚如何把所有对下标的求和写成矩阵乘法。这被证明是一件很繁琐的事，需要一些毅力，但不需要非凡的洞察力。做完这些之后，再尽可能地化简，你会发现，最终得到的恰好就是反向传播算法！所以你可以把反向传播算法看作一种计算所有这些路径的速率因子之和的方法。或者换一种稍微不同的说法，反向传播算法是一种巧妙的方法，用来追踪对权重（和偏置）的微小扰动如何在网络中传播、到达输出、然后影响代价。
+
+我不打算在这里把这一切都推导一遍。这很繁琐，要处理好所有细节需要相当的细心。如果你喜欢挑战，也许会乐意尝试一下。即使不尝试，我也希望这条思路能让你对反向传播完成了什么有所领悟。
+
+那另一个谜团呢——最初究竟是怎么发现反向传播的？事实上，如果你沿着我刚刚勾勒的思路走下去，就会发现反向传播的一个证明。不幸的是，这个证明比我在本章前面描述的那个要长得多，也复杂得多。那么那个简短（但更神秘）的证明是怎么被发现的呢？当你写出长证明的所有细节后，会发现事后看来，有几个明显的简化就摆在你面前。你做了这些简化，得到一个更短的证明，并把它写出来。然后又有几个明显的简化跳了出来。于是你再重复一遍。经过几次迭代后的结果就是我们前面看到的那个证明\footnote{这里需要一个巧妙的步骤。在方程 \eqref{eq:53} 中，中间变量是像 \(a^{l+1}_q\) 这样的激活值。巧妙的想法是改用像 \(z^{l+1}_q\) 这样的带权输入作为中间变量。如果你没有这个想法，而是继续使用激活值 \(a^{l+1}_q\)，那么你得到的证明会比本章前面给出的证明稍微复杂一些。}——简短，但有些晦涩，因为构造它的所有路标都被抹去了！当然，我是在请你相信我这一点，但前面那个证明的起源真的没有什么大的奥秘。它只是对我在本节中勾勒的证明进行化简的大量艰苦工作的结果。

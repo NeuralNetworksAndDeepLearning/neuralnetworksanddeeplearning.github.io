@@ -1,0 +1,814 @@
+\hypertarget{chapter-1-using-neural-nets-to-recognize-handwritten-digits}{%
+\chapter{使用神经网络识别手写数字}\label{chapter-1-using-neural-nets-to-recognize-handwritten-digits}}
+
+人类的视觉系统是世界上的奇迹之一。看看下面这串手写数字：
+\nndlimg{figures/pdf/p010-x162.png}{386.3pt}
+大多数人都能毫不费力地认出这些数字是 504192。这种轻松是具有欺骗性的。在我们大脑的每个半球中，人类都有一个初级视觉皮层，也称为 V\(_1\)，它包含 1.4 亿个神经元，神经元之间有数百亿个连接。然而人类视觉不只涉及 V\(_1\)，还涉及一整套视觉皮层——V\(_2\)、V\(_3\)、V\(_4\) 和 V\(_5\)——它们进行越来越复杂的图像处理。我们的头脑中装着一台超级计算机，经过数亿年的进化调校，极其出色地适应了理解视觉世界。识别手写数字并不容易。确切地说，我们人类在理解眼睛所见之物方面有着惊人的、令人叹服的能力。但几乎所有这些工作都是在无意识中完成的。所以我们通常意识不到自己的视觉系统解决的是多么困难的问题。
+
+如果你试着编写一个计算机程序来识别像上面那样的数字，视觉模式识别的困难就会显现出来。我们自己做起来似乎很容易的事情，突然变得极其困难。关于如何识别形状的简单直觉——“数字 9 上面有一个圈，右下方有一条竖线”——用算法来表达却并不那么简单。当你试图把这类规则变得精确时，很快就会迷失在大量的例外、附加条件和特殊情况之中。这看起来毫无希望。
+
+神经网络以另一种方式处理这个问题。其思想是取大量的手写数字，称为训练样本，
+\nndlimg{figures/pdf/p011-x165.png}{158.1pt}
+然后开发一个能够从这些训练样本中学习的系统。换句话说，神经网络利用这些样本来自动推断识别手写数字的规则。此外，通过增加训练样本的数量，网络可以学到更多关于手写体的知识，从而提高准确率。所以，虽然上面我只展示了 100 个训练数字，但如果使用数千、甚至数百万或数十亿个训练样本，我们或许能构建出更好的手写识别器。
+
+在本章中，我们将编写一个计算机程序，实现一个学习识别手写数字的神经网络。这个程序只有 74 行，并且不使用任何专门的神经网络库。但这个简短的程序能够在没有人工干预的情况下以超过 96\% 的准确率识别数字。而且在后面的章节中，我们将发展出能把准确率提高到 99\% 以上的思想。事实上，如今最好的商用神经网络已经非常出色，银行用它们来处理支票，邮局用它们来识别地址。
+
+我们专注于手写识别，是因为它是学习一般神经网络的一个绝佳的原型问题。作为原型，它恰到好处：它具有挑战性——识别手写数字绝非易事——但又没有难到需要极其复杂的解决方案或巨大的计算能力。此外，它也是发展更高级技术（例如深度学习）的好途径。所以在整本书中，我们会反复回到手写识别这个问题。在本书后面，我们还将讨论如何把这些思想应用于计算机视觉中的其他问题，以及语音、自然语言处理和其他领域。
+
+当然，如果本章的目的仅仅是编写一个识别手写数字的计算机程序，那么本章会短得多！但在这个过程中，我们将发展出许多关于神经网络的关键思想，包括两种重要的人工神经元（感知器和 S 型神经元），以及神经网络的标准学习算法，即随机梯度下降。在整个过程中，我会着重解释\emph{为什么}要这样做，并培养你对神经网络的直觉。这比单纯介绍其基本机制需要更长的篇幅，但为了让你获得更深入的理解，这是值得的。作为收获之一，到本章结束时，我们将能够理解深度学习是什么，以及它为什么重要。
+
+\hypertarget{perceptrons}{%
+\section{感知器}\label{perceptrons}}
+
+什么是神经网络？首先，我将解释一种被称为\emph{感知器}（perceptron）的人工神经元。感知器是由科学家 Frank Rosenblatt 在 20 世纪 50 年代和 60 年代\href{http://books.google.ca/books/about/Principles_of_neurodynamics.html?id=7FhRAAAAMAAJ}{发展}出来的，其灵感来自 Warren McCulloch 和 Walter Pitts 更早的\href{http://scholar.google.ca/scholar?cluster=4035975255085082870}{工作}。如今，人们更常使用其他的人工神经元模型——在本书以及许多现代神经网络的工作中，主要使用的神经元模型叫做 \emph{S 型神经元}（sigmoid neuron）。我们很快就会讲到 S 型神经元。但要理解 S 型神经元为什么要这样定义，值得先花点时间理解感知器。
+
+那么，感知器是如何工作的呢？一个感知器接受若干个二进制输入 \(x_1, x_2, \ldots\)，并产生一个二进制输出：
+\nndldiagram{figures/diagrams/p012-x187}{173.6pt}
+图中的感知器有三个输入 \(x_1\)、\(x_2\)、\(x_3\)。一般来说，输入可以更多或更少。Rosenblatt 提出了一个计算输出的简单规则。他引入了\emph{权重}（weight）\(w_1\)、\(w_2\)、\(\ldots\)，这些实数表示相应输入对于输出的重要性。神经元的输出是 0 还是 1，取决于加权和 \(\sum_j w_jx_j\) 是小于还是大于某个\emph{阈值}（threshold）。和权重一样，阈值也是一个实数，是神经元的一个参数。用更精确的代数形式来表示：
+\begin{equation}
+\textrm{输出} = \begin{cases}
+0 \quad \textrm{若}\quad \sum_j w_jx_j \le \textrm{阈值} \\
+1 \quad \textrm{若}\quad \sum_j w_jx_j > \textrm{阈值}\tag{1}\label{eq:1}
+\end{cases}
+\end{equation}
+这就是感知器工作方式的全部！
+
+这就是基本的数学模型。你可以把感知器看作一种通过权衡证据来做决定的装置。我举个例子。这个例子不太现实，但容易理解，我们很快会讲到更现实的例子。假设周末快到了，你听说城里将举办一个奶酪节。你喜欢奶酪，正在考虑要不要去参加。你可能会通过权衡三个因素来做出决定：
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\item
+  天气好吗？
+\item
+  你的男朋友或女朋友愿意陪你去吗？
+\item
+  奶酪节靠近公共交通吗？（你没有车。）
+\end{enumerate}
+
+我们可以用相应的二进制变量 \(x_1\)、\(x_2\) 和 \(x_3\) 来表示这三个因素。例如，如果天气好，就令 \(x_1=1\)；如果天气不好，就令 \(x_1=0\)。类似地，如果你的男朋友或女朋友想去，就令 \(x_2=1\)，否则 \(x_2=0\)。\(x_3\) 和公共交通也同样如此。
+
+现在，假设你非常喜爱奶酪，以至于即使你的男朋友或女朋友不感兴趣、奶酪节也很难去，你也乐意前往。但也许你真的很讨厌坏天气，如果天气不好你是绝对不会去的。你可以用感知器来为这种决策建模。一种做法是为天气选择权重 \(w_1=6\)，为其他条件选择 \(w_2=2\) 和 \(w_3=2\)。\(w_1\) 的值较大，表明天气对你非常重要，比你的男朋友或女朋友是否同去、或者公共交通是否就近要重要得多。最后，假设你为感知器选择的阈值是 5。有了这些选择，感知器就实现了所期望的决策模型：天气好时输出 1，天气不好时输出 0。你的男朋友或女朋友是否想去、公共交通是否就近，都不会影响输出。
+
+通过改变权重和阈值，我们可以得到不同的决策模型。例如，假设我们改为选择阈值为 3。那么感知器会判定：只要天气好，或者奶酪节既靠近公共交通、你的男朋友或女朋友又愿意陪你去，你就应该去。换句话说，这将是一个不同的决策模型。降低阈值意味着你更愿意去参加奶酪节。
+
+显然，感知器并不是人类决策的完整模型！但这个例子说明了感知器如何能够权衡不同种类的证据来做出决定。而一个由感知器组成的复杂网络能够做出相当微妙的决定，这似乎也是合理的：
+\nndldiagram{figures/diagrams/p014-x203}{334.8pt}
+在这个网络中，第一列感知器——我们称之为第一\emph{层}（layer）感知器——通过权衡输入的证据，做出三个非常简单的决定。那么第二层的感知器呢？其中每一个感知器都通过权衡第一层的决策结果来做出决定。这样，第二层的感知器就能在比第一层更复杂、更抽象的层次上做出决定。而第三层的感知器还能做出更加复杂的决定。以这种方式，一个多层感知器网络可以进行复杂精细的决策。
+
+顺便说一下，我在定义感知器时说过，一个感知器只有一个输出。在上面的网络中，感知器看起来似乎有多个输出。实际上，它们仍然只有一个输出。多个输出箭头只是一种便于表示的方式，表明一个感知器的输出被用作另外几个感知器的输入。这比画出一条单独的输出线再把它分叉要简洁些。
+
+让我们简化描述感知器的方式。条件 \(\sum_j w_jx_j>\)阈值 有点笨拙，我们可以做两处记号上的改动来简化它。第一处改动是把 \(\sum_j w_jx_j\) 写成点积 \(w\cdot x = \sum_j w_jx_j\)，其中 \(w\) 和 \(x\) 分别是以权重和输入为分量的向量。第二处改动是把阈值移到不等式的另一边，并用所谓感知器的\emph{偏置}（bias）来代替它，b\(\equiv-\)阈值。用偏置代替阈值，感知器的规则可以改写为：
+\begin{equation}
+\textrm{输出} = \begin{cases}
+0 \quad \textrm{若}\quad w\cdot x + b  \le 0 \\
+1 \quad \textrm{若}\quad w\cdot x + b  > 0 \tag{2}\label{eq:2}
+\end{cases}
+\end{equation}
+你可以把偏置看作衡量让感知器输出 1 有多容易的一个量。或者用更生物学的说法，偏置衡量的是让感知器\emph{激活}（fire）有多容易。对于一个偏置非常大的感知器来说，输出 1 是极其容易的。但如果偏置是一个很大的负数，感知器就很难输出 1。显然，引入偏置只是我们描述感知器方式上的一个小变化，但后面我们会看到，它会带来进一步的记号上的简化。因此，在本书的其余部分，我们不再使用阈值，而总是使用偏置。
+
+我已经把感知器描述为一种权衡证据来做决定的方法。感知器的另一种用途是计算基本的逻辑函数，即我们通常认为是计算基础的那些函数，如 AND、OR 和 NAND。例如，假设我们有一个有两个输入的感知器，每个输入的权重都是 --2，总的偏置为 3。这是我们的感知器：
+\nndldiagram{figures/diagrams/p015-x209}{155.0pt}
+可以看到，输入 00 产生输出 1，因为 \((-2)\ast0+(-2)\ast0+3=3\) 是正数。这里我引入了符号 \(\ast\) 来明确表示乘法。类似的计算表明，输入 01 和 10 都产生输出 1。但输入 11 产生输出 0，因为 \((-2)\ast1+(-2)\ast1+3=-1\) 是负数。所以我们的感知器实现了一个与非门（NAND）！
+
+与非门的例子表明，我们可以用感知器来计算简单的逻辑函数。实际上，我们可以用感知器网络来计算\emph{任何}逻辑函数。原因是与非门对于计算是通用的，也就是说，我们可以用与非门构建任何计算。例如，我们可以用与非门构建一个将两个比特 \(x_1\) 和 \(x_2\) 相加的电路。这需要计算按位和 \(x_1\bigoplus x_2\)，以及一个进位比特，当 \(x_1\) 和 \(x_2\) 都为 1 时进位比特为 1，即进位比特就是按位积 \(x_1x_2\)：
+\nndldiagram{figures/diagrams/p016-x213}{313.1pt}
+为了得到一个等价的感知器网络，我们把所有与非门替换为有两个输入、每个输入权重为 --2、总偏置为 3 的感知器。这就是得到的网络。注意，我把对应右下方与非门的感知器稍微移动了一下，只是为了方便在图上画箭头：
+\nndldiagram{figures/diagrams/p016-x215}{292.0pt}
+这个感知器网络中一个值得注意的地方是，最左边感知器的输出被两次用作最下方感知器的输入。我在定义感知器模型时，并没有说明这种“两个输出到同一个地方”的情况是否允许。实际上，这并不重要。如果我们不想允许这种情况，可以简单地把这两条线合并成一个权重为 --4 的连接，而不是两个权重为 --2 的连接。（如果你觉得这不是显而易见的，应该停下来自己证明一下两者是等价的。）做了这个改动之后，网络如下所示，所有未标出的权重都等于 --2，所有偏置都等于 3，还有一个标出的权重为 --4：
+\nndldiagram{figures/diagrams/p017-x219}{292.0pt}
+到目前为止，我一直把像 \(x_1\) 和 \(x_2\) 这样的输入画成漂浮在感知器网络左侧的变量。实际上，按照惯例，会额外画一层感知器——输入层——来对输入进行编码：
+\nndldiagram{figures/diagrams/p017-x221}{296.4pt}
+这种只有输出、没有输入的输入感知器记号，
+\nndldiagram{figures/diagrams/p017-x223}{65.7pt}
+只是一种简写。它并不真正表示一个没有输入的感知器。为了说明这一点，假设我们真的有一个没有输入的感知器。那么加权和 \(\sum_jw_jx_j\) 将总是零，于是如果 \(b>0\)，感知器就输出 1；如果 \(b\le0\)，就输出 0。也就是说，感知器只会简单地输出一个固定值，而不是所期望的值（在上面的例子中是 \(x_1\)）。更好的理解方式是把输入感知器看作根本不是感知器，而是一些特殊的单元，它们被简单地定义为输出所期望的值 \(x_1,x_2,\ldots\)。
+
+这个加法器的例子演示了如何用感知器网络来模拟一个包含许多与非门的电路。而由于与非门对于计算是通用的，由此可知感知器对于计算也是通用的。
+
+感知器的计算通用性既令人安心，又令人失望。令人安心是因为它告诉我们，感知器网络可以和任何其他计算装置一样强大。但它也令人失望，因为这让感知器看起来似乎只是一种新型的与非门。这算不上什么大新闻！
+
+然而，情况比这种观点所暗示的要好。事实证明，我们可以设计出学习算法，自动调整人工神经元网络的权重和偏置。这种调整是对外部刺激的响应，无需程序员的直接干预。这些学习算法使我们能够以一种与传统逻辑门截然不同的方式使用人工神经元。我们的神经网络不必明确地布置一个由与非门和其他门组成的电路，而是可以简单地学习去解决问题，有时甚至是那些直接设计传统电路会极其困难的问题。
+
+\hypertarget{sigmoid-neurons}{%
+\section{S 型神经元}\label{sigmoid-neurons}}
+
+学习算法听起来很棒。但我们怎样才能为神经网络设计出这样的算法呢？假设我们有一个感知器网络，希望用它来学习解决某个问题。例如，网络的输入可以是一幅扫描得到的手写数字图像的原始像素数据。我们希望网络学习到合适的权重和偏置，使网络的输出能对数字进行正确分类。为了理解学习是如何进行的，假设我们对网络中的某个权重（或偏置）做一个微小的改变。我们希望的是，权重的这个微小改变只会引起网络输出相应的微小改变。我们马上会看到，这一性质将使学习成为可能。示意性地，这就是我们想要的（显然这个网络太简单了，无法进行手写识别！）：
+\nndldiagram{figures/diagrams/p018-x228}{301.9pt}
+如果权重（或偏置）的微小改变确实只引起输出的微小改变，那么我们就可以利用这一事实来修改权重和偏置，让网络的行为更接近我们想要的方式。例如，假设网络错误地把一幅本应是“9”的图像分类为“8”。我们可以设法对权重和偏置做一个微小的改变，使网络更接近于把这幅图像分类为“9”。然后我们重复这个过程，一次又一次地改变权重和偏置，从而产生越来越好的输出。网络就在学习。
+
+问题在于，当网络包含感知器时，情况并非如此。实际上，网络中任何单个感知器的权重或偏置的微小改变，有时会导致该感知器的输出完全翻转，比如从 0 变为 1。这种翻转又可能导致网络其余部分的行为以某种非常复杂的方式完全改变。因此，虽然你的“9”现在可能被正确分类了，但网络在所有其他图像上的行为很可能已经以某种难以控制的方式完全改变了。这就使得我们很难看出如何逐步修改权重和偏置，让网络更接近期望的行为。也许有某种巧妙的方法可以绕过这个问题。但如何让感知器网络进行学习，并不是一目了然的。
+
+我们可以通过引入一种新型的人工神经元——S 型神经元——来克服这个问题。S 型神经元和感知器类似，但经过修改，使得权重和偏置的微小改变只会引起输出的微小改变。这正是让 S 型神经元网络能够学习的关键所在。
+
+好，让我来描述 S 型神经元。我们用描绘感知器的相同方式来描绘 S 型神经元：
+\nndldiagram{figures/diagrams/p019-x232}{173.6pt}
+和感知器一样，S 型神经元有输入 \(x_1, x_2, \ldots\)。但这些输入不只是 0 或 1，还可以取 0 和 1 之间的任意值。例如，\(0.638\ldots\) 就是 S 型神经元的一个有效输入。同样和感知器一样，S 型神经元对每个输入都有权重 \(w_1,w_2,\ldots\)，以及一个总的偏置 \(b\)。但它的输出不是 0 或 1，而是 \(\sigma(w\cdot x+b)\)，其中 \(\sigma\) 被称为 S 型函数（sigmoid function）\footnote{顺便提一下，\(\sigma\) 有时也被称为逻辑函数（logistic function），而这类新的神经元被称为逻辑神经元。记住这些术语是有用的，因为许多研究神经网络的人都在使用它们。不过，我们将沿用 sigmoid 这一术语。}，其定义为：
+\begin{equation}
+\sigma(z) \equiv \frac1{1+e^{-z}}.\tag{3}\label{eq:3}
+\end{equation}
+更明确地说，一个输入为 \(x_1\)、\(x_2\)、\(\ldots\)，权重为 \(w_1,w_2,\ldots\)，偏置为 \(b\) 的 S 型神经元的输出是
+\begin{equation}
+\frac1{1+\exp\left(-\sum_jw_jx_j-b\right)}.\tag{4}\label{eq:4}
+\end{equation}
+乍一看，S 型神经元和感知器似乎非常不同。如果你还不熟悉 S 型函数，它的代数形式可能显得晦涩难懂、令人生畏。实际上，感知器和 S 型神经元之间有很多相似之处，S 型函数的代数形式与其说是理解上的真正障碍，不如说只是一个技术细节。
+
+为了理解它和感知器模型的相似性，假设 \(z\equiv w\cdot x+b\) 是一个很大的正数。那么 \(e^{-z}\approx0\)，因此 \(\sigma(z)\approx 1\)。换句话说，当 \(z=w\cdot x+b\) 是很大的正数时，S 型神经元的输出近似为 1，正如感知器那样。另一方面，假设 \(z=w\cdot x+b\) 是一个绝对值很大的负数。那么 \(e^{-z}\to\infty\)，\(\sigma(z)\approx0\)。所以当 \(z=w\cdot x+b\) 是很大的负数时，S 型神经元的行为也非常近似于感知器。只有当 \(w\cdot x+b\) 取中等大小的值时，才会和感知器模型有较大的偏离。
+
+那么 \(\sigma\) 的代数形式呢？我们该如何理解它？实际上，\(\sigma\) 的确切形式并不那么重要——真正重要的是这个函数画出来的形状。这就是它的形状：
+\nndltikz{figures/tikz/ch1-plot01}
+这个形状是阶跃函数经过平滑后的版本：
+\nndltikz{figures/tikz/ch1-plot02}
+如果 \(\sigma\) 实际上是一个阶跃函数，那么 S 型神经元就会是一个感知器，因为其输出将根据 \(w\cdot x + b\) 是正还是负而为 1 或 0\footnote{实际上，当 \(w\cdot x+b = 0\) 时，感知器输出 0，而阶跃函数输出 1。所以严格地说，我们需要在那一点上修改阶跃函数。不过你明白这个意思。}。通过使用真正的 \(\sigma\) 函数，正如上面已经暗示的那样，我们得到了一个平滑化的感知器。确实，关键在于 \(\sigma\) 函数的平滑性，而不是它的具体形式。\(\sigma\) 的平滑性意味着权重的微小变化 \(\Delta{}w_j\) 和偏置的微小变化 \(\Delta{}b\) 会使神经元的输出产生一个微小的变化 \(\Delta\textrm{输出}\)。事实上，微积分告诉我们，\(\Delta\textrm{输出}\) 可以很好地近似为
+\begin{equation}
+\Delta\textrm{输出}\approx \sum_j\frac{\partial\textrm{输出}}{\partial w_j}\Delta w_j + \frac{\partial\textrm{输出}}{\partial b}\Delta b \tag{5}\label{eq:5}
+\end{equation}
+其中求和是对所有权重 \(w_j\) 进行的，而 \(\partial\textrm{输出}/\partial w_j\) 和 \(\partial\textrm{输出}/\partial b\) 分别表示输出对 \(w_j\) 和 \(b\) 的偏导数。如果你对偏导数不太熟悉，也不必惊慌！虽然上面这个满是偏导数的表达式看起来很复杂，但它其实说的是一件非常简单（而且是非常好的消息）的事情：\(\Delta\textrm{输出}\) 是权重和偏置的变化 \(\Delta w_j\) 和 \(\Delta b\) 的线性函数。这种线性使得我们很容易选择权重和偏置的微小变化，来实现输出上任何期望的微小变化。所以，虽然 S 型神经元在定性行为上和感知器有很多相同之处，但它们让我们更容易弄清楚改变权重和偏置会如何改变输出。
+
+如果真正重要的是 \(\sigma\) 的形状而不是它的确切形式，那么为什么要在方程 \eqref{eq:3} 中为 \(\sigma\) 使用这种特定的形式呢？实际上，在本书后面，我们偶尔会考虑输出为 \(f(w\cdot x + b)\) 的神经元，其中 \(f(\cdot)\) 是某个其他的\emph{激活函数}（activation function）。使用不同激活函数时，主要的变化在于方程 \eqref{eq:5} 中偏导数的具体值会改变。事实证明，当我们后面计算这些偏导数时，使用 \(\sigma\) 会简化代数运算，原因很简单：指数函数在求导时有着很好的性质。无论如何，\(\sigma\) 在神经网络的研究中被普遍使用，也是本书中最常用的激活函数。
+
+我们应该如何解释 S 型神经元的输出呢？显然，感知器和 S 型神经元的一个重大区别在于，S 型神经元不只输出 0 或 1。它们的输出可以是 0 和 1 之间的任何实数，所以像 0.173\(\ldots\) 和 0.689\(\ldots\) 这样的值都是合理的输出。这可能是有用的，例如，如果我们想用输出值来表示输入神经网络的图像中像素的平均强度。但有时这也可能带来麻烦。假设我们希望网络的输出表示“输入图像是 9”或“输入图像不是 9”。显然，如果输出像感知器那样是 0 或 1，做起来最容易。但在实践中，我们可以设定一个约定来处理这个问题，例如，规定把任何至少为 0.5 的输出解释为表示“9”，把任何小于 0.5 的输出解释为表示“不是 9”。每当我们使用这样的约定时，我都会明确说明，所以应该不会造成任何混淆。
+\nndlhead{练习}
+\begin{itemize}
+\item
+  \textbf{用 S 型神经元模拟感知器，第一部分} 假设我们把一个感知器网络中的所有权重和偏置都乘以一个正的常数 \(c > 0\)。证明网络的行为不会改变。
+\item
+  \textbf{用 S 型神经元模拟感知器，第二部分} 假设我们有和上一题相同的设置——一个感知器网络。还假设感知器网络的整体输入已经选定。我们不需要实际的输入值，只需要输入是固定的。假设权重和偏置使得网络中任何一个感知器的输入 \(x\) 都满足 \(w\cdot x + b \ne 0\)。现在把网络中的所有感知器替换为 S 型神经元，并把权重和偏置都乘以一个正的常数 \(c>0\)。证明在 \(c\to\infty\) 的极限下，这个 S 型神经元网络的行为与感知器网络完全相同。当某个感知器满足 \(w\cdot x+b=0\) 时，这一结论会怎样失效？
+\end{itemize}
+
+\hypertarget{the-architecture-of-neural-networks}{%
+\section{神经网络的架构}\label{the-architecture-of-neural-networks}}
+
+在下一节中，我将介绍一个能够很好地对手写数字进行分类的神经网络。作为准备，先解释一些术语会有所帮助，这些术语让我们可以为网络的不同部分命名。假设我们有这样一个网络：
+\nndldiagram{figures/diagrams/p022-x244}{245.5pt}
+如前所述，这个网络最左边的一层称为输入层，其中的神经元称为\emph{输入神经元}。最右边的一层，即\emph{输出}层，包含\emph{输出神经元}，在本例中只有一个输出神经元。中间这一层称为\emph{隐藏层}，因为这一层中的神经元既不是输入也不是输出。“隐藏”这个词听起来也许有点神秘——我第一次听到这个术语时，以为它一定有某种深刻的哲学或数学意义——但它真正的意思只不过是“既不是输入也不是输出”。上面的网络只有一个隐藏层，但有些网络有多个隐藏层。例如，下面这个四层网络有两个隐藏层：
+\nndldiagram{figures/diagrams/p023-x248}{370.1pt}
+有点令人困惑的是，由于历史原因，这种多层网络有时被称为\emph{多层感知器}（multilayer perceptron）或 \emph{MLP}，尽管它们是由 S 型神经元而不是感知器构成的。我在本书中不会使用 MLP 这个术语，因为我觉得它容易引起混淆，但我想提醒你它的存在。
+
+网络中输入层和输出层的设计通常比较直接。例如，假设我们试图判断一幅手写图像是否表示“9”。设计网络的一种自然方式是把图像像素的强度编码到输入神经元中。如果图像是 64 x 64 的灰度图像，那么我们就会有 \(4,096=64\times64\) 个输入神经元，其强度被适当地缩放到 0 和 1 之间。输出层只包含一个神经元，输出值小于 0.5 表示“输入图像不是 9”，大于 0.5 表示“输入图像是 9”。
+
+虽然神经网络输入层和输出层的设计通常比较直接，但隐藏层的设计可能颇具艺术性。特别地，不可能用几条简单的经验法则来概括隐藏层的设计过程。相反，神经网络的研究者们为隐藏层开发了许多设计上的启发式方法（heuristic），帮助人们让网络表现出他们想要的行为。例如，这些启发式方法可以帮助确定如何在隐藏层的数量和训练网络所需的时间之间进行权衡。在本书后面，我们会遇到几种这样的设计启发式方法。
+
+到目前为止，我们讨论的神经网络都是以一层的输出作为下一层的输入。这样的网络称为\emph{前馈}（feedforward）神经网络。这意味着网络中没有回路——信息总是向前传递，从不反馈。如果确实有回路，我们就会遇到 \(\sigma\) 函数的输入依赖于其输出的情况。这很难理解，所以我们不允许这样的回路。
+
+然而，也有一些人工神经网络模型中可以存在反馈回路。这些模型被称为循环神经网络（recurrent neural network）。这类模型的思想是让神经元在一段有限的时间内激活，然后进入静息状态。这种激活可以刺激其他神经元，它们可能稍后激活，同样持续一段有限的时间。这又会使更多的神经元激活，于是随着时间推移，我们会得到一连串级联的神经元激活。在这样的模型中，回路不会造成问题，因为一个神经元的输出只会在稍后的某个时刻影响它的输入，而不是立即影响。
+
+循环神经网络的影响力不如前馈网络，部分原因是循环网络的学习算法（至少到目前为止）还不够强大。但循环网络仍然非常有趣。它们在精神上比前馈网络更接近我们大脑的工作方式。而且，循环网络有可能解决一些前馈网络只能非常困难地解决的重要问题。不过，为了限定范围，本书将集中讨论应用更广泛的前馈网络。
+
+\hypertarget{a-simple-network-to-classify-handwritten-digits}{%
+\section{一个用于手写数字分类的简单网络}\label{a-simple-network-to-classify-handwritten-digits}}
+
+定义了神经网络之后，让我们回到手写识别。我们可以把识别手写数字的问题分成两个子问题。首先，我们希望有一种方法，能把包含许多数字的图像分割成一系列单独的图像，每幅图像只包含一个数字。例如，我们希望把图像
+\nndlimg{figures/pdf/p024-x162.png}{386.3pt}
+分割成六幅单独的图像，
+\nndlimg{figures/pdf/p024-x254.png}{390.6pt}
+我们人类能轻松解决这个\emph{分割问题}，但对计算机程序来说，正确地分割图像却很有挑战性。一旦图像被分割，程序接下来需要对每个单独的数字进行分类。例如，我们希望程序能识别出上面第一个数字，
+\nndlimg{figures/pdf/p025-x257.png}{19.2pt}
+是 5。
+
+我们将专注于编写一个程序来解决第二个问题，即对单个数字进行分类。我们这样做是因为，事实证明，一旦有了对单个数字进行分类的好方法，分割问题就不那么难解决了。解决分割问题的方法有很多。一种方法是尝试许多不同的分割方式，用单个数字分类器对每种尝试的分割进行打分。如果单个数字分类器对所有分段的分类都很有把握，这种尝试的分割就得高分；如果分类器在一个或多个分段上遇到很大困难，就得低分。其思想是，如果分类器在某处遇到困难，那很可能是因为分割方式选错了。这种思想及其他变体可以相当好地解决分割问题。所以，我们不去操心分割问题，而是集中精力开发一个能够解决更有趣也更困难的问题的神经网络，即识别单个手写数字。
+
+为了识别单个数字，我们将使用一个三层神经网络：
+\nndldiagram{figures/diagrams/p026-x260}{332.9pt}
+网络的输入层包含对输入像素值进行编码的神经元。正如下一节将讨论的那样，我们网络的训练数据将由许多 28 x 28 像素的扫描手写数字图像组成，所以输入层包含 \(784=28\times28\) 个神经元。为简单起见，我在上图中省略了 784 个输入神经元中的大部分。输入像素是灰度的，值 0.0 表示白色，值 1.0 表示黑色，中间的值表示逐渐加深的灰色。
+
+网络的第二层是一个隐藏层。我们用 \(n\) 表示这个隐藏层中神经元的数量，并将对 \(n\) 的不同取值进行实验。图中的例子展示了一个很小的隐藏层，只包含 \(n=15\) 个神经元。
+
+网络的输出层包含 10 个神经元。如果第一个神经元激活，即输出 \(\approx 1\)，就表明网络认为这个数字是 0。如果第二个神经元激活，就表明网络认为这个数字是 1。依此类推。更准确地说，我们把输出神经元从 0 到 9 编号，并找出哪个神经元的激活值最高。如果那个神经元是，比如说，6 号神经元，那么我们的网络就会猜测输入的数字是 6。其他输出神经元也依此类推。
+
+你可能会问，为什么我们要用 10 个输出神经元。毕竟，网络的目标是告诉我们哪个数字（0、1、2、\(\ldots\)、9）对应于输入图像。一种看起来很自然的做法是只用 4 个输出神经元，把每个神经元看作取一个二进制值，取决于该神经元的输出更接近 0 还是 1。四个神经元足以编码答案，因为 \(2^4=16\) 大于输入数字可能的 10 个取值。那我们的网络为什么要用 10 个神经元呢？这不是很低效吗？最终的理由是经验性的：我们可以尝试这两种网络设计，结果表明，对于这个特定问题，有 10 个输出神经元的网络比有 4 个输出神经元的网络能更好地学会识别数字。但这仍让我们好奇，为什么使用 10 个输出神经元效果更好。是否有某种启发式方法能事先告诉我们，应该使用 10 输出的编码而不是 4 输出的编码？
+
+为了理解我们为什么这样做，从基本原理出发思考神经网络在做什么会有所帮助。首先考虑使用 10 个输出神经元的情况。让我们把注意力集中在第一个输出神经元上，也就是试图判断数字是否为 0 的那个神经元。它通过权衡来自隐藏层神经元的证据来做到这一点。那些隐藏神经元在做什么呢？为了便于讨论，我们假设隐藏层中的第一个神经元检测图像中是否存在如下的图形：
+\nndlimg{figures/pdf/p027-x264.png}{308.1pt}
+它可以通过对与该图形重叠的输入像素赋予较大的权重、对其他输入只赋予较小的权重来做到这一点。类似地，为了便于讨论，我们假设隐藏层中的第二、第三和第四个神经元分别检测是否存在下列图形：
+\nndlimg{figures/pdf/p028-x268.png}{394.3pt}
+你可能已经猜到，这四幅图形合在一起，就构成了我们在前面那行数字中看到的 0：
+\nndlimg{figures/pdf/p028-x269.png}{306.9pt}
+所以，如果这四个隐藏神经元都激活了，我们就可以得出结论：这个数字是 0。当然，这并不是我们得出图像是 0 的唯一证据——我们完全可以通过许多其他方式得到一个 0（比如，通过上述图像的平移，或轻微的变形）。但至少可以有把握地说，在这种情况下我们会得出输入是 0 的结论。
+
+假设神经网络以这种方式运作，我们就可以对网络为什么最好有 10 个输出而不是 4 个给出一个合理的解释。如果我们有 4 个输出，那么第一个输出神经元将试图判断数字的最高有效位是什么。而要把这个最高有效位和上面那样的简单形状联系起来，并没有什么简单的办法。很难想象会有什么好的历史原因，使数字的组成形状与（比如说）输出中的最高有效位密切相关。
+
+话虽如此，这一切只是一种启发式的说法。没有什么规定说三层神经网络必须按照我描述的方式运作，由隐藏神经元去检测简单的组成形状。也许一个聪明的学习算法会找到某种权重分配，让我们只用 4 个输出神经元就够了。但作为一种启发式方法，我所描述的思考方式相当管用，可以在设计好的神经网络架构时为你节省大量时间。
+\nndlhead{练习}
+\begin{itemize}
+\item
+  通过在上面的三层网络中额外加一层，可以确定一个数字的按位表示。额外的这一层把上一层的输出转换为二进制表示，如下图所示。为新的输出层找出一组权重和偏置。假设前 3 层神经元满足：第三层（即旧的输出层）中正确输出的激活值至少为 0.99，错误输出的激活值小于 0.01。
+\nndldiagram{figures/diagrams/p029-x273}{337.9pt}
+\end{itemize}
+
+\hypertarget{learning-with-gradient-descent}{%
+\section{使用梯度下降算法进行学习}\label{learning-with-gradient-descent}}
+
+既然我们已经有了神经网络的设计，它要怎样学习识别数字呢？我们首先需要的是一个用来学习的数据集——即所谓的训练数据集。我们将使用 \href{http://yann.lecun.com/exdb/mnist/}{MNIST 数据集}，它包含数万幅扫描的手写数字图像，以及它们正确的分类。MNIST 这个名字来源于它是由美国国家标准与技术研究院（NIST）收集的两个数据集经过修改（modified）的子集。这是 MNIST 中的一些图像：
+\nndlimg{figures/pdf/p030-x254.png}{390.6pt}
+可以看到，这些数字其实就是本章开头作为识别挑战展示的那些数字。当然，在测试网络时，我们会让它识别不在训练集中的图像！
+
+MNIST 数据分为两部分。第一部分包含 60,000 幅用作训练数据的图像。这些图像是扫描得到的 250 人的手写样本，其中一半是美国人口普查局的员工，另一半是高中生。图像是灰度的，大小为 28 x 28 像素。MNIST 数据集的第二部分是 10,000 幅用作测试数据的图像。同样，它们也是 28 x 28 的灰度图像。我们将使用测试数据来评估神经网络学习识别数字的效果。为了使之成为对性能的良好测试，测试数据取自与原始训练数据不同的另外 250 人（尽管仍然是人口普查局员工和高中生各占一半）。这有助于让我们相信，系统能够识别它在训练期间没有见过其笔迹的人所写的数字。
+
+我们用记号 \(x\) 表示一个训练输入。把每个训练输入 \(x\) 看作一个 \(28\times28=784\) 维的向量会比较方便。向量中的每个元素表示图像中单个像素的灰度值。我们用 \(y=y(x)\) 表示对应的期望输出，其中 \(y\) 是一个 10 维向量。例如，如果某个训练图像 \(x\) 表示的是 6，那么 \(y(x)=(0,0,0,0,0,0,1,0,0,0)^T\) 就是网络的期望输出。注意这里的 \(T\) 是转置操作，把一个行向量变成一个普通的（列）向量。
+
+我们想要的是一个算法，能让我们找到权重和偏置，使得对于所有训练输入 \(x\)，网络的输出都能近似 \(y(x)\)。为了量化我们实现这一目标的程度，我们定义一个代价函数（cost function）\footnote{有时也被称为损失函数（loss function）或目标函数（objective function）。本书中我们始终使用代价函数这个术语，但你应当留意其他术语，因为它们在研究论文和其他关于神经网络的讨论中经常使用。}：
+\begin{equation}
+C(w,b) \equiv\frac1{2n}\sum_x\|y(x)-a\|^2
+\tag{6}\label{eq:6}
+\end{equation}
+这里，\(w\) 表示网络中所有权重的集合，\(b\) 表示所有的偏置，\(n\) 是训练输入的总数，\(a\) 是输入为 \(x\) 时网络输出的向量，求和是对所有训练输入 \(x\) 进行的。当然，输出 \(a\) 依赖于 \(x\)、\(w\) 和 \(b\)，但为了保持记号简洁，我没有明确标出这种依赖关系。记号 \(\|v\|\) 只是表示向量 \(v\) 通常的长度函数。我们把 \(C\) 称为\emph{二次}代价函数；它有时也被称为\emph{均方误差}（mean squared error），或者简称 MSE。观察二次代价函数的形式，我们可以看到 \(C(w,b)\) 是非负的，因为求和中的每一项都是非负的。此外，恰好当对于所有训练输入 \(x\)，\(y(x)\) 都近似等于输出 \(a\) 时，代价 \(C(w,b)\) 会变小，即 \(C(w,b)\approx0\)。所以，如果训练算法能找到使 \(C(w,b)\approx0\) 的权重和偏置，它就做得很好。相反，当 \(C(w,b)\) 很大时，它就做得不好——这意味着对于大量输入，\(y(x)\) 与输出 a 相差很远。所以训练算法的目标是把代价 \(C(w,b)\) 作为权重和偏置的函数进行最小化。换句话说，我们想要找到一组权重和偏置，使代价尽可能小。我们将使用一种称为\emph{梯度下降}（gradient descent）的算法来做到这一点。
+
+为什么要引入二次代价呢？毕竟，我们最关心的不就是网络正确分类的图像数量吗？为什么不直接最大化这个数量，而要去最小化像二次代价这样的替代量呢？问题在于，正确分类的图像数量不是网络中权重和偏置的平滑函数。在大多数情况下，对权重和偏置做微小的改变，根本不会改变正确分类的训练图像数量。这使得我们很难弄清楚如何改变权重和偏置来提高性能。如果改用像二次代价这样的平滑代价函数，事实证明，很容易弄清楚如何对权重和偏置做微小的改变，从而使代价得到改善。这就是为什么我们首先专注于最小化二次代价，之后才会去检验分类准确率。
+
+即使认定我们要使用一个平滑的代价函数，你可能仍然会问，为什么我们要选择方程 \eqref{eq:6} 中使用的二次函数。这难道不是一个相当随意的选择吗？如果选择不同的代价函数，也许我们会得到一组完全不同的使代价最小的权重和偏置？这是一个合理的担忧，后面我们会重新审视代价函数，并做一些修改。不过，方程 \eqref{eq:6} 中的二次代价函数对于理解神经网络学习的基础完全够用，所以现在我们先沿用它。
+
+总结一下，我们训练神经网络的目标是找到使二次代价函数 \(C(w,b)\) 最小的权重和偏置。这是一个适定的问题，但按目前的表述方式，其中有很多分散注意力的结构——把 \(w\) 和 \(b\) 解释为权重和偏置、潜伏在背后的 \(\sigma\) 函数、网络架构的选择、MNIST，等等。事实证明，只要忽略其中大部分结构，只专注于最小化这一方面，我们就能理解非常多的东西。所以，现在我们暂时完全忘掉代价函数的具体形式、它与神经网络的联系等等。我们设想自己只是得到了一个多元函数，并想要最小化这个函数。我们将发展一种叫做梯度下降的技术，用来解决这类最小化问题。然后，我们再回到神经网络中想要最小化的那个具体函数。
+
+好，假设我们要最小化某个函数 \(C(v)\)。它可以是任意一个多元实值函数，\(v=v_1,v_2,\ldots\)。注意我用 \(v\) 代替了记号 \(w\) 和 \(b\)，以强调它可以是任意函数——我们不再特别地在神经网络的背景下思考。为了最小化 \(C(v)\)，把 \(C\) 想象成只有两个变量的函数会有所帮助，我们称这两个变量为 \(v_1\) 和 \(v_2\)：
+\nndlimg{figures/pdf/p033-x287.png}{503.4pt}
+我们想要的是找到 \(C\) 取得全局最小值的位置。当然，对于上面画出的函数，我们可以目测图像找到最小值。从这个意义上说，我展示的函数也许有点过于简单了！一般的函数 \(C\) 可能是一个复杂的多元函数，通常无法仅凭目测图像就找到最小值。
+
+解决这个问题的一种方法是用微积分来尝试解析地求出最小值。我们可以计算导数，然后尝试用它们找出 \(C\) 取得极值的地方。运气好的话，当 \(C\) 只是一个或少数几个变量的函数时，这种方法可能奏效。但当变量多得多时，它就会变成一场噩梦。而对于神经网络，我们往往需要多得多的变量——最大的神经网络的代价函数以极其复杂的方式依赖于数十亿个权重和偏置。用微积分来最小化这样的函数根本行不通！
+
+（在断言把 \(C\) 想象成只有两个变量的函数会帮助我们理解之后，我却在两段话中两次反过来说：“嘿，可如果它是远多于两个变量的函数呢？”对此我很抱歉。请相信我，把 \(C\) 想象成两个变量的函数确实很有帮助。只是有时这幅图景会失效，而上面两段正是在处理这种失效的情形。好的数学思考常常需要在多种直观图景之间来回切换，学会判断什么时候适合使用哪一幅图景，什么时候不适合。）
+
+\protect\hypertarget{gradient_descent}{}{} 好吧，微积分行不通。幸运的是，有一个优美的类比，它提示了一种相当有效的算法。我们先把函数想象成一个山谷。只要你对着上面的图稍微眯一下眼，这应该不难想象。我们想象有一个小球沿着山谷的斜坡滚下。日常经验告诉我们，小球最终会滚到谷底。也许我们可以用这个想法来找到函数的最小值？我们随机地为一个（想象中的）小球选择一个起点，然后模拟小球滚到谷底的运动。我们可以简单地通过计算 \(C\) 的导数（或许还有一些二阶导数）来进行这种模拟——这些导数会告诉我们山谷局部“形状”的一切信息，因此也就知道小球应该怎样滚动。
+
+根据我刚才写的内容，你可能以为我们要试着写出小球的牛顿运动方程，考虑摩擦力和重力的影响等等。实际上，我们不会那么认真地对待小球滚动的类比——我们是在设计一个最小化 \(C\) 的算法，而不是开发一个对物理定律的精确模拟！小球的视角是为了激发我们的想象力，而不是束缚我们的思维。所以，与其陷入物理学的种种繁琐细节，不如简单地问问自己：如果让我们当一天上帝，可以自己制定物理定律，规定小球应该如何滚动，那么我们可以选择什么样的运动定律，使得小球总是滚到谷底呢？
+
+为了使这个问题更精确，让我们想想，当我们把小球在 \(v_1\) 方向上移动一个小量 \(\Delta v_1\)、在 \(v_2\) 方向上移动一个小量 \(\Delta v_2\) 时会发生什么。微积分告诉我们，\(C\) 的变化如下：
+\begin{equation}
+\Delta C \approx \frac{\partial C}{\partial v_1} \Delta v_1 + \frac{\partial C}{\partial v_2} \Delta v_2.
+\tag{7}\label{eq:7}
+\end{equation}
+我们要找到一种选择 \(\Delta v_1\) 和 \(\Delta v_2\) 的方法，使 \(\Delta C\) 为负；也就是说，我们选择它们，使小球滚落到山谷中。为了弄清如何做出这样的选择，把 \(\Delta v\) 定义为 \(v\) 的变化向量会有帮助，\(\Delta v \equiv (\Delta v_1, \Delta v_2)^T\)，其中 \(T\) 同样是转置操作，把行向量变成列向量。我们还把 \(C\) 的\emph{梯度}（gradient）定义为偏导数组成的向量 \(\left(\frac{\partial C}{\partial v_1}, \frac{\partial C}{\partial v_2}\right)^T\)。我们用 \(\nabla C\) 表示梯度向量，即：
+\begin{equation}
+\nabla C \equiv \left( \frac{\partial C}{\partial v_1}, \frac{\partial C}{\partial v_2} \right)^T.
+\tag{8}\label{eq:8}
+\end{equation}
+稍后我们将用 \(\Delta{}v\) 和梯度 \(\nabla C\) 来重写变化量 \(\Delta C\)。不过在此之前，我想澄清一点，这一点有时会让人对梯度感到困惑。第一次遇到 \(\nabla C\) 这个记号时，人们有时会想，应该如何理解 \(\nabla\) 这个符号。\(\nabla C\) 究竟是什么意思？实际上，完全可以把 \(\nabla C\) 看作一个单一的数学对象——上面定义的那个向量——只不过恰好用两个符号来书写。按照这种观点，\(\nabla C\) 只是一种记号上的“挥旗示意”，告诉你“嘿，\(\nabla C\) 是一个梯度向量”。也有更高级的观点，把 \(\nabla C\) 看作一个独立的数学实体（例如一个微分算子），但我们不需要这样的观点。
+
+有了这些定义，\(\Delta C\) 的表达式 (7) 可以改写为
+\begin{equation}
+\Delta C \approx \nabla C \cdot \Delta v
+\tag{9}\label{eq:9}
+\end{equation}
+这个方程有助于解释为什么 \(\nabla C\) 被称为梯度向量：\(\nabla C\) 把 \(v\) 的变化与 \(C\) 的变化联系起来，这正是我们期望一个叫做梯度的东西所做的。但这个方程真正令人兴奋的地方在于，它让我们看到如何选择 \(\Delta v\) 使 \(\Delta C\) 为负。具体来说，假设我们选择
+\begin{equation}
+\Delta v = -\eta \nabla C,
+\tag{10}\label{eq:10}
+\end{equation}
+其中 \(\eta\) 是一个小的正参数（称为\emph{学习率}，learning rate）。那么方程 \eqref{eq:9} 告诉我们 \(\Delta C \approx -\eta \nabla C \cdot \nabla C = -\eta \|\nabla C\|^2\)。由于 \(\| \nabla C\|^2 \geq 0\)，这就保证了 \(\Delta C \leq 0\)，也就是说，如果我们按照 (10) 中的方法改变 \(v\)，\(C\) 将总是减小，绝不会增大。（当然，这是在方程 \eqref{eq:9} 的近似成立的范围内。）这正是我们想要的性质！因此，我们将用方程 \eqref{eq:10} 来定义梯度下降算法中小球的“运动定律”。也就是说，我们用方程 \eqref{eq:10} 计算出 \(\Delta v\) 的值，然后把小球的位置 \(v\) 移动这么多：
+\begin{equation}
+v \to v' = v -\eta \nabla C. \tag{11}\label{eq:11}
+\end{equation}
+然后我们再次使用这个更新规则，进行下一次移动。如果我们不断地这样做，一次又一次，我们就会不断减小 \(C\)，直到——我们希望——到达全局最小值。
+
+总结一下，梯度下降算法的工作方式就是反复计算梯度 \(\nabla C\)，然后沿着相反的方向移动，沿着山谷的斜坡“落下”。我们可以这样形象地表示：
+\nndlimg{figures/pdf/p036-x294.png}{503.4pt}
+注意，按照这个规则，梯度下降并没有重现真实的物理运动。在现实中，小球有动量，动量可能使它横穿斜坡，甚至（暂时地）滚上坡。只有在摩擦力的作用显现之后，小球才一定会滚落到山谷中。相比之下，我们选择 \(\Delta v\) 的规则只是说“马上往下走”。这仍然是寻找最小值的一个相当好的规则！
+
+为了让梯度下降正确地工作，我们需要把学习率 \(\eta\) 选得足够小，使方程 \eqref{eq:9} 是一个好的近似。否则，我们最终可能会得到 \(\Delta C > 0\)，这显然不好！同时，我们也不希望 \(\eta\) 太小，因为那会使变化量 \(\Delta v\) 非常微小，从而梯度下降算法会运行得非常慢。在实际的实现中，\(\eta\) 通常是可变的，以使方程 \eqref{eq:9} 仍然是一个好的近似，而算法又不至于太慢。我们稍后会看到这是如何做到的。
+
+我已经解释了当 \(C\) 只是两个变量的函数时的梯度下降。但实际上，即使 \(C\) 是多得多的变量的函数，一切也同样适用。具体来说，假设 \(C\) 是 \(m\) 个变量 \(v_1, \ldots,v_m\) 的函数。那么由一个微小变化 \(\Delta v = (\Delta v_1, \ldots, \Delta v_m)^T\) 引起的 \(C\) 的变化 \(\Delta C\) 是
+\begin{equation}
+\Delta C \approx \nabla C \cdot \Delta v,
+\tag{12}\label{eq:12}
+\end{equation}
+其中梯度 \(\nabla C\) 是向量
+\begin{equation}
+\nabla C \equiv \left(\frac{\partial C}{\partial v_1}, \ldots, \frac{\partial C}{\partial v_m}\right)^T.
+\tag{13}\label{eq:13}
+\end{equation}
+和两个变量的情况一样，我们可以选择
+\begin{equation}
+\Delta v = -\eta \nabla C, \tag{14}\label{eq:14}
+\end{equation}
+这样就能保证我们关于 \(\Delta C\) 的（近似）表达式 (12) 为负。这给了我们一种沿着梯度走到最小值的方法，即使 \(C\) 是多元函数也是如此，方法是反复应用更新规则
+\begin{equation}
+v \rightarrow v' = v-\eta \nabla C.
+\tag{15}\label{eq:15}
+\end{equation}
+你可以把这个更新规则看作梯度下降算法的\emph{定义}。它给了我们一种反复改变位置 \(v\) 来寻找函数 \(C\) 最小值的方法。这个规则并不总是有效——有几种情况可能出错，阻碍梯度下降找到 \(C\) 的全局最小值，我们会在后面的章节中回过头来探讨这一点。但在实践中，梯度下降往往效果极好，在神经网络中我们会发现，它是最小化代价函数、从而帮助网络学习的一种强有力的方法。
+
+事实上，在某种意义上，梯度下降甚至是寻找最小值的最优策略。假设我们试图在位置上做一次移动 \(\Delta v\)，以使 \(C\) 尽可能多地减小。这等价于最小化 \(\Delta C \approx \nabla C \cdot \Delta v\)。我们限制移动的大小，使 \(\|\Delta v\| = \epsilon\)，其中 \(\epsilon > 0\) 是某个固定的小量。换句话说，我们希望移动是固定大小的一小步，并且我们在寻找能使 \(C\) 减小得最多的移动方向。可以证明，使 \(\nabla C \cdot \Delta v\) 最小的 \(\Delta v\) 是 \(\Delta v = - \eta \nabla C\)，其中 \(\eta = \epsilon / \|\nabla C\|\) 由大小约束 \(\|\Delta v\| = \epsilon\) 决定。所以，梯度下降可以看作是沿着能立即最大程度减小 \(C\) 的方向迈出小步的一种方法。
+\nndlhead{练习}
+\begin{itemize}
+\item
+  证明上一段的断言。提示：如果你还不熟悉\href{http://en.wikipedia.org/wiki/Cauchy\%E2\%80\%93Schwarz_inequality}{柯西-施瓦茨不等式}，熟悉一下它可能会有帮助。
+\item
+  我已经解释了当 \(C\) 是两个变量的函数以及多于两个变量的函数时的梯度下降。当 \(C\) 只是一个变量的函数时会发生什么？你能对一维情况下梯度下降在做什么给出一个几何解释吗？
+\end{itemize}
+
+人们研究过梯度下降的许多变体，包括一些更贴近真实物理小球的变体。这些模仿小球的变体有一些优点，但也有一个重大缺点：它们需要计算 \(C\) 的二阶偏导数，而这可能代价相当高。为了理解为什么代价高，假设我们想计算所有的二阶偏导数 \(\partial^2 C/ \partial v_j \partial v_k\)。如果有一百万个这样的 \(v_j\) 变量，那我们就需要计算大约一万亿（即一百万的平方）个二阶偏导数\footnote{实际上大约是五千亿个，因为 \(\partial^2 C/ \partial v_j \partial v_k = \partial^2 C/ \partial v_k \partial v_j\)。不过你明白这个意思。}！这在计算上将代价高昂。话虽如此，有一些技巧可以避免这类问题，寻找梯度下降的替代方法也是一个活跃的研究领域。但在本书中，我们将把梯度下降（及其变体）作为神经网络学习的主要方法。
+
+我们如何应用梯度下降在神经网络中进行学习呢？其思想是利用梯度下降来寻找使方程 \eqref{eq:6} 中代价最小的权重 \(w_k\) 和偏置 \(b_l\)。为了看清楚这是如何工作的，让我们重新表述梯度下降的更新规则，用权重和偏置代替变量 \(v_j\)。换句话说，我们的“位置”现在由分量 \(w_k\) 和 \(b_l\) 组成，而梯度向量 \(\nabla C\) 则有相应的分量 \(\partial C/\partial w_k\) 和 \(\partial C / \partial b_l\)。把梯度下降的更新规则写成分量形式，我们有
+\begin{equation}
+w_k  \to w_k' = w_k-\eta \frac{\partial C}{\partial w_k} \tag{16}\label{eq:16}
+\end{equation}\begin{equation}
+b_l  \to b_l' = b_l-\eta \frac{\partial C}{\partial b_l}.\tag{17}\label{eq:17}
+\end{equation}
+通过反复应用这个更新规则，我们就可以“滚下山坡”，并有望找到代价函数的最小值。换句话说，这是一个可以用来在神经网络中进行学习的规则。
+
+应用梯度下降规则时会遇到一些挑战。我们将在后面的章节中深入探讨这些挑战。但现在我只想提一个问题。为了理解这个问题是什么，让我们回头看看方程 \eqref{eq:6} 中的二次代价。注意这个代价函数的形式是 \(C = \frac{1}{n} \sum_x C_x\)，也就是说，它是单个训练样本的代价 \(C_x \equiv \frac{\|y(x)-a\|^2}{2}\) 的平均值。在实践中，为了计算梯度 \(\nabla C\)，我们需要为每个训练输入 \(x\) 分别计算梯度 \(\nabla C_x\)，然后求它们的平均值，\(\nabla C = \frac{1}{n}\sum_x \nabla C_x\)。不幸的是，当训练输入的数量非常大时，这可能要花很长时间，因而学习会很慢。
+
+一种称为\emph{随机梯度下降}（stochastic gradient descent）的思想可以用来加速学习。其思想是通过为一小批随机选取的训练输入计算 \(\nabla C_x\) 来估算梯度 \(\nabla C\)。事实证明，通过对这一小批样本求平均，我们可以快速得到真实梯度 \(\nabla C\) 的一个很好的估计，这有助于加速梯度下降，从而加速学习。
+
+更精确地说，随机梯度下降的工作方式是随机地选出少量的 \(m\) 个训练输入。我们把这些随机训练输入标记为 \(X_1,X_2,\ldots,X_m\)，并称之为一个小批量数据（mini-batch）。只要样本大小 \(m\) 足够大，我们预期 \(\nabla C_{X_j}\) 的平均值会大致等于所有 \(\nabla C_x\) 的平均值，即
+\begin{equation}
+\frac{\sum_{j=1}^m \nabla C_{X_{j}}}{m} \approx \frac{\sum_x \nabla C_x}{n} = \nabla C,
+\tag{18}\label{eq:18}
+\end{equation}
+其中第二个求和是对全部训练数据进行的。交换两边，我们得到
+\begin{equation}
+\nabla C \approx \frac{1}{m} \sum_{j=1}^m \nabla C_{X_{j}},
+\tag{19}\label{eq:19}
+\end{equation}
+这证实了我们可以只计算随机选取的小批量数据的梯度来估算整体梯度。
+
+为了把这一点明确地与神经网络中的学习联系起来，假设 \(w_k\) 和 \(b_l\) 表示神经网络中的权重和偏置。那么随机梯度下降的工作方式是：随机选出一个小批量的训练输入，并用它们进行训练，
+\begin{equation}
+w_k  \rightarrow w_k' = w_k-\frac{\eta}{m} \sum_j \frac{\partial C_{X_j}}{\partial w_k}\tag{20}\label{eq:20}
+\end{equation}\begin{equation}
+b_l  \rightarrow b_l' = b_l-\frac{\eta}{m} \sum_j \frac{\partial C_{X_j}}{\partial b_l}\tag{21}\label{eq:21},
+\end{equation}
+其中求和是对当前小批量数据中的所有训练样本 \(X_j\) 进行的。然后我们再随机选出另一个小批量数据并用它们训练。依此类推，直到用完所有训练输入，这被称为完成了一个训练\emph{迭代期}（epoch）。到那时，我们再开始一个新的训练迭代期。
+
+顺便说一下，值得注意的是，关于代价函数以及权重和偏置的小批量更新如何缩放，存在不同的约定。在方程 \eqref{eq:6} 中，我们用因子 \(\frac1n\) 对整个代价函数进行了缩放。人们有时会省略 \(\frac1n\)，对单个训练样本的代价求和而不是求平均。当事先不知道训练样本的总数时，这特别有用。例如，如果有更多的训练数据在实时生成，就会出现这种情况。同样地，小批量更新规则 (20) 和 (21) 有时也会省略求和前面的 \(\frac1m\) 项。从概念上讲，这没什么区别，因为它等价于对学习率 \(\eta\) 进行缩放。但在详细比较不同的工作时，需要留意这一点。
+
+我们可以把随机梯度下降想象成政治民意调查：对一个小批量数据进行抽样，比对全部数据应用梯度下降要容易得多，正如进行一次民意调查比举行一次完整的选举要容易得多。例如，如果我们有一个大小为 \(n\)=60,000 的训练集（就像 MNIST 那样），并选择（比如说）\(m=10\) 的小批量大小，这意味着在估算梯度时我们将获得 6,000 倍的加速！当然，这个估计不会是完美的——会有统计上的波动——但它不需要是完美的：我们真正关心的只是朝着一个有助于减小 \(C\) 的大致方向移动，这意味着我们不需要精确地计算梯度。在实践中，随机梯度下降是神经网络学习中常用且强大的技术，也是本书中我们将要发展的大多数学习技术的基础。
+
+\textbf{练习}
+
+\begin{itemize}
+\tightlist
+\item
+  梯度下降的一种极端形式是把小批量大小设为 1。也就是说，给定一个训练输入 \(x\)，我们按照规则 \(w_k \to w_k' = w_k - \eta \partial C_x / \partial w_k\) 和 \(b_l \to b_l' =	b_l - \eta \partial C_x / \partial b_l\) 来更新权重和偏置。然后我们选择另一个训练输入，再次更新权重和偏置。依此类推，反复进行。这个过程被称为在线学习（online learning）或增量学习（incremental learning）。在在线学习中，神经网络每次只从一个训练输入中学习（就像人类一样）。与小批量大小为（比如说）20 的随机梯度下降相比，说出在线学习的一个优点和一个缺点。
+\end{itemize}
+
+在结束本节之前，让我讨论一个有时会困扰梯度下降初学者的问题。在神经网络中，代价 \(C\) 当然是许多变量——所有权重和偏置——的函数，因此在某种意义上定义了一个非常高维空间中的曲面。有些人会陷入这样的想法：“嘿，我必须能把这些额外的维度都形象化地想象出来。”他们可能开始担心：“我连四维都无法想象，更不用说五维（或五百万维）了。”他们是不是缺少某种特殊的能力，某种“真正的”超级数学家才具备的能力？答案当然是否定的。即使是大多数职业数学家，也不能很好地想象四维空间，甚至完全无法想象。他们使用的诀窍是发展出其他方法来表示正在发生的事情。这正是我们上面所做的：我们用 \(\Delta C\) 的代数（而不是可视化）表示来弄清楚如何移动才能减小 \(C\)。善于在高维空间中思考的人，脑中有一个包含许多这类不同技巧的“库”；我们的代数技巧只是其中一个例子。这些技巧可能没有我们在想象三维空间时所习惯的那种简单性，但一旦你建立起这样的技巧库，就能相当擅长在高维空间中思考。我在这里不再深入讨论，但如果你感兴趣，也许会喜欢阅读这篇讨论职业数学家用来思考高维空间的一些技巧的文章。虽然其中讨论的一些技巧相当复杂，但最精彩的大部分内容都是直观易懂的，任何人都可以掌握。
+
+\hypertarget{implementing-our-network-to-classify-digits}{%
+\section{实现我们的网络来分类数字}\label{implementing-our-network-to-classify-digits}}
+
+好了，让我们编写一个程序，使用随机梯度下降和 MNIST 训练数据来学习识别手写数字。我们将用一个简短的 Python（2.7）程序来实现，只有 74 行代码！我们首先需要获取 MNIST 数据。如果你使用 git，可以通过克隆本书的代码仓库来获得数据，
+\begin{lstlisting}
+git clone https://github.com/mnielsen/neural-networks-and-deep-learning.git
+\end{lstlisting}
+如果你不使用 git，可以从\href{https://github.com/mnielsen/neural-networks-and-deep-learning/archive/master.zip}{这里}下载数据和代码。
+
+顺便说一下，前面描述 MNIST 数据时，我说它被分成 60,000 幅训练图像和 10,000 幅测试图像。这是 MNIST 的官方描述。实际上，我们将以稍微不同的方式划分数据。我们保留测试图像不变，但把 60,000 幅图像的 MNIST 训练集分成两部分：一部分包含 50,000 幅图像，用来训练神经网络；另一部分是单独的 10,000 幅图像的验证集。本章中我们不会使用验证数据，但在本书后面，我们会发现它在确定如何设置神经网络的某些超参数（hyper-parameter）时很有用——比如学习率等，这些不是由学习算法直接选择的。虽然验证数据不是原始 MNIST 规范的一部分，但许多人都以这种方式使用 MNIST，而且在神经网络中使用验证数据也很常见。从现在起，当我提到“MNIST 训练数据”时，指的是我们的 50,000 幅图像的数据集，而不是原来的 60,000 幅图像的数据集\footnote{如前所述，MNIST 数据集基于美国国家标准与技术研究院（NIST）收集的两个数据集。为了构建 MNIST，Yann LeCun、Corinna Cortes 和 Christopher J. C. Burges 对 NIST 数据集进行了精简，并转换成更方便的格式。更多细节参见\href{http://yann.lecun.com/exdb/mnist/}{这个链接}。我的仓库中的数据集采用了一种便于用 Python 加载和处理 MNIST 数据的形式。我从蒙特利尔大学的 LISA 机器学习实验室获得了这种特定形式的数据（\href{http://www.deeplearning.net/tutorial/gettingstarted.html}{链接}）。}。
+
+除了 MNIST 数据，我们还需要一个叫做 Numpy 的 Python 库，用来进行快速的线性代数运算。如果你还没有安装 Numpy，可以从\href{http://www.scipy.org/install.html}{这里}获取。
+
+在给出完整代码之前，让我先解释一下神经网络代码的核心特性。核心是一个 \texttt{Network} 类，我们用它来表示一个神经网络。下面是我们用来初始化 Network 对象的代码：
+\begin{lstlisting}
+class Network(object):
+
+    def __init__(self, sizes):
+        self.num_layers = len(sizes)
+        self.sizes = sizes
+        self.biases = [np.random.randn(y, 1) for y in sizes[1:]]
+        self.weights = [np.random.randn(y, x)
+                        for x, y in zip(sizes[:-1], sizes[1:])]
+\end{lstlisting}
+在这段代码中，列表 \texttt{sizes} 包含各层的神经元数量。例如，如果我们想创建一个第一层有 2 个神经元、第二层有 3 个神经元、最后一层有 1 个神经元的 \texttt{Network} 对象，可以用这样的代码：
+\begin{lstlisting}
+net = Network([2, 3, 1])
+\end{lstlisting}
+\texttt{Network} 对象中的偏置和权重都是随机初始化的，使用 Numpy 的 \texttt{np.\allowbreak{}random.\allowbreak{}randn} 函数生成均值为 0、标准差为 1 的高斯分布。这种随机初始化为随机梯度下降算法提供了一个起点。在后面的章节中，我们会找到更好的初始化权重和偏置的方法，但目前这样就够了。注意，Network 的初始化代码假设第一层神经元是输入层，并且不为这些神经元设置任何偏置，因为偏置只在计算后面各层的输出时使用。
+
+还要注意，偏置和权重以 Numpy 矩阵列表的形式存储。例如，\texttt{net.weights{[}1{]}} 是一个 Numpy 矩阵，存储着连接第二层和第三层神经元的权重。（不是第一层和第二层，因为 Python 的列表索引从 0 开始。）由于 \texttt{net.weights{[}1{]}} 写起来相当冗长，我们就用 \(w\) 表示这个矩阵。在这个矩阵中，\(w_{jk}\) 是第二层第 \(k\) 个神经元与第三层第 \(j\) 个神经元之间连接的权重。这种 \(j\) 和 \(k\) 索引的顺序可能看起来很奇怪——交换 \(j\) 和 \(k\) 的顺序难道不是更合理吗？使用这种顺序的最大好处是，第三层神经元的激活向量为：
+\begin{equation}
+a' = \sigma(w a + b).
+\tag{22}\label{eq:22}
+\end{equation}
+这个方程里包含了不少内容，所以让我们逐一拆解。\(a\) 是第二层神经元的激活向量。为了得到 \(a'\)，我们用权重矩阵 \(w\) 乘以 \(a\)，再加上偏置向量 \(b\)。然后对向量 \(wa+b\) 中的每个元素逐一应用函数 \(\sigma\)\footnote{这被称为将函数 \(\sigma\) \emph{向量化}。}。很容易验证，方程 \eqref{eq:22} 与我们之前计算 S 型神经元输出的规则——方程 \eqref{eq:4}——给出的结果相同。
+\nndlhead{练习}
+\begin{itemize}
+\tightlist
+\item
+  以分量形式写出方程 \eqref{eq:22}，并验证它与计算 S 型神经元输出的规则 (4) 给出相同的结果。
+\end{itemize}
+
+有了这些知识，编写计算 Network 实例输出的代码就很容易了。我们先定义 S 型函数：
+\begin{lstlisting}
+def sigmoid(z):
+    return 1.0/(1.0+np.exp(-z))
+\end{lstlisting}
+注意，当输入 \texttt{z} 是一个向量或 Numpy 数组时，Numpy 会自动逐元素地应用 \texttt{sigmoid} 函数，也就是以向量化的形式应用。
+
+然后我们为 \texttt{Network} 类添加一个 \texttt{feedforward} 方法，给定网络的输入 a，它返回对应的输出\footnote{这里假设输入 \texttt{a} 是一个 \texttt{(n,\ 1)} 的 Numpy ndarray，而不是一个 \texttt{(n,)} 向量。这里 \texttt{n} 是网络的输入数量。如果你试图用一个 \texttt{(n,)} 向量作为输入，会得到奇怪的结果。虽然使用 \texttt{(n,)} 向量看起来是更自然的选择，但使用 \texttt{(n,\ 1)} 的 ndarray 可以特别方便地修改代码，一次前馈多个输入，这有时是很方便的。}。这个方法所做的只是对每一层应用方程 \eqref{eq:22}：
+\begin{lstlisting}
+    def feedforward(self, a):
+        """Return the output of the network if "a" is input."""
+        for b, w in zip(self.biases, self.weights):
+            a = sigmoid(np.dot(w, a)+b)
+        return a
+\end{lstlisting}
+当然，我们希望 \texttt{Network} 对象做的主要事情是学习。为此，我们给它们一个实现随机梯度下降的 \texttt{SGD} 方法。下面是代码。有几处可能有点费解，我会在代码之后逐一讲解。
+\begin{lstlisting}
+    def SGD(self, training_data, epochs, mini_batch_size, eta,
+            test_data=None):
+        """Train the neural network using mini-batch stochastic
+        gradient descent.  The "training_data" is a list of tuples
+        "(x, y)" representing the training inputs and the desired
+        outputs.  The other non-optional parameters are
+        self-explanatory.  If "test_data" is provided then the
+        network will be evaluated against the test data after each
+        epoch, and partial progress printed out.  This is useful for
+        tracking progress, but slows things down substantially."""
+        if test_data: n_test = len(test_data)
+        n = len(training_data)
+        for j in xrange(epochs):
+            random.shuffle(training_data)
+            mini_batches = [
+                training_data[k:k+mini_batch_size]
+                for k in xrange(0, n, mini_batch_size)]
+            for mini_batch in mini_batches:
+                self.update_mini_batch(mini_batch, eta)
+            if test_data:
+                print "Epoch {0}: {1} / {2}".format(
+                    j, self.evaluate(test_data), n_test)
+            else:
+                print "Epoch {0} complete".format(j)
+\end{lstlisting}
+\texttt{training\_\allowbreak{}data} 是一个由元组 \texttt{(x,\ y)} 组成的列表，表示训练输入和对应的期望输出。变量 \texttt{epochs} 和 \texttt{mini\_\allowbreak{}batch\_\allowbreak{}size} 正如你所预料的——分别是训练的迭代期数量和采样时使用的小批量数据大小。\texttt{eta} 是学习率 \(\eta\)。如果提供了可选参数 \texttt{test\_\allowbreak{}data}，那么程序会在每个训练迭代期之后评估网络，并打印出部分进展。这对于跟踪进展很有用，但会显著拖慢速度。
+
+代码的工作方式如下。在每个迭代期，它首先随机地打乱训练数据，然后把它划分为适当大小的小批量数据。这是一种从训练数据中随机抽样的简单方法。然后对每个 \texttt{mini\_\allowbreak{}batch}，我们应用一步梯度下降。这由代码 \texttt{self.\allowbreak{}update\_\allowbreak{}mini\_\allowbreak{}batch(mini\_\allowbreak{}batch,\ eta)} 完成，它只使用 \texttt{mini\_\allowbreak{}batch} 中的训练数据，按照梯度下降的一次迭代来更新网络的权重和偏置。下面是 \texttt{update\_\allowbreak{}mini\_\allowbreak{}batch} 方法的代码：
+\begin{lstlisting}
+    def update_mini_batch(self, mini_batch, eta):
+        """Update the network's weights and biases by applying
+        gradient descent using backpropagation to a single mini batch.
+        The "mini_batch" is a list of tuples "(x, y)", and "eta"
+        is the learning rate."""
+        nabla_b = [np.zeros(b.shape) for b in self.biases]
+        nabla_w = [np.zeros(w.shape) for w in self.weights]
+        for x, y in mini_batch:
+            delta_nabla_b, delta_nabla_w = self.backprop(x, y)
+            nabla_b = [nb+dnb for nb, dnb in zip(nabla_b, delta_nabla_b)]
+            nabla_w = [nw+dnw for nw, dnw in zip(nabla_w, delta_nabla_w)]
+        self.weights = [w-(eta/len(mini_batch))*nw
+                        for w, nw in zip(self.weights, nabla_w)]
+        self.biases = [b-(eta/len(mini_batch))*nb
+                       for b, nb in zip(self.biases, nabla_b)]
+\end{lstlisting}
+大部分工作由这一行完成：
+\begin{lstlisting}
+            delta_nabla_b, delta_nabla_w = self.backprop(x, y)
+\end{lstlisting}
+它调用了一种称为\emph{反向传播}（backpropagation）的算法，这是一种快速计算代价函数梯度的方法。所以 \texttt{update\_\allowbreak{}mini\_\allowbreak{}batch} 的工作方式很简单：为 \texttt{mini\_\allowbreak{}batch} 中的每个训练样本计算这些梯度，然后相应地更新 \texttt{self.\allowbreak{}weights} 和 \texttt{self.\allowbreak{}biases}。
+
+我现在不打算展示 \texttt{self.\allowbreak{}backprop} 的代码。我们将在下一章研究反向传播是如何工作的，包括 \texttt{self.\allowbreak{}backprop} 的代码。现在，只需假设它的行为如前所述，返回与训练样本 \(x\) 相关的代价的适当梯度。
+
+让我们看看完整的程序，包括我在上面省略的文档字符串。除了 \texttt{self.\allowbreak{}backprop}，程序是不言自明的——所有繁重的工作都在 \texttt{self.\allowbreak{}SGD} 和 \texttt{self.\allowbreak{}update\_\allowbreak{}mini\_\allowbreak{}batch} 中完成，我们已经讨论过了。\texttt{self.\allowbreak{}backprop} 方法使用了几个额外的函数来帮助计算梯度，即计算 \(\sigma\) 函数导数的 \texttt{sigmoid\_\allowbreak{}prime}，以及我在这里不加描述的 \texttt{self.\allowbreak{}cost\_\allowbreak{}derivative}。只要看看代码和文档字符串，你就能了解它们的要点（也许还有细节）。我们将在下一章详细讨论它们。注意，虽然程序看起来很长，但大部分代码是为了让代码易于理解而写的文档字符串。实际上，程序只包含 74 行非空白、非注释的代码。所有代码都可以在 GitHub 上\href{https://github.com/mnielsen/neural-networks-and-deep-learning/blob/master/src/network.py}{这里}找到。
+\begin{lstlisting}
+"""
+network.py
+~~~~~~~~~~
+
+A module to implement the stochastic gradient descent learning
+algorithm for a feedforward neural network.  Gradients are calculated
+using backpropagation.  Note that I have focused on making the code
+simple, easily readable, and easily modifiable.  It is not optimized,
+and omits many desirable features.
+"""
+
+#### Libraries
+# Standard library {#standard-library}
+import random
+
+# Third-party libraries {#third-party-libraries}
+import numpy as np
+
+class Network(object):
+
+    def __init__(self, sizes):
+        """The list ``sizes`` contains the number of neurons in the
+        respective layers of the network.  For example, if the list
+        was [2, 3, 1] then it would be a three-layer network, with the
+        first layer containing 2 neurons, the second layer 3 neurons,
+        and the third layer 1 neuron.  The biases and weights for the
+        network are initialized randomly, using a Gaussian
+        distribution with mean 0, and variance 1.  Note that the first
+        layer is assumed to be an input layer, and by convention we
+        won't set any biases for those neurons, since biases are only
+        ever used in computing the outputs from later layers."""
+        self.num_layers = len(sizes)
+        self.sizes = sizes
+        self.biases = [np.random.randn(y, 1) for y in sizes[1:]]
+        self.weights = [np.random.randn(y, x)
+                        for x, y in zip(sizes[:-1], sizes[1:])]
+
+    def feedforward(self, a):
+        """Return the output of the network if ``a`` is input."""
+        for b, w in zip(self.biases, self.weights):
+            a = sigmoid(np.dot(w, a)+b)
+        return a
+
+    def SGD(self, training_data, epochs, mini_batch_size, eta,
+            test_data=None):
+        """Train the neural network using mini-batch stochastic
+        gradient descent.  The ``training_data`` is a list of tuples
+        ``(x, y)`` representing the training inputs and the desired
+        outputs.  The other non-optional parameters are
+        self-explanatory.  If ``test_data`` is provided then the
+        network will be evaluated against the test data after each
+        epoch, and partial progress printed out.  This is useful for
+        tracking progress, but slows things down substantially."""
+        if test_data: n_test = len(test_data)
+        n = len(training_data)
+        for j in xrange(epochs):
+            random.shuffle(training_data)
+            mini_batches = [
+                training_data[k:k+mini_batch_size]
+                for k in xrange(0, n, mini_batch_size)]
+            for mini_batch in mini_batches:
+                self.update_mini_batch(mini_batch, eta)
+            if test_data:
+                print "Epoch {0}: {1} / {2}".format(
+                    j, self.evaluate(test_data), n_test)
+            else:
+                print "Epoch {0} complete".format(j)
+
+    def update_mini_batch(self, mini_batch, eta):
+        """Update the network's weights and biases by applying
+        gradient descent using backpropagation to a single mini batch.
+        The ``mini_batch`` is a list of tuples ``(x, y)``, and ``eta``
+        is the learning rate."""
+        nabla_b = [np.zeros(b.shape) for b in self.biases]
+        nabla_w = [np.zeros(w.shape) for w in self.weights]
+        for x, y in mini_batch:
+            delta_nabla_b, delta_nabla_w = self.backprop(x, y)
+            nabla_b = [nb+dnb for nb, dnb in zip(nabla_b, delta_nabla_b)]
+            nabla_w = [nw+dnw for nw, dnw in zip(nabla_w, delta_nabla_w)]
+        self.weights = [w-(eta/len(mini_batch))*nw
+                        for w, nw in zip(self.weights, nabla_w)]
+        self.biases = [b-(eta/len(mini_batch))*nb
+                       for b, nb in zip(self.biases, nabla_b)]
+
+    def backprop(self, x, y):
+        """Return a tuple ``(nabla_b, nabla_w)`` representing the
+        gradient for the cost function C_x.  ``nabla_b`` and
+        ``nabla_w`` are layer-by-layer lists of numpy arrays, similar
+        to ``self.biases`` and ``self.weights``."""
+        nabla_b = [np.zeros(b.shape) for b in self.biases]
+        nabla_w = [np.zeros(w.shape) for w in self.weights]
+        # feedforward
+        activation = x
+        activations = [x] # list to store all the activations, layer by layer
+        zs = [] # list to store all the z vectors, layer by layer
+        for b, w in zip(self.biases, self.weights):
+            z = np.dot(w, activation)+b
+            zs.append(z)
+            activation = sigmoid(z)
+            activations.append(activation)
+        # backward pass
+        delta = self.cost_derivative(activations[-1], y) * \
+            sigmoid_prime(zs[-1])
+        nabla_b[-1] = delta
+        nabla_w[-1] = np.dot(delta, activations[-2].transpose())
+        # Note that the variable l in the loop below is used a little
+        # differently to the notation in Chapter 2 of the book.  Here,
+        # l = 1 means the last layer of neurons, l = 2 is the
+        # second-last layer, and so on.  It's a renumbering of the
+        # scheme in the book, used here to take advantage of the fact
+        # that Python can use negative indices in lists.
+        for l in xrange(2, self.num_layers):
+            z = zs[-l]
+            sp = sigmoid_prime(z)
+            delta = np.dot(self.weights[-l+1].transpose(), delta) * sp
+            nabla_b[-l] = delta
+            nabla_w[-l] = np.dot(delta, activations[-l-1].transpose())
+        return (nabla_b, nabla_w)
+
+    def evaluate(self, test_data):
+        """Return the number of test inputs for which the neural
+        network outputs the correct result. Note that the neural
+        network's output is assumed to be the index of whichever
+        neuron in the final layer has the highest activation."""
+        test_results = [(np.argmax(self.feedforward(x)), y)
+                        for (x, y) in test_data]
+        return sum(int(x == y) for (x, y) in test_results)
+
+    def cost_derivative(self, output_activations, y):
+        """Return the vector of partial derivatives \partial C_x /
+        \partial a for the output activations."""
+        return (output_activations-y)
+
+#### Miscellaneous functions
+def sigmoid(z):
+    """The sigmoid function."""
+    return 1.0/(1.0+np.exp(-z))
+
+def sigmoid_prime(z):
+    """Derivative of the sigmoid function."""
+    return sigmoid(z)*(1-sigmoid(z))
+\end{lstlisting}
+这个程序识别手写数字的效果如何呢？让我们先加载 MNIST 数据。我会用一个小的辅助程序 \texttt{mnist\_\allowbreak{}loader.\allowbreak{}py} 来完成，下面会对它进行描述。我们在 Python shell 中执行以下命令，
+\begin{lstlisting}
+>>> import mnist_loader
+>>> training_data, validation_data, test_data = \
+... mnist_loader.load_data_wrapper()
+\end{lstlisting}
+当然，这也可以在一个单独的 Python 程序中完成，但如果你在边读边做，在 Python shell 中操作可能最容易。
+
+加载 MNIST 数据后，我们将建立一个有 30 个隐藏神经元的 Network。我们在导入上面列出的名为 network 的 Python 程序之后执行这一步，
+\begin{lstlisting}
+>>> import network
+>>> net = network.Network([784, 30, 10])
+\end{lstlisting}
+最后，我们将使用随机梯度下降，从 MNIST \texttt{training\_\allowbreak{}data} 中学习 30 个迭代期，小批量数据大小为 10，学习率为 \(\eta=3.0\)，
+\begin{lstlisting}
+>>> net.SGD(training_data, 30, 10, 3.0, test_data=test_data)
+\end{lstlisting}
+注意，如果你在阅读的同时运行代码，它需要一些时间来执行——对于一台典型的机器（截至 2015 年），可能需要几分钟。我建议你让它运行起来，继续阅读，并定期检查代码的输出。如果你赶时间，可以通过减少迭代期数量、减少隐藏神经元数量，或者只使用部分训练数据来加快速度。注意，生产环境中的代码会快得多得多：这些 Python 脚本是为了帮助你理解神经网络如何工作，而不是高性能代码！当然，一旦训练好一个网络，它几乎可以在任何计算平台上非常快速地运行。例如，一旦为一个网络学习到一组好的权重和偏置，就可以很容易地把它移植到网页浏览器中用 Javascript 运行，或者作为移动设备上的原生应用运行。无论如何，下面是神经网络一次训练运行的部分输出记录。记录显示了每个训练迭代期之后神经网络正确识别的测试图像数量。可以看到，仅仅一个迭代期之后，这个数字就已经达到了 10,000 中的 9,129，并且还在持续增长，
+\begin{lstlisting}
+Epoch 0: 9129 / 10000
+Epoch 1: 9295 / 10000
+Epoch 2: 9348 / 10000
+...
+Epoch 27: 9528 / 10000
+Epoch 28: 9542 / 10000
+Epoch 29: 9534 / 10000
+\end{lstlisting}
+也就是说，训练好的网络给出了大约 95\% 的分类正确率——峰值为 95.42\%（“Epoch 28”）！作为第一次尝试，这是相当鼓舞人心的。不过我得提醒你，如果你运行代码，结果不一定和我的完全相同，因为我们将使用（不同的）随机权重和偏置来初始化网络。为了得到本章中的结果，我取了三次运行中最好的一次。
+
+让我们重新运行上面的实验，把隐藏神经元的数量改为 100。和之前一样，如果你边读边运行代码，需要提醒你，执行它需要相当长的时间（在我的机器上，这个实验每个训练迭代期需要几十秒），所以明智的做法是在代码执行时继续阅读。
+\begin{lstlisting}
+>>> net = network.Network([784, 100, 10])
+>>> net.SGD(training_data, 30, 10, 3.0, test_data=test_data)
+\end{lstlisting}
+果然，这把结果提高到了 96.59\%。至少在这种情况下，使用更多的隐藏神经元能帮助我们得到更好的结果\footnote{读者反馈表明，这个实验的结果有相当大的波动，有些训练运行的结果要差不少。使用第 3 章介绍的技术，将大大减少网络在不同训练运行之间性能的波动。}。
+
+当然，为了获得这些准确率，我不得不对训练的迭代期数量、小批量数据大小和学习率 \(\eta\) 做出特定的选择。正如我上面提到的，这些被称为神经网络的超参数，以区别于由学习算法学到的参数（权重和偏置）。如果我们选择的超参数不好，就可能得到很差的结果。例如，假设我们选择的学习率为 \(\eta=0.001\)，
+\begin{lstlisting}
+>>> net = network.Network([784, 100, 10])
+>>> net.SGD(training_data, 30, 10, 0.001, test_data=test_data)
+\end{lstlisting}
+结果就远没有那么鼓舞人心了，
+\begin{lstlisting}
+Epoch 0: 1139 / 10000
+Epoch 1: 1136 / 10000
+Epoch 2: 1135 / 10000
+...
+Epoch 27: 2101 / 10000
+Epoch 28: 2123 / 10000
+Epoch 29: 2142 / 10000
+\end{lstlisting}
+不过，你可以看到网络的性能随着时间推移在慢慢变好。这表明应该增大学习率，比如说增大到 \(\eta =0.01\)。如果我们这样做，就会得到更好的结果，这又表明应该再次增大学习率。（如果一个改变能让情况变好，那就试着多做一些！）如果我们这样做几次，最终会得到一个大约为 \(\eta=1.0\) 的学习率（也许再微调到 3.0），这与我们之前的实验很接近。所以，即使我们最初对超参数的选择很差，至少也获得了足够的信息来帮助我们改进超参数的选择。
+
+一般来说，调试一个神经网络可能很有挑战性。当最初选择的超参数产生的结果并不比随机噪声好时，尤其如此。假设我们尝试之前那个成功的 30 个隐藏神经元的网络架构，但把学习率改为 \(\eta=100.0\)：
+\begin{lstlisting}
+>>> net = network.Network([784, 30, 10])
+>>> net.SGD(training_data, 30, 10, 100.0, test_data=test_data)
+\end{lstlisting}
+这时我们实际上走得太远了，学习率太高了：
+\begin{lstlisting}
+Epoch 0: 1009 / 10000
+Epoch 1: 1009 / 10000
+Epoch 2: 1009 / 10000
+Epoch 3: 1009 / 10000
+...
+Epoch 27: 982 / 10000
+Epoch 28: 982 / 10000
+Epoch 29: 982 / 10000
+\end{lstlisting}
+现在想象一下，我们是第一次遇到这个问题。当然，从之前的实验中我们知道，正确的做法是降低学习率。但如果我们是第一次遇到这个问题，输出中就不会有太多信息来指导我们该怎么做。我们可能不仅会担心学习率，还会担心神经网络的其他每一个方面。我们可能会想，是不是我们初始化权重和偏置的方式让网络难以学习？或者也许我们没有足够的训练数据来进行有意义的学习？也许我们运行的迭代期不够多？或者也许具有这种架构的神经网络根本不可能学会识别手写数字？也许学习率太低？或者，也许学习率太高？当你第一次遇到一个问题时，你并不总是能确定。
+
+从中得到的教训是，调试神经网络并非易事，而且就像普通编程一样，这是一门艺术。你需要学习这门调试的艺术，才能从神经网络中获得好的结果。更一般地说，我们需要发展出选择好的超参数和好的架构的启发式方法。我们将在整本书中详细讨论这些内容，包括我是如何选择上面那些超参数的。
+\nndlhead{练习}
+\begin{itemize}
+\tightlist
+\item
+  试着创建一个只有两层的网络——一个输入层和一个输出层，没有隐藏层——分别有 784 个和 10 个神经元。使用随机梯度下降训练这个网络。你能达到多高的分类准确率？
+\end{itemize}
+
+前面我跳过了加载 MNIST 数据的细节。这其实相当简单。为了完整起见，下面给出代码。用于存储 MNIST 数据的数据结构在文档字符串中有描述——都是很简单的东西，由 Numpy ndarray 对象组成的元组和列表（如果你不熟悉 ndarray，可以把它们看作向量）：
+\begin{lstlisting}
+"""
+mnist_loader
+~~~~~~~~~~~~
+
+A library to load the MNIST image data.  For details of the data
+structures that are returned, see the doc strings for ``load_data``
+and ``load_data_wrapper``.  In practice, ``load_data_wrapper`` is the
+function usually called by our neural network code.
+"""
+
+#### Libraries
+# Standard library {#standard-library}
+import cPickle
+import gzip
+
+# Third-party libraries {#third-party-libraries}
+import numpy as np
+
+def load_data():
+    """Return the MNIST data as a tuple containing the training data,
+    the validation data, and the test data.
+
+    The ``training_data`` is returned as a tuple with two entries.
+    The first entry contains the actual training images.  This is a
+    numpy ndarray with 50,000 entries.  Each entry is, in turn, a
+    numpy ndarray with 784 values, representing the 28 * 28 = 784
+    pixels in a single MNIST image.
+
+    The second entry in the ``training_data`` tuple is a numpy ndarray
+    containing 50,000 entries.  Those entries are just the digit
+    values (0...9) for the corresponding images contained in the first
+    entry of the tuple.
+
+    The ``validation_data`` and ``test_data`` are similar, except
+    each contains only 10,000 images.
+
+    This is a nice data format, but for use in neural networks it's
+    helpful to modify the format of the ``training_data`` a little.
+    That's done in the wrapper function ``load_data_wrapper()``, see
+    below.
+    """
+    f = gzip.open('../data/mnist.pkl.gz', 'rb')
+    training_data, validation_data, test_data = cPickle.load(f)
+    f.close()
+    return (training_data, validation_data, test_data)
+
+def load_data_wrapper():
+    """Return a tuple containing ``(training_data, validation_data,
+    test_data)``. Based on ``load_data``, but the format is more
+    convenient for use in our implementation of neural networks.
+
+    In particular, ``training_data`` is a list containing 50,000
+    2-tuples ``(x, y)``.  ``x`` is a 784-dimensional numpy.ndarray
+    containing the input image.  ``y`` is a 10-dimensional
+    numpy.ndarray representing the unit vector corresponding to the
+    correct digit for ``x``.
+
+    ``validation_data`` and ``test_data`` are lists containing 10,000
+    2-tuples ``(x, y)``.  In each case, ``x`` is a 784-dimensional
+    numpy.ndarry containing the input image, and ``y`` is the
+    corresponding classification, i.e., the digit values (integers)
+    corresponding to ``x``.
+
+    Obviously, this means we're using slightly different formats for
+    the training data and the validation / test data.  These formats
+    turn out to be the most convenient for use in our neural network
+    code."""
+    tr_d, va_d, te_d = load_data()
+    training_inputs = [np.reshape(x, (784, 1)) for x in tr_d[0]]
+    training_results = [vectorized_result(y) for y in tr_d[1]]
+    training_data = zip(training_inputs, training_results)
+    validation_inputs = [np.reshape(x, (784, 1)) for x in va_d[0]]
+    validation_data = zip(validation_inputs, va_d[1])
+    test_inputs = [np.reshape(x, (784, 1)) for x in te_d[0]]
+    test_data = zip(test_inputs, te_d[1])
+    return (training_data, validation_data, test_data)
+
+def vectorized_result(j):
+    """Return a 10-dimensional unit vector with a 1.0 in the jth
+    position and zeroes elsewhere.  This is used to convert a digit
+    (0...9) into a corresponding desired output from the neural
+    network."""
+    e = np.zeros((10, 1))
+    e[j] = 1.0
+    return e
+\end{lstlisting}
+我在上面说过，我们的程序得到了相当好的结果。这是什么意思呢？和什么相比算好？有一些简单的（非神经网络的）基线测试作为比较对象，有助于理解什么叫表现好。当然，最简单的基线是随机猜测数字。这大约有百分之十的概率猜对。我们做得比这好得多！
+
+那么一个不那么平凡的基线呢？让我们试一个极其简单的想法：看看一幅图像有多暗。例如，数字 2 的图像通常比数字 1 的图像暗不少，仅仅因为有更多的像素被涂黑，如下面的例子所示：
+\nndlimg{figures/pdf/p052-x348.png}{396.8pt}
+这提示我们可以用训练数据计算每个数字 0、1、2、\(\ldots\)、9 的平均暗度。当遇到一幅新图像时，我们计算这幅图像有多暗，然后猜测它是平均暗度最接近的那个数字。这是一个简单的过程，很容易编写代码，所以我就不明确写出代码了——如果你感兴趣，代码在 \href{https://github.com/mnielsen/neural-networks-and-deep-learning/blob/master/src/mnist_average_darkness.py}{GitHub 仓库}中。但它比随机猜测有了很大的改进，在 10,000 幅测试图像中正确识别了 2,225 幅，即准确率为 22.25\%。
+
+不难找到其他能达到 20\% 到 50\% 准确率的想法。如果再努力一点，可以超过 50\%。但要获得高得多的准确率，最好使用成熟的机器学习算法。让我们试试最著名的算法之一，\emph{支持向量机}（support vector machine），即 \emph{SVM}。如果你不熟悉 SVM，不用担心，我们不需要理解 SVM 工作原理的细节。我们将使用一个名为 \href{http://scikit-learn.org/stable/}{scikit-learn} 的 Python 库，它为一个快速的、基于 C 的 SVM 库 \href{http://www.csie.ntu.edu.tw/~cjlin/libsvm/}{LIBSVM} 提供了简单的 Python 接口。
+
+如果我们使用默认设置运行 scikit-learn 的 SVM 分类器，那么它能在 10,000 幅测试图像中正确识别 9,435 幅。（代码可以在\href{https://github.com/mnielsen/neural-networks-and-deep-learning/blob/master/src/mnist_svm.py}{这里}找到。）这比我们基于图像暗度进行分类的朴素方法有了很大的改进。事实上，这意味着 SVM 的表现与我们的神经网络大致相当，只是稍差一点。在后面的章节中，我们将介绍新的技术，使我们能够改进神经网络，让它们的表现远远超过 SVM。
+
+然而，故事并没有到此结束。10,000 中 9,435 的结果是使用 scikit-learn 的 SVM 默认设置得到的。SVM 有许多可调参数，可以搜索能改进这一开箱即用性能的参数。我不会明确地进行这种搜索，如果你想了解更多，可以参考 Andreas Müller 的这篇\href{http://peekaboo-vision.blogspot.de/2010/09/mnist-for-ever.html}{博客文章}。Mueller 表明，通过一些优化 SVM 参数的工作，可以把性能提高到 98.5\% 以上的准确率。换句话说，一个调优良好的 SVM 大约每 70 个数字才出错一个。这已经相当不错了！神经网络能做得更好吗？
+
+事实上，它们可以。目前，设计良好的神经网络在解决 MNIST 问题上胜过所有其他技术，包括 SVM。目前（2013 年）的记录是在 10,000 幅图像中正确分类 9,979 幅。这是由 Li Wan、Matthew Zeiler、Sixin Zhang、Yann LeCun 和 Rob Fergus 完成的。我们将在本书后面看到他们使用的大部分技术。在这个水平上，性能已经接近人类水平，甚至可以说更好，因为相当多的 MNIST 图像即使是人类也很难有把握地识别，例如：
+\nndlimg{figures/pdf/p053-x358.png}{627.4pt}
+我相信你会同意这些图像很难分类！MNIST 数据集中有这样的图像，神经网络却能准确地分类 10,000 幅测试图像中除 21 幅以外的所有图像，这是非常了不起的。通常，在编程时我们会认为，解决像识别 MNIST 数字这样复杂的问题需要一个精巧的算法。但即使是刚才提到的 Wan 等人论文中的神经网络，也只涉及相当简单的算法，是我们在本章中看到的算法的变体。所有的复杂性都是从训练数据中自动学习而来的。在某种意义上，我们的结果和那些更复杂论文中的结果所揭示的道理是，对于某些问题：
+
+精巧的算法 \(\le\) 简单的学习算法 + 好的训练数据。
+
+\hypertarget{toward-deep-learning}{%
+\section{迈向深度学习}\label{toward-deep-learning}}
+
+虽然我们的神经网络表现出色，但这种表现有些神秘。网络中的权重和偏置是自动发现的。这意味着我们无法立即解释网络是如何做到这一切的。我们能否找到某种方法，来理解网络对手写数字进行分类所依据的原理？而且，如果有了这些原理，我们能做得更好吗？
+
+为了更尖锐地提出这些问题，假设几十年后神经网络导致了人工智能（AI）的出现。我们会理解这些智能网络是如何工作的吗？也许这些网络对我们来说是不透明的，其权重和偏置我们无法理解，因为它们是自动学习得来的。在 AI 研究的早期，人们希望构建 AI 的努力也能帮助我们理解智能背后的原理，或许还有人脑的运作方式。但结果也许是，我们最终既不理解大脑，也不理解人工智能是如何工作的！
+
+为了解决这些问题，让我们回想一下我在本章开头对人工神经元给出的解释，即把它看作一种权衡证据的手段。假设我们想判断一幅图像是否显示了一张人脸：
+\nndlimg{figures/pdf/p055-x366.png}{111.6pt}\nndlimg{figures/pdf/p055-x368.png}{169.3pt}\nndlimg{figures/pdf/p055-x370.png}{170.5pt}
+\emph{图片来源：1. Ester Inbar。2. 未知。3. NASA、ESA、G. Illingworth、D. Magee 和 P. Oesch（加州大学圣克鲁兹分校）、R. Bouwens（莱顿大学）以及 HUDF09 团队。}
+
+我们可以用解决手写识别问题的同样方式来解决这个问题——把图像中的像素作为神经网络的输入，网络的输出是一个单独的神经元，表示“是的，这是一张脸”或“不，这不是一张脸”。
+
+假设我们这样做，但不使用学习算法。相反，我们试图通过手工选择合适的权重和偏置来设计一个网络。我们该怎么做呢？暂时完全忘掉神经网络，我们可以使用的一种启发式方法是把问题分解为子问题：图像的左上方有眼睛吗？右上方有眼睛吗？中间有鼻子吗？下方中间有嘴巴吗？上方有头发吗？等等。
+
+如果其中几个问题的答案是“是”，或者哪怕只是“可能是”，那么我们就会得出结论：这幅图像很可能是一张脸。反之，如果大多数问题的答案是“否”，那么这幅图像可能不是一张脸。
+
+当然，这只是一种粗略的启发式方法，它有很多缺陷。也许这个人是秃头，所以没有头发。也许我们只能看到脸的一部分，或者脸有一定角度，所以有些面部特征被遮挡了。不过，这种启发式方法表明，如果我们能用神经网络解决这些子问题，那么也许我们可以通过组合子问题的网络来构建一个用于人脸检测的神经网络。下面是一种可能的架构，其中矩形表示子网络。注意，这并不是解决人脸检测问题的现实方法；而是为了帮助我们建立关于网络如何运作的直觉。这就是这种架构：
+\nndldiagram{figures/diagrams/p056-x373}{378.8pt}
+子网络也可以被继续分解，这也是合理的。假设我们考虑这个问题：“左上方有眼睛吗？”它可以被分解为这样的问题：“有眉毛吗？”“有睫毛吗？”“有虹膜吗？”等等。当然，这些问题实际上也应该包含位置信息——比如“眉毛在左上方、在虹膜上方吗？”之类——但让我们保持简单。回答“左上方有眼睛吗？”这个问题的网络现在可以被分解为：
+\nndldiagram{figures/diagrams/p056-x375}{370.1pt}
+这些问题也可以被继续分解，经过多个层次越分越细。最终，我们处理的子网络所回答的问题将非常简单，在单个像素的层次上就能轻松回答。例如，这些问题可能是关于图像中特定位置是否存在非常简单的形状。这样的问题可以由与图像原始像素相连的单个神经元来回答。
+
+最终的结果是一个网络，它把一个非常复杂的问题——这幅图像是否显示了一张脸——分解为可以在单个像素层次上回答的非常简单的问题。它通过一系列的多个层次来做到这一点，前面的层回答关于输入图像的非常简单和具体的问题，后面的层则建立起越来越复杂和抽象的概念的层次结构。具有这种多层结构——两个或更多隐藏层——的网络被称为\emph{深度神经网络}（deep neural network）。
+
+当然，我还没有说如何进行这种递归分解成子网络的工作。手工设计网络中的权重和偏置肯定是不现实的。相反，我们希望使用学习算法，让网络能够从训练数据中自动学习权重和偏置——从而学习概念的层次结构。20 世纪 80 年代和 90 年代的研究人员尝试使用随机梯度下降和反向传播来训练深度网络。不幸的是，除了少数特殊的架构，他们没有取得多大成功。网络能够学习，但非常缓慢，在实践中往往慢到毫无用处。
+
+自 2006 年以来，人们开发出了一套能够在深度神经网络中进行学习的技术。这些深度学习技术基于随机梯度下降和反向传播，但也引入了新的思想。这些技术使得训练更深（和更大）的网络成为可能——如今人们经常训练有 5 到 10 个隐藏层的网络。而且事实证明，在许多问题上，这些网络的表现远远好于浅层神经网络，即只有一个隐藏层的网络。原因当然在于深度网络能够建立起复杂的概念层次结构。这有点像传统编程语言利用模块化设计和抽象的思想来创建复杂的计算机程序。把深度网络与浅层网络相比较，有点像把一种能够进行函数调用的编程语言与一种被削减了函数调用能力的语言相比较。抽象在神经网络中的形式与在传统编程中不同，但同样重要。

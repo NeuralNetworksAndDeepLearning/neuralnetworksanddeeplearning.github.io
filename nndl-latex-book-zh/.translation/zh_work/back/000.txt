@@ -1,0 +1,18 @@
+@@@ 0
+\hypertarget{acknowledgements}{%
+\chapter{致谢}\label{acknowledgements}}
+@@@ 2
+本书源于我为一个神经网络和深度学习的在线学习小组准备的一套笔记。非常感谢该学习小组的所有参与者：Paul Bloore、Chris Dawson、Andrew Doherty、Ilya Grigorik、Alex Kosorukoff、Chris Olah 和 Rob Spekkens。我从你们所有人身上学到了很多。我特别感谢 Rob，他提出了许多富有洞见的问题和想法；也感谢 Chris，他一直在分享他迅速增长的神经网络知识。还要感谢 Yoshua Bengio，他阅读了其中一章并提供了反馈。
+@@@ 4
+感谢所有让本书成为可能的\href{http://neuralnetworksanddeeplearning.com/supporters.html}{支持者}，特别感谢 Pavel Dudrenov。也感谢\href{http://neuralnetworksanddeeplearning.com/bugfinder.html}{勘误名人堂（Bugfinder Hall of Fame）}中的所有贡献者。
+@@@ 6
+\hypertarget{frequently-asked-questions}{%
+\chapter{常见问题}\label{frequently-asked-questions}}
+@@@ 8
+\textbf{本书有 pdf 版或印刷版吗？或者有这样的计划吗？} 目前没有 pdf 版或印刷版，也没有这样的计划。有人有时会说，把本书转换成 pdf 或印刷版很容易。然而，本书包含数十个交互式 JavaScript 元素，而且叙述常常依赖于读者以某种方式与这些元素进行交互。做那种“容易”的转换，只会得到一个质量很差的产品。当然，那些交互部分可以改写，使其在静态形式下也讲得通，但要做好这件事会是一项大工程。
+@@@ 10
+\textbf{你能帮我解一道数学题，或者帮我调试我的程序吗？} 不能。我建议你和朋友或同事讨论你的问题。如果这样没有帮助，可以试着在合适的在线论坛上提问。
+@@@ 12
+\textbf{你有练习和问题的答案吗？} 抱歉，没有。
+@@@ 14
+\textbf{我想把本书翻译成另一种语言，可以吗？} 根据本书许可协议的条款（详见页脚），这是可以的，前提是：(1) 你不是为了某种商业产品而翻译（例如，你打算出售它）；(2) 你注明我是原作者。当然，如果能附上链接我会很感激。如果你有商业方面的意向，请与我联系，以便我们商谈（mn@michaelnielsen.org）。

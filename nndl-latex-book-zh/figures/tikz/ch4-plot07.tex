@@ -1,0 +1,5 @@
+\begin{tikzpicture}[declare function = {step(\x,\s)=0.5*(sign(\x-\s)+1);}]
+		\begin{axis}[width=0.4\linewidth,height=0.4\linewidth,align=center,title={上方隐藏神经元的输出},axis x line=middle,axis y line=middle,xtick={0,0.4,1},xticklabels={0,$s$,1},ytick={0,1},xmax=1.15,ymax=1.15,ymin=-0.15,xlabel={$x$}]
+		\addplot[blue!90!red,domain=0:1,samples=201]{step(x,0.4)};
+		\end{axis}
+	\end{tikzpicture}

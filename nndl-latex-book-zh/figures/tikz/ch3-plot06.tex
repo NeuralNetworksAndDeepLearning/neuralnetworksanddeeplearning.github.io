@@ -1,0 +1,5 @@
+\begin{tikzpicture}
+\begin{axis}[axis lines=middle,width=0.9\linewidth,height=0.35\linewidth,ymin=0,ymax=0.45,ytick={0,0.4},scaled y ticks = false,y tick label style={/pgf/number format/fixed},xmin=-32,xmax=32]
+\addplot[blue,domain=-10:10,samples=201]{exp(-x^2/2/1.5)/sqrt(2*pi*1.5)};
+\end{axis}
+\end{tikzpicture}
